@@ -8,7 +8,7 @@
   --paper:#FFFFFF; --paper-ink:#151515;
   --fg:#E8E8E8; --dim:#A9A9A9; --dim-2:#999999;
   --line:rgba(255,255,255,.16); --line-k:rgba(0,0,0,.13);
-  --blue:#6AA3F0; --blue-k:#00387F; --red:#E8636D; --red-k:#BA000C;
+  --blue:#6AA3F0; --blue-k:#00387F; --red:#F47780; --red-k:#BA000C;
   --font:"Gothic A1",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",Pretendard,system-ui,sans-serif;
   --ease:cubic-bezier(.22,.61,.36,1);
   --hdr-rgb:23,23,23;
@@ -290,7 +290,7 @@ h1.ptitle{font-size:clamp(32px,5vw,58px);font-weight:100;letter-spacing:-.04em}
 .fld-val{margin-left:auto;font-size:13.5px;font-weight:300;color:var(--dim-2);text-align:right;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .fld.done .fld-val{color:var(--fg)}
-.fld.bad .fld-val{color:var(--red)}
+.fld.bad .fld-val{color:var(--red);font-weight:400}
 .fld-mark{flex-shrink:0;width:9px;height:9px;border:1px solid var(--line);transition:all .4s var(--ease)}
 .fld.done .fld-mark{background:var(--blue);border-color:var(--blue)}
 .fld.bad .fld-mark{background:var(--red);border-color:var(--red)}
@@ -336,7 +336,7 @@ select.tin{appearance:none;-webkit-appearance:none;cursor:pointer;
 .opt input:checked+span{background:#fff;color:#151515;border-color:#fff;font-weight:500}
 .opt input:focus-visible+span{outline:2px solid var(--blue);outline-offset:2px}
 .opt input:disabled+span{opacity:.4;cursor:not-allowed}
-.opt.no input:checked+span{background:var(--red);border-color:var(--red);color:#fff}
+.opt.no input:checked+span{background:var(--red);border-color:var(--red);color:var(--paper-ink)}
 .chipin{min-height:36px;padding:0 14px;border:1px solid var(--line);background:transparent;cursor:pointer;
   font-family:var(--font);font-size:12.5px;color:var(--dim-2);font-weight:300;
   transition:color .3s var(--ease),border-color .3s var(--ease),background .3s var(--ease)}
@@ -359,7 +359,7 @@ select.tin{appearance:none;-webkit-appearance:none;cursor:pointer;
 .af-msg{font-size:13.5px;font-weight:300;line-height:1.8;padding:14px clamp(20px,2.6vw,28px);
   border-top:1px solid var(--line);display:none}
 .af-msg.on{display:block;animation:faqIn .4s var(--ease) both}
-.af-msg.err{color:var(--red)}
+.af-msg.err{color:var(--red);font-weight:400}
 .af-msg.ok{color:var(--blue)}
 
 /* 완료 화면 */
