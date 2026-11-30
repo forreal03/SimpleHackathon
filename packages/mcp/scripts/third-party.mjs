@@ -26,18 +26,33 @@ export const LICENSE_TEXTS = {
   "Apache-2.0": [/Apache License/i, /Version 2\.0/i],
 };
 
+/**
+ * Packages a bundled package carries inside its own dist (the MCP SDK inlines @cfworker/json-schema and content-type
+ * there without their notices), from the bundler's region comments: //#region ../node_modules/.pnpm/<name>@<ver>/...
+ */
+const INLINED = /\/\/#region [^\n]*?node_modules\/\.pnpm\/((?:@[^+/\n]+\+)?[^@/\n]+)@([^/_\n]+)\/node_modules\//g;
+
 /** The npm packages with code in dist/index.js, sorted by name, then version. */
 export function bundledPackages(metafile) {
   const output = metafile.outputs["dist/index.js"];
   if (!output) throw new Error("the metafile has no dist/index.js output");
   const dirs = new Set();
-  for (const file of Object.keys(output.inputs)) {
+  const inlined = new Map();
+  for (const [file, { bytesInOutput }] of Object.entries(output.inputs)) {
     // Paths are relative to packages/mcp and use "/". Files outside node_modules are this repository's
     // own code. A package can sit in another package's node_modules, so the last node_modules counts.
     const parts = file.split("/");
     const i = parts.lastIndexOf("node_modules");
     if (i < 0) continue;
     dirs.add(parts.slice(0, i + (parts[i + 1].startsWith("@") ? 3 : 2)).join("/"));
+    if (bytesInOutput > 0) for (const [, name, version] of readFileSync(path.resolve(pkgDir, file), "utf8").matchAll(INLINED)) inlined.set(name.replace("+", "/"), version);
+  }
+  // An inlined package's license comes from its own copy, installed as a devDependency at the same version.
+  for (const [name, version] of inlined) {
+    const dir = [pkgDir, path.resolve(pkgDir, "..", "..")].map((d) => path.join(d, "node_modules", name)).find((d) => existsSync(path.join(d, "package.json")));
+    const have = dir && JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8")).version;
+    if (have !== version) throw new Error(`the bundle inlines ${name}@${version} (inside another package's dist); run npm install -D -w packages/mcp ${name}@${version} so its license can be read`);
+    dirs.add(path.relative(pkgDir, dir));
   }
   const byId = new Map();
   for (const dir of dirs) {

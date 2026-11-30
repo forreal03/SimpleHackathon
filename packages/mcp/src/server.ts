@@ -1,13 +1,14 @@
 import { readFileSync } from "node:fs";
 import os from "node:os";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { CLIENT_CAPABILITIES_META_KEY, McpServer, inputRequired, inputResponse, type ClientCapabilities, type ServerContext } from "@modelcontextprotocol/server";
+import { createHmac, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { EVENT_ID_RE, eventDir, loadEvent } from "./config/load.js";
 import { githubFor } from "./github/client.js";
 import { errorMessage, type GhApi } from "./github/api.js";
 import { openState } from "./state/db.js";
 import { UserError } from "./lib/util.js";
-import { applyPlan, createPlan, type Approval, type Approver, type Ctx, type PlanKind } from "./plans/engine.js";
+import { applyPlan, ApprovalNeeded, createPlan, type Approval, type Approver, type Ctx, type PlanKind } from "./plans/engine.js";
 import { schedulePlan } from "./plans/schedule.js";
 import { teamsPlan, moveMemberPlan } from "./plans/teams.js";
 import { reposPlan } from "./plans/repos.js";
@@ -178,8 +179,9 @@ function registerSurface(server: McpServer, defs: Map<string, ToolDef>) {
           if (!member) throw new UserError(`Unknown ${t.selector} "${String(chosen)}". Use one of: ${keys.join(", ")}.`);
           const stray = Object.keys(args).filter((f) => !Object.hasOwn(member.def.input, f) && args[f] !== undefined);
           if (stray.length) throw new UserError(`${stray.join(", ")} ${stray.length > 1 ? "do" : "does"} not apply to ${member.key ? `${t.selector} ${member.key}` : `${t.name} without ${t.selector}`}.`);
-          return text(await member.def.run(z.object(member.def.input).parse(args), extra ?? {}));
+          return text(await member.def.run(z.object(member.def.input).parse(args), extra));
         } catch (err) {
+          if (err instanceof ApprovalNeeded) return askPerson(err.message);
           if (!(err instanceof UserError)) console.error(`[simple-hackathon-ops] ${t.name} failed:`, err);
           return failure(err);
         }
@@ -198,8 +200,6 @@ interface ToolDef {
   run: (args: Record<string, unknown>, extra: Extra) => Promise<unknown>;
 }
 
-/** How long a person has to answer the approval prompt. */
-const APPROVAL_TIMEOUT_MS = 10 * 60 * 1000;
 const APPROVAL_SCHEMA = {
   type: "object" as const,
   properties: { approve: { type: "boolean" as const, title: "적용 승인", description: "위 변경을 지금 적용하려면 켜세요." } },
@@ -227,23 +227,45 @@ const apply = (destructive: boolean) => ({ readOnlyHint: false, destructiveHint:
 /** Asks clients that support it to prompt a person every time this tool runs (SPEC 12.2, MCP-3). */
 const NEEDS_PERSON = { "anthropic/requiresUserInteraction": true } as const;
 
-type Extra = { requestId?: string | number };
+type Extra = ServerContext;
+
+/** requestState carries a MAC of the prompt the person saw, so an answer only counts for that exact prompt. */
+const STATE_KEY = randomBytes(32);
+const promptMac = (message: string) => createHmac("sha256", STATE_KEY).update(message).digest("base64url");
+
+/**
+ * The approval prompt as an input_required result (protocol 2026-07-28). The client shows the form and calls
+ * the tool again with the answer; for 2025 clients the SDK sends a server-to-client elicitation and re-enters.
+ */
+function askPerson(message: string) {
+  return inputRequired({ inputRequests: { approve: inputRequired.elicit({ mode: "form", message, requestedSchema: APPROVAL_SCHEMA }) }, requestState: promptMac(message) });
+}
+
+/** Whether the client can show a form: declared per request (2026) or at initialize (2025). A bare elicitation is form. */
+function canElicit(server: McpServer, ctx: Extra): boolean {
+  const declared = (ctx.mcpReq.envelope as Record<string, ClientCapabilities | undefined> | undefined)?.[CLIENT_CAPABILITIES_META_KEY] ?? server.server.getClientCapabilities();
+  const e = declared?.elicitation as { form?: object; url?: object } | undefined;
+  return !!e && (!!e.form || !e.url);
+}
 
 export function createServer(): McpServer {
   const server = new McpServer({ name: "simple-hackathon-ops", version: VERSION }, { instructions: INSTRUCTIONS });
   registerResources(server);
 
-  /** The server's own approval prompt (form elicitation), or undefined when the client cannot show one. */
+  /**
+   * The server's own approval prompt (form elicitation), or undefined when the client cannot show one. The first
+   * call has no answer yet and throws ApprovalNeeded, which becomes input_required; the call that comes back
+   * with the answer recomputes the plan and only accepts it when the prompt is the one the person answered.
+   */
   function approverFor(extra: Extra): Approver | undefined {
-    if (!server.server.getClientCapabilities()?.elicitation?.form) return undefined;
+    if (!canElicit(server, extra)) return undefined;
     return {
       async ask(message: string): Promise<Approval> {
-        const res = await server.server.elicitInput(
-          { mode: "form", message, requestedSchema: APPROVAL_SCHEMA },
-          { timeout: APPROVAL_TIMEOUT_MS, ...(extra.requestId !== undefined ? { relatedRequestId: extra.requestId } : {}) },
-        );
-        if (res.action === "accept") return res.content?.approve === true ? "approved" : "declined";
-        return res.action === "decline" ? "declined" : "cancelled";
+        const answer = inputResponse(extra.mcpReq.inputResponses, "approve");
+        const state = (extra.mcpReq as { requestState?: () => unknown }).requestState?.();
+        if (answer.kind !== "elicit" || state !== promptMac(message)) throw new ApprovalNeeded(message);
+        if (answer.action === "accept") return answer.content?.approve === true ? "approved" : "declined";
+        return answer.action === "decline" ? "declined" : "cancelled";
       },
     };
   }

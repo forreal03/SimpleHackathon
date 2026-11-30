@@ -21,8 +21,8 @@ const pkgDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BUNDLE = path.join(pkgDir, "dist", "index.js");
 const HASHBANG = "#!/usr/bin/env node\n";
 
-// D1 budget. D2 (SDK v2 and a fetch-based GitHub client, SPEC 13.3) tightens this to 1 MB.
-const MAX_BUNDLE_BYTES = 1_600_000;
+// D2 budget (SDK v2 and a fetch-based GitHub client, SPEC 13.3 and 13.4): 1 MB from 0.3.0. 0.2.0 (D1) had 1.6 MB.
+const MAX_BUNDLE_BYTES = 1_000_000;
 // Every file of the tarball. Adding one is a decision: change this list with it.
 const PACKED_FILES = [
   "LICENSE",

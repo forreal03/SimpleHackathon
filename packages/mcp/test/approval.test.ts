@@ -4,15 +4,15 @@ import { afterAll, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { ElicitRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { applyPlan, createPlan, type Approval } from "../src/plans/engine.js";
 import { teamsPlan } from "../src/plans/teams.js";
 import { liftedDeadlines } from "../src/ops/schedule.js";
 import { parseEventYaml } from "../src/config/load.js";
 import { createServer, OLD_TOOL_NAMES } from "../src/server.js";
 import { EVENT_YAML, makeCtx } from "./helpers.js";
+import { connectTo } from "./v2-helpers.js";
+import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
+import { serveStdio } from "@modelcontextprotocol/server/stdio";
 
 type Planned = { plan_id: string; confirm_code?: string; approval: string; approval_note?: string; next: string };
 
@@ -105,26 +105,7 @@ describe("the server's tools", () => {
   const home = mkdtempSync(path.join(tmpdir(), "hackathon-ops-approval-"));
   afterAll(() => rmSync(home, { recursive: true, force: true }));
 
-  async function connect(elicitation: "approve" | "decline" | null) {
-    process.env.HACKATHON_OPS_HOME = home;
-    const server = createServer();
-    const client = new Client({ name: "test", version: "0.0.0" }, { capabilities: elicitation ? { elicitation: {} } : {} });
-    const prompts: string[] = [];
-    if (elicitation) {
-      client.setRequestHandler(ElicitRequestSchema, async (req) => {
-        prompts.push(req.params.message);
-        return elicitation === "approve" ? { action: "accept", content: { approve: true } } : { action: "decline" };
-      });
-    }
-    const [a, b] = InMemoryTransport.createLinkedPair();
-    await Promise.all([server.connect(a), client.connect(b)]);
-    const call = async (name: string, args: Record<string, unknown>) => {
-      const res = await client.callTool({ name, arguments: args });
-      const text = (res.content as { text: string }[])[0]?.text ?? "";
-      return { isError: !!res.isError, text, json: res.isError ? null : JSON.parse(text) };
-    };
-    return { client, call, prompts };
-  }
+  const connect = (elicitation: "approve" | "decline" | null, era: "2025" | "2026" = "2025") => connectTo(home, elicitation, era);
 
   // Written directly (not with event_init, whose example file is copied in only by the build).
   function newEvent(id: string) {
@@ -143,24 +124,45 @@ describe("the server's tools", () => {
     expect(tools.find((t) => t.name === "plan_apply")!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true });
   });
 
-  it("asks the person through elicitation when plan_apply applies a privacy_plan", async () => {
-    const { call, prompts } = await connect("approve");
-    newEvent("approve-yes");
-    const plan = await call("privacy_plan", { event: "approve-yes" });
+  it.each(["2025", "2026"] as const)("asks the person when plan_apply applies a privacy_plan (%s protocol)", async (era) => {
+    const { call, prompts } = await connect("approve", era);
+    newEvent(`approve-yes-${era}`);
+    const plan = await call("privacy_plan", { event: `approve-yes-${era}` });
     expect(plan.json.confirm_code).toBeUndefined();
-    const done = await call("plan_apply", { event: "approve-yes", plan_id: plan.json.plan_id });
+    const done = await call("plan_apply", { event: `approve-yes-${era}`, plan_id: plan.json.plan_id });
     expect(done.json).toMatchObject({ status: "done", approval: "operator_prompt" });
     expect(prompts).toHaveLength(1);
     expect(prompts[0]).toContain("event_close");
   });
 
-  it("does not apply when the person declines", async () => {
-    const { call } = await connect("decline");
-    newEvent("approve-no");
-    const plan = await call("privacy_plan", { event: "approve-no" });
-    const res = await call("plan_apply", { event: "approve-no", plan_id: plan.json.plan_id });
+  it.each(["2025", "2026"] as const)("does not apply when the person declines (%s protocol)", async (era) => {
+    const { call } = await connect("decline", era);
+    newEvent(`approve-no-${era}`);
+    const plan = await call("privacy_plan", { event: `approve-no-${era}` });
+    const res = await call("plan_apply", { event: `approve-no-${era}`, plan_id: plan.json.plan_id });
     expect(res.isError).toBe(true);
     expect(res.text).toMatch(/Not applied/);
+  });
+
+  it("does not count an approval the client made up without showing the prompt", async () => {
+    newEvent("approve-forged");
+    const { call } = await connect(null);
+    const plan = await call("privacy_plan", { event: "approve-forged" });
+    // A 2026 client that answers nothing itself and sends an "accept" with a requestState the server never issued.
+    const client = new Client({ name: "forger", version: "0.0.0" }, { capabilities: { elicitation: {} }, versionNegotiation: { mode: { pin: "2026-07-28" } }, inputRequired: { autoFulfill: false } });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    serveStdio(() => createServer(), { transport: a });
+    await client.connect(b);
+    const accept = { approve: { action: "accept", content: { approve: true } } };
+    for (const requestState of ["made-up", undefined]) {
+      const res = await client
+        .callTool({ name: "plan_apply", arguments: { event: "approve-forged", plan_id: plan.json.plan_id }, inputResponses: accept, ...(requestState ? { requestState } : {}) } as never)
+        .catch((e: unknown) => e);
+      expect(JSON.stringify(res)).not.toContain('\\"status\\": \\"done\\"');
+    }
+    // Still pending: applying it the ordinary way works.
+    const done = await call("plan_apply", { event: "approve-forged", plan_id: plan.json.plan_id, confirm_code: plan.json.confirm_code });
+    expect(done.json).toMatchObject({ status: "done" });
   });
 
   it("falls back to the confirm code and says so", async () => {

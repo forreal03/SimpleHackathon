@@ -14,6 +14,14 @@ export type Approval = "approved" | "declined" | "cancelled";
  * Asks the person directly through the client (MCP form elicitation). The model cannot answer it, so an
  * "approved" here is a person's approval. Present only when the client supports elicitation.
  */
+/** Thrown by an Approver that has no answer yet: the tool returns the prompt (input_required) and is called again. */
+export class ApprovalNeeded extends Error {
+  constructor(readonly prompt: string) {
+    super(prompt);
+    this.name = "ApprovalNeeded";
+  }
+}
+
 export interface Approver {
   ask(message: string): Promise<Approval>;
 }
@@ -179,6 +187,7 @@ export async function applyPlan<I, C extends PlanCtx>(ctx: C, kind: PlanKind<I, 
     try {
       answer = await ctx.approver.ask(approvalPrompt(ctx, kind.kind, plan.id, remaining, fresh.warnings));
     } catch (err) {
+      if (err instanceof ApprovalNeeded) throw err;
       ctx.db.audit({ actor: ctx.actor, tool: `${kind.kind}:approve`, plan_id: plan.id, target: null, result: "error", detail: { via: "elicitation", error: errorMessage(err) } });
       throw new UserError(`Not applied: the approval prompt could not be shown (${errorMessage(err)}). Nothing changed.`);
     }

@@ -1,13 +1,15 @@
 // Starts the built server over stdio, lists its tools and runs the offline ones against a temp folder.
 // Then does the same with a copy of the package (dist/, config/, package.json, licenses) in a temp folder
 // with no node_modules on the way up, which shows the bundle needs nothing else at runtime.
+// Each runs once as a 2025 client (initialize) and once as a 2026-07-28 client (server/discover), the two eras
+// serveStdio takes (MCP-10).
 // Usage: npm run build && node scripts/smoke.mjs
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { Client } from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PACKAGE_VERSION = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).version;
@@ -23,7 +25,7 @@ if (new Set(EXPECTED_TOOL_NAMES).size !== EXPECTED_TOOLS) throw new Error("EXPEC
 const PACKAGE_FILES = ["dist", "config", "package.json", "README.md", "LICENSE", "THIRD_PARTY_LICENSES"];
 
 /** Runs the offline checks against `entry` started in `cwd`; returns the result lines and tool names. */
-async function smoke(entry, { cwd, env = process.env, print = () => {} }) {
+async function smoke(entry, { cwd, env = process.env, print = () => {}, era = "2025" }) {
   const home = mkdtempSync(path.join(tmpdir(), "hackathon-ops-smoke-"));
   const transport = new StdioClientTransport({
     command: process.execPath,
@@ -34,7 +36,7 @@ async function smoke(entry, { cwd, env = process.env, print = () => {} }) {
   });
   let stderr = "";
   transport.stderr?.on("data", (chunk) => (stderr += chunk));
-  const client = new Client({ name: "smoke", version: "0.0.0" });
+  const client = new Client({ name: "smoke", version: "0.0.0" }, era === "2026" ? { versionNegotiation: { mode: { pin: "2026-07-28" } } } : {});
   const call = async (name, args) => {
     const res = await client.callTool({ name, arguments: args });
     return { isError: !!res.isError, text: res.content[0]?.text ?? "" };
@@ -147,13 +149,16 @@ function isolatedCopy() {
 }
 
 const repo = await smoke(path.join(root, "dist", "index.js"), { cwd: root, print: (line) => console.log(line) });
+const modern = await smoke(path.join(root, "dist", "index.js"), { cwd: root, era: "2026" });
+if (modern.lines.join("\n") !== repo.lines.join("\n")) throw new Error(`a 2026-07-28 client saw different results:\n${modern.lines.join("\n")}`);
+console.log("2026-07-28 client (server/discover): same results");
 
 const copy = isolatedCopy();
 try {
   // No module search paths or preloads from this environment either: no NODE_PATH or NODE_OPTIONS, and a
   // home folder without .node_modules or .node_libraries.
   const { NODE_PATH, NODE_OPTIONS, ...env } = process.env;
-  const isolated = await smoke(path.join(copy, "dist", "index.js"), { cwd: copy, env: { ...env, HOME: copy, USERPROFILE: copy } });
+  const isolated = await smoke(path.join(copy, "dist", "index.js"), { cwd: copy, env: { ...env, HOME: copy, USERPROFILE: copy }, era: "2026" });
   if (isolated.lines.join("\n") !== repo.lines.join("\n")) {
     throw new Error(`the isolated copy behaved differently:\n${isolated.lines.join("\n")}`);
   }

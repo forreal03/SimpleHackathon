@@ -47,6 +47,28 @@ const ZOD_LOCALES = {
   },
 };
 
+// The MCP SDK's Node shims bring its ajv-based JSON Schema validator (about 160 KB minified, ajv inlined in the SDK's
+// own dist without its notice). The SDK uses it only in Server.elicitInput, to check an accepted form against its
+// schema. This server never calls elicitInput: it asks through input_required and reads the one approval field
+// itself (src/server.ts). So the shim gets a validator that fails loudly if anything ever asks it for a check, and
+// node:process, the other thing the Node shims export.
+const SDK_SHIMS = {
+  name: "mcp-sdk-shims",
+  setup(b) {
+    b.onResolve({ filter: /^@modelcontextprotocol\/server\/_shims$/ }, () => ({ path: "mcp-sdk-shims", namespace: "mcp-sdk-shims" }));
+    b.onLoad({ filter: /.*/, namespace: "mcp-sdk-shims" }, () => ({
+      contents: [
+        'export { default as process } from "node:process";',
+        "export class DefaultJsonSchemaValidator {",
+        '  getValidator() { throw new Error("this build of simple-hackathon-ops-mcp has no JSON Schema validator (scripts/bundle.mjs)"); }',
+        "}",
+      ].join("\n"),
+      resolveDir: pkgDir,
+      loader: "js",
+    }));
+  },
+};
+
 const VARIANTS = {
   "no minify": {},
   minify: { minify: true },
@@ -74,7 +96,7 @@ function options(variant) {
     legalComments: "eof",
     metafile: true,
     write: false,
-    plugins: [ZOD_LOCALES],
+    plugins: [ZOD_LOCALES, SDK_SHIMS],
     logLevel: "warning",
     // A require() or import() whose argument is not a string literal stays a runtime lookup that the bundle
     // cannot satisfy. esbuild reports one inside node_modules, where all the third-party code is, only at

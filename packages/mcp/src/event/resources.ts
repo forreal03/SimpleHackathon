@@ -2,7 +2,7 @@
 // current config. They read local files only and never call GitHub.
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { ResourceTemplate, type McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { ResourceTemplate, type McpServer } from "@modelcontextprotocol/server";
 import { configJsonSchema, formulaReference } from "@simple-hackathon/core";
 import { EVENT_ID_RE, homeDir } from "../config/load.js";
 import { readApplied } from "./plan.js";
