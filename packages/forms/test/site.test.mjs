@@ -221,6 +221,7 @@ describe("site in demo mode (config.js empty)", () => {
     expect(band.hidden).toBe(false);
     expect(band.textContent).toBe("데모 로그인과 제출은 흉내만 내고 입력한 내용은 아무 데도 보내지 않습니다. 날짜와 상관없이 열려 있습니다.");
     expect(band.closest("header")).toBe($("#top-bar"));
+    expect($("#head-sub").textContent).toBe("My Hackathon 참가 신청서입니다. 구글 계정으로 로그인한 뒤 작성합니다.");
     expect($("#af-auth").textContent).toBe("데모 계정으로 시작하기");
     expect(document.body.textContent).not.toContain("미리보기");
 

@@ -17,7 +17,7 @@ var EVENT = {
   /** Under "구글 계정으로 시작하기", before sign-in. */
   intro: '신청자 확인과 중복 제출 방지를 위해 로그인이 필요합니다. 제출한 내용은 마감 전까지 다시 열어 고칠 수 있습니다.',
   /** Next to the submit button when the site has no terms/privacy links (config.js LEGAL). Keep it short. */
-  privacy: '입력하신 정보는 대회 운영에만 쓰이며 대회 종료 후 파기됩니다.',
+  privacy: '입력한 정보는 대회 운영에만 쓰고 대회가 끝나면 파기합니다.',
   privacyUrl: ''
 };
 
@@ -65,7 +65,7 @@ var FORM = [
   },
   {
     name: 'GitHub 아이디',
-    hint: '팀 repository 초대에 씁니다. github.com/아이디 의 그 아이디를 적어주세요.\n계정이 없다면 https://github.com/signup 에서 만든 뒤 적어주세요.',
+    hint: '팀 repository 초대에 씁니다. github.com/아이디 주소의 아이디를 적어 주세요.\n계정이 없다면 https://github.com/signup 에서 만든 뒤 적어 주세요.',
     fields: [
       { key: 'GitHub 아이디', type: 'github', required: true, placeholder: 'octocat' }
     ]
@@ -94,7 +94,7 @@ var FORM = [
   },
   {
     name: '팀',
-    hint: '이미 팀이 있으면 조장과 팀원 이름을 적어주세요. 팀이 없으면 "없음" — 운영진이 매칭합니다.',
+    hint: '이미 팀이 있으면 조장과 팀원 이름을 적어 주세요. 팀이 없으면 "없음"이라고 적어 주세요. 운영진이 팀을 맺어 드립니다.',
     fields: [
       { key: '팀 보유 여부 및 팀원', type: 'textarea', required: true, placeholder: '예) 조장 홍길동 / 김철수, 이영희' }
     ]

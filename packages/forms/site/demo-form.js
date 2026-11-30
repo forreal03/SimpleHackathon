@@ -19,7 +19,7 @@ window.SHO_DEMO_FORM = (function () {
     api: 1,
     event: {
       intro: '신청자 확인과 중복 제출 방지를 위해 로그인이 필요합니다. 제출한 내용은 마감 전까지 다시 열어 고칠 수 있습니다.',
-      privacy: '입력하신 정보는 대회 운영에만 쓰이며 대회 종료 후 파기됩니다.',
+      privacy: '입력한 정보는 대회 운영에만 쓰고 대회가 끝나면 파기합니다.',
       privacyUrl: ''
     },
     // 데모에서는 날짜와 상관없이 열려 있다 (닫힌 모습은 ?gate=closed · ?gate=after)
@@ -33,7 +33,7 @@ window.SHO_DEMO_FORM = (function () {
       ], { summary: '성함 · 연락처 · 학번 · 학년' }),
       s('GitHub 아이디', [
         f('GitHub 아이디', 'github', { required: true, placeholder: 'octocat' })
-      ], { hint: '팀 repository 초대에 씁니다. github.com/아이디 의 그 아이디를 적어주세요.\n계정이 없다면 https://github.com/signup 에서 만든 뒤 적어주세요.' }),
+      ], { hint: '팀 repository 초대에 씁니다. github.com/아이디 주소의 아이디를 적어 주세요.\n계정이 없다면 https://github.com/signup 에서 만든 뒤 적어 주세요.' }),
       s('소속', [
         f('소속', 'multi', { required: true, options: ['동아리 A', '동아리 B', '동아리 C'], solo: ['소속 없음'] })
       ], { hint: '두 곳 이상이면 모두 고르세요.' }),
@@ -45,7 +45,7 @@ window.SHO_DEMO_FORM = (function () {
       ], { hint: '실력은 상관없습니다. 포트폴리오 링크만 남겨도 됩니다.' }),
       s('팀', [
         f('팀 보유 여부 및 팀원', 'textarea', { required: true, placeholder: '예) 조장 홍길동 / 김철수, 이영희' })
-      ], { hint: '이미 팀이 있으면 조장과 팀원 이름을 적어주세요. 팀이 없으면 "없음" — 운영진이 매칭합니다.' }),
+      ], { hint: '이미 팀이 있으면 조장과 팀원 이름을 적어 주세요. 팀이 없으면 "없음"이라고 적어 주세요. 운영진이 팀을 맺어 드립니다.' }),
       s('일정', [
         f('참석 불가 일정', 'multi', { required: true, options: ['사전 교육', '중간 점검'], solo: ['모든 일정 참석 가능'] })
       ], { hint: '참석이 어려운 날을 고르세요.' }),

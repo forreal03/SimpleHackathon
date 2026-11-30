@@ -401,7 +401,7 @@
           if (!ok) {
             el.innerHTML = opts.compact
               ? '<span class="qhint" style="color:var(--red)">로그인 불러오기 실패</span>'
-              : '<p class="qhint" style="color:var(--red)">구글 로그인을 불러오지 못했습니다. 광고 차단 확장을 끄거나 새로고침해 주세요.</p>';
+              : '<p class="qhint" style="color:var(--red)">구글 로그인을 불러오지 못했습니다. 광고 차단 확장을 끄거나 새로 고침해 주세요.</p>';
             return;
           }
           window.google.accounts.id.renderButton(wide, {
@@ -840,7 +840,7 @@
       '<span class="t"><span class="f" id="af-f"></span></span></div>' +
       SCHEMA.map(fieldHTML).join('') +
       '<div class="af-send" id="af-send">' +
-        '<div class="t"><p id="af-tip">먼저 <b>구글 로그인</b>을 해주세요.</p>' +
+        '<div class="t"><p id="af-tip">먼저 <b>구글 로그인</b>을 해 주세요.</p>' +
         '<p class="af-legal">' + legalHTML() + '</p></div>' +
         '<div class="af-acts">' +
           '<button class="btn btn-o" type="button" id="af-cancel" hidden><span>취소</span></button>' +
@@ -996,7 +996,7 @@
       elGo.disabled = !auth.on || submitted || mode === 'view' || mode === 'loading';
       elSend.classList.toggle('ready', ready && !submitted && mode !== 'view');
 
-      if (!auth.on) elTip.innerHTML = '먼저 <b>구글 로그인</b>을 해주세요.';
+      if (!auth.on) elTip.innerHTML = '먼저 <b>구글 로그인</b>을 해 주세요.';
       else if (mode === 'loading') elTip.innerHTML = UI.loading('신청 내역을 확인하는 중');
       else if (mode === 'view') elTip.innerHTML = '<b>' + esc(auth.email) + '</b> 계정으로 접수된 신청서입니다.';
       else if (!ready) elTip.innerHTML = '<b>*</b> 표시된 항목을 모두 채워야 ' + (mode === 'edit' ? '저장' : '제출') + '됩니다. 빠진 항목은 버튼을 누르면 알려 드립니다.';
@@ -1158,7 +1158,7 @@
         elState.innerHTML = m === 'view'
           ? '<span class="lab">신청 완료</span><b>' + (at ? esc(at) + ' 에 접수되었습니다.' : '이미 신청하셨습니다.') + '</b>' +
             '<i>내용을 바꾸려면 오른쪽 수정하기를 누르세요.</i>'
-          : '<span class="lab">수정 중</span><b>저장을 꼭 눌러주세요.</b>';
+          : '<span class="lab">수정 중</span><b>저장을 꼭 눌러 주세요.</b>';
       } else {
         elState.hidden = true;
       }
@@ -1346,7 +1346,7 @@
         ['catch'](function () {
           // 두 번 보내고도 응답을 못 받았다. 그래도 시트에는 들어갔을 수 있으므로
           // (Apps Script 는 일을 끝내고 응답만 흘려보내는 일이 있다) 직접 확인한다.
-          var lost = '네트워크 오류로 제출하지 못했습니다. 잠시 후 다시 눌러주세요.';
+          var lost = '네트워크 오류로 제출하지 못했습니다. 잠시 후 다시 눌러 주세요.';
           msg('응답이 늦어 접수 여부를 확인하는 중입니다...', '');
           S.api('me', null, { retry: false })
             .then(function (d) {
