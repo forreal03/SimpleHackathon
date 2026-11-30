@@ -4,8 +4,8 @@ name: pages
 # config.js leaves CLIENT_ID and ENDPOINT empty, so the published page runs in
 # demo mode: it signs in a fake user and sends nothing anywhere.
 # Pages must use "GitHub Actions" as its source (Settings > Pages).
-# The deploy job runs only after the check job: the forms tests pass and config.js still has both values
-# empty.
+# The build and deploy jobs run only after the check job: the forms tests pass and config.js still
+# has both values empty.
 
 on:
   push:
@@ -56,12 +56,16 @@ jobs:
       - run: npm ci
       - run: npm test -w packages/forms
 
-  deploy:
+  # Upload and deploy run in separate jobs, as in the GitHub Pages starter workflow. deploy-pages
+  # lists the run's artifacts once and fails with 'No artifacts named "github-pages"' when the
+  # listing does not show an artifact finalized a moment earlier in the same job
+  # (actions/deploy-pages#451). The job boundary gives the listing time to catch up.
+  build:
     needs: check
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
+      pages: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -70,5 +74,16 @@ jobs:
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: packages/forms/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
