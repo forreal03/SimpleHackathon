@@ -6,9 +6,19 @@ npm 패키지 [`simple-hackathon-ops-mcp`](https://www.npmjs.com/package/simple-
 - **자동 변환**: 키트가 기존 설정을 새 형식으로 바꿔 줍니다.
 - **수동 조치**: 운영진이 설정을 직접 고쳐야 합니다. 무엇을 고칠지 그 절에 적습니다.
 
-## 0.3.0 (출판 전)
+## 0.3.0 (2026-12-01)
 
-설정 영향: 없음(0.2.0의 GitHub 도구는 0.1.0 형식 `event.yaml`을 그대로 읽습니다. 점수·결과 도구를 쓰려면 v2로 옮기고 `event_get`이 변환본을 보여 줍니다)
+설정 영향: 수동 조치
+
+MCP 클라이언트 허용 목록과 프롬프트에 적은 0.2.0 도구 이름을 새 이름으로 바꿉니다. 대회 설정 파일과 환경 변수는 그대로 씁니다(0.1.0 형식 `event.yaml`도 GitHub 도구가 그대로 읽고 점수·결과 도구를 쓸 때만 `event_get`이 보여 주는 변환본으로 v2로 옮깁니다).
+
+**0.2.0에서 올릴 때 고칠 것.** 도구 이름이 크게 바뀌는 판입니다.
+
+- **설정 파일**: 고칠 것이 없습니다. `events/<대회>/event.yaml`(0.1.0 형식), `HACKATHON_OPS_HOME`, 자격 환경 변수(`GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY_PATH`, `GITHUB_TOKEN`)를 그대로 씁니다. 점수·결과 도구(`event_get`, `event_plan`, `decisions_plan`)를 쓸 때만 `event_get`이 보여 주는 변환본으로 `event.yaml`을 v2로 옮깁니다.
+- **MCP 등록**: 고정 버전을 `simple-hackathon-ops-mcp@0.3.0`으로 바꿉니다(`claude mcp add`의 `npx -y simple-hackathon-ops-mcp@0.3.0`, Claude Desktop 설정의 `args`). 서버 이름과 환경 변수는 그대로 둡니다.
+- **도구 이름**: 도구 33개가 14개로 합쳐지고 옛 이름의 도구는 남지 않습니다. 아래 표대로 새 이름과 `action`·`section`을 씁니다. MCP 클라이언트의 도구 허용 목록(예: Claude Code `permissions.allow`의 `mcp__<서버 이름>__teams_list`)이나 저장해 둔 프롬프트·스크립트에 옛 이름이 있으면 고칩니다. `*_apply` 도구는 모두 `plan_apply` 하나가 되고 이 도구는 허용 목록에 넣어도 부를 때마다 사람의 확인을 받습니다. 모델은 서버 instructions의 옛 이름 → 새 이름 표를 읽고 새 도구를 고릅니다.
+
+**바뀐 것.**
 
 - 판정 엔진(core: 설정 검사, 점수, 순위, 상 배분)이 MCP 번들에 들어갑니다(SPEC 17 M2). 패키지는 그대로 런타임 의존성이 없는 파일 하나이고 core의 preset 파일 네 개가 `dist/presets/`에 함께 나갑니다.
 - `event_get`을 더합니다. `events/<대회>/event.yaml`을 v2 설정(`schema: 2`)으로 읽어 검사 결과(규칙 ID, 경로, 문구)와 계산된 보기를 돌려줍니다. 보기에는 트랙·부문마다 리프 기준의 실효 비중과 만점, 최종 점수 식이나 가중합, 동점 규칙, 부문 규칙, 일정 타임라인, 켠 add-on이 있습니다. 읽기 전용이고 GitHub을 부르지 않습니다.
@@ -71,7 +81,7 @@ npm 패키지 [`simple-hackathon-ops-mcp`](https://www.npmjs.com/package/simple-
 - MCP SDK를 v2(`@modelcontextprotocol/server` 2.4.0)로 올립니다(SPEC 12.2, MCP-10). 서버는 2025년 판과 2026-07-28판 클라이언트를 함께 받습니다. 2026판에서는 `plan_apply`의 승인 창을 `input_required`로 묻습니다. 돌아온 답은 서버가 보여 준 문구의 HMAC(requestState)과 같을 때만 적용합니다. 2025판 클라이언트에는 지금처럼 elicitation 요청으로 묻습니다.
 - GitHub과 Google Sheets 호출을 Node 내장 `fetch` 클라이언트로 바꿉니다(SPEC 13.3 D2). GitHub App 인증, 설치 토큰 캐시, 한 번에 요청 하나, 쓰기 사이 1초, 한도 헤더를 따른 재시도는 0.2.0과 같고 Octokit과 google-auth-library가 번들에서 빠졌습니다. 번들은 0.2.0의 1,423,240 B에서 855,067 B(gzip 268,155 B)로 줄었습니다.
 - 대회 설정에서 바꿀 수 없는 잠긴 키(V12)가 SPEC 15.1대로 다섯 개가 됩니다. `teams.one_per_person`(늘 `true`)과 `scoring.locks.rubric_on_stage_open`(늘 `true`)이 더해졌습니다. preset이 add-on을 켜면 V14 오류인 규칙이 운영진이 직접 쓴 `kind: preset` 파일에도 적용됩니다.
-- 설정으로 끌 수 없는 규칙(SPEC 15.1)마다 위반을 시도하는 시험(`packages/*/test/locked-invariants.test.ts`)과 런타임 코드·설정 템플릿·예제의 조직 흔적(example 도메인이 아닌 이메일, Google ID)을 찾는 brand scan(`scripts/brand-scan.mjs`, CI와 `release:check`)을 더합니다.
+- 설정으로 끌 수 없는 규칙(SPEC 15.1)마다 위반을 시도하는 시험(`packages/*/test/locked-invariants.test.ts`)과 런타임 코드·설정 템플릿·예제의 조직 흔적(example 도메인이 아닌 이메일, Google ID)을 찾는 brand scan(`scripts/brand-scan.mjs`, CI와 `release:check`)을 더합니다. 출판 전에는 brand scan이 시험 폴더도 보고, 빌드한 번들을 MCP SDK 클라이언트로 띄우는 end-to-end 시험(`npm run smoke:e2e`: 도구 표면, `setup_status`, `setup_wizard` 페이지, 승인 세 경로, `import_decisions`, 두 모드, `npm pack` 설치본)이 CI와 `release:check`에서 돕니다.
 - 설정 오류 목록이 YAML 오류의 파일을 작업 폴더 기준 경로로 보여 줍니다. 전에는 운영진 PC의 절대 경로가 도구 결과에 나왔습니다.
 
 ## 0.2.0 (2026-12-01)

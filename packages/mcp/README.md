@@ -12,7 +12,7 @@
 - 서버 기준 push 기록으로 마감 이후 push, force push, 대회 전 작업을 짚어 줍니다.
 - public 전환 전에 비밀 파일과 README를 점검합니다. 공개되면 모든 브랜치가 보이므로 비밀 파일 검사도 모든 브랜치에서 합니다(최대 50개).
 - 대회가 끝나면 로컬에 남은 개인정보를 지웁니다.
-- 판정 엔진으로 설정을 검사하고 점수·순위·상을 미리 계산합니다(0.3.0(아직 출판 전)에 들어갈 기능, 아래 "판정 엔진").
+- 판정 엔진으로 설정을 검사하고 점수·순위·상을 미리 계산합니다(0.3.0부터, 아래 "판정 엔진").
 
 대회마다 바뀌는 값은 작업 폴더(`HACKATHON_OPS_HOME`)의 `events/<대회>/event.yaml` 하나에 있고 코드는 대회마다 고치지 않습니다.
 처음 사용한 대회는 [ENDPoinT 2026](https://2026endpoint.github.io)입니다.
@@ -40,18 +40,18 @@
 
 상태 저장에 Node 내장 `node:sqlite`를 씁니다(네이티브 빌드 없음). 설치는 npm 패키지로 바로 실행하거나 소스에서 빌드합니다.
 
-0.2.0부터 npm 패키지는 파일 하나(`dist/index.js`)이고 런타임 의존성이 없습니다. 이 파일에는 서버와 서버가 쓰는 라이브러리(MCP SDK, zod, yaml)가 esbuild로 묶여 있습니다. 0.3.0부터 GitHub와 Google Sheets는 라이브러리 없이 Node 내장 `fetch`로 부릅니다. 그래서 `npx`는 이 패키지의 tarball 하나(약 0.4 MB)만 받고 다른 패키지를 설치하지 않습니다. 그 전 판인 0.1.0은 다른 방식입니다. tsc로 빌드한 여러 파일과 런타임 의존성 8개로 되어 있어 `npx`가 의존 패키지도 함께 설치합니다. 번들에 들어간 라이브러리 각각의 라이선스 전문은 `THIRD_PARTY_LICENSES`에, 이름·버전·라이선스 목록은 CycloneDX SBOM(`dist/sbom.cdx.json`)에 있습니다.
+0.2.0부터 npm 패키지는 파일 하나(`dist/index.js`)이고 런타임 의존성이 없습니다. 이 파일에는 서버와 서버가 쓰는 라이브러리(MCP SDK, zod, yaml)가 esbuild로 묶여 있습니다. 0.3.0부터 GitHub와 Google Sheets는 라이브러리 없이 Node 내장 `fetch`로 부릅니다. 그래서 `npx`는 이 패키지의 tarball 하나(약 0.3 MB)만 받고 다른 패키지를 설치하지 않습니다. 그 전 판인 0.1.0은 다른 방식입니다. tsc로 빌드한 여러 파일과 런타임 의존성 8개로 되어 있어 `npx`가 의존 패키지도 함께 설치합니다. 번들에 들어간 라이브러리 각각의 라이선스 전문은 `THIRD_PARTY_LICENSES`에, 이름·버전·라이선스 목록은 CycloneDX SBOM(`dist/sbom.cdx.json`)에 있습니다.
 
 ```bash
-# npm 패키지로 (MCP 클라이언트 설정에 command: npx, args: [-y, simple-hackathon-ops-mcp@0.2.0])
-npx -y simple-hackathon-ops-mcp@0.2.0
+# npm 패키지로 (MCP 클라이언트 설정에 command: npx, args: [-y, simple-hackathon-ops-mcp@0.3.0])
+npx -y simple-hackathon-ops-mcp@0.3.0
 
 # 소스에서
 git clone https://github.com/forreal03/SimpleHackathon.git && cd SimpleHackathon
 npm install && npm run build      # packages/mcp/dist/index.js (번들 파일 하나)
 ```
 
-**버전 고정**: MCP 클라이언트 설정에는 `simple-hackathon-ops-mcp@0.2.0`처럼 정확한 버전을 적기를 권합니다. 버전을 적지 않으면 npx가 실행할 때 최신 버전을 받아 오므로, 확인하지 않은 새 버전이 대회 중에 그대로 돌 수 있습니다. 새 버전으로 올릴 때는 릴리스 노트를 확인하고 숫자를 바꿉니다.
+**버전 고정**: MCP 클라이언트 설정에는 `simple-hackathon-ops-mcp@0.3.0`처럼 정확한 버전을 적기를 권합니다. 버전을 적지 않으면 npx가 실행할 때 최신 버전을 받아 오므로, 확인하지 않은 새 버전이 대회 중에 그대로 돌 수 있습니다. 새 버전으로 올릴 때는 릴리스 노트를 확인하고 숫자를 바꿉니다.
 번들 안 라이브러리는 설치한 쪽의 `npm audit`에 보이지 않습니다. 그래서 이 저장소의 CI가 push마다, 그리고 매주 한 번 번들에 든 라이브러리의 보안 권고를 확인합니다(`scripts/audit-bundle.mjs`. GitHub는 60일 동안 활동이 없는 공개 저장소의 예약 실행을 멈춥니다). Dependabot은 `package.json`에 적은 직접 의존성의 새 버전을 올리고 번들 안의 간접 의존성에 대한 보안 수정 PR은 저장소 설정의 Dependabot security updates가 켜져 있을 때 올립니다. 권고가 나오면 다시 빌드해 새 버전을 냅니다. 0.2.0부터는 GitHub Actions의 trusted publishing으로 출판하므로 빌드 출처 증명(provenance)이 붙고 설치한 폴더에서 `npm audit signatures`로 확인할 수 있습니다(SPEC Q5).
 
 **작업 폴더**: 대회 설정과 기록을 둘 폴더를 하나 정해 `HACKATHON_OPS_HOME`으로 지정합니다(예: `~/hackathon-ops`).
@@ -117,7 +117,7 @@ Claude Desktop (`claude_desktop_config.json`, Windows 예시):
   "mcpServers": {
     "simple-hackathon-ops": {
       "command": "npx",
-      "args": ["-y", "simple-hackathon-ops-mcp@0.2.0"],
+      "args": ["-y", "simple-hackathon-ops-mcp@0.3.0"],
       "env": {
         "HACKATHON_OPS_HOME": "C:\\Users\\me\\hackathon-ops",
         "GITHUB_APP_ID": "123456",
@@ -138,7 +138,7 @@ claude mcp add simple-hackathon-ops --scope user \
   -e GITHUB_APP_ID=123456 \
   -e GITHUB_APP_PRIVATE_KEY_PATH=/path/to/key.pem \
   -e GOOGLE_APPLICATION_CREDENTIALS=/path/to/service-account.json \
-  -- npx -y simple-hackathon-ops-mcp@0.2.0
+  -- npx -y simple-hackathon-ops-mcp@0.3.0
 ```
 
 `--scope user`면 어느 폴더에서 연 세션에서도 쓰입니다(`local`은 그 폴더에서만). 환경 변수 전체는 [config/.env.example](../../config/.env.example)에 있습니다.
@@ -147,7 +147,7 @@ claude mcp add simple-hackathon-ops --scope user \
 ## 대회 설정
 
 "새 대회 만들어줘: event_id `my-hack-2027`, org `MyHack2027`, 명단은 로컬로"라고 하면 `setup_wizard`가
-[config/event.example.yaml](../../config/event.example.yaml)로 `<HACKATHON_OPS_HOME>/events/my-hack-2027/event.yaml`을 만듭니다. 0.3.0(아직 출판 전)부터 이 양식은 v2 설정(`schema: 2`)이고 0.2.0까지는 0.1.0 형식이었습니다.
+[config/event.example.yaml](../../config/event.example.yaml)로 `<HACKATHON_OPS_HOME>/events/my-hack-2027/event.yaml`을 만듭니다. 0.3.0부터 이 양식은 v2 설정(`schema: 2`)이고 0.2.0까지는 0.1.0 형식이었습니다.
 
 0.3.0부터는 `setup_status`가 무엇이 비어 있는지 값 없이 알려 줍니다. GitHub App은 `setup_wizard`(action github, 인자 `org`)가 여는 내 PC의 페이지(`127.0.0.1`, 일회용 링크, 15분)에서 만들거나 연결합니다. App ID는 작업 폴더의 `config.json`에, 개인 키는 OS 키체인(macOS, Linux)이나 권한 0600 `secrets.env`에 저장되고 대화에는 나오지 않습니다. 환경 변수(`GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY_PATH`)가 있으면 그것이 먼저입니다. 모드는 `config.json`의 `mode`나 `HACKATHON_OPS_MODE`로 정하고 `setup_wizard`(action mode)로 바꿉니다. 비개발자 모드(guided, 기본)의 계획은 쉬운 말 요약을, 개발자 모드(developer)는 JSON Patch와 편집 값, 파일 위치까지 보여 줍니다.
 
@@ -186,7 +186,7 @@ claude mcp add simple-hackathon-ops --scope user \
 
 ## 판정 엔진
 
-0.3.0(아직 출판 전)에 들어갈 기능입니다. npm의 0.2.0에는 없고 저장소에서 빌드한 서버로 써 볼 수 있습니다. 이 도구들은 `events/<대회>/event.yaml`을 v2 설정(`schema: 2`, [`examples/reference-2track`](../../examples/reference-2track) 참고)으로 읽습니다. 프로필은 `<HACKATHON_OPS_HOME>/profiles/`에서, preset은 패키지 안에서 찾습니다. GitHub 도구도 v2 설정을 읽습니다. 이때는 `addons.github_ops`를 켜고 0.4.0까지는 MCP 전용 `roster` 섹션에 명단 위치를 적습니다. 0.1.0 형식의 `event.yaml`도 GitHub 도구는 그대로 읽고 `event_get`이 v2로 옮긴 결과를 보여 줍니다. 파일로 옮기려면 `simple-hackathon migrate <event.yaml> --from 0.1.0 --out <폴더>`를 씁니다.
+0.3.0부터 들어 있는 기능입니다(npm의 0.2.0에는 없습니다). 이 도구들은 `events/<대회>/event.yaml`을 v2 설정(`schema: 2`, [`examples/reference-2track`](../../examples/reference-2track) 참고)으로 읽습니다. 프로필은 `<HACKATHON_OPS_HOME>/profiles/`에서, preset은 패키지 안에서 찾습니다. GitHub 도구도 v2 설정을 읽습니다. 이때는 `addons.github_ops`를 켜고 0.4.0까지는 MCP 전용 `roster` 섹션에 명단 위치를 적습니다. 0.1.0 형식의 `event.yaml`도 GitHub 도구는 그대로 읽고 `event_get`이 v2로 옮긴 결과를 보여 줍니다. 파일로 옮기려면 `simple-hackathon migrate <event.yaml> --from 0.1.0 --out <폴더>`를 씁니다.
 
 | 툴 | 하는 일 |
 | --- | --- |
@@ -199,7 +199,7 @@ claude mcp add simple-hackathon-ops --scope user \
 
 ## 도구 14개
 
-0.3.0(아직 출판 전)의 도구입니다. 한 도구가 여러 일을 하면 `action`이나 `section`으로 고르고 0.2.0 이름과의 대응은 아래 "0.2.0 도구 이름"에 있습니다.
+0.3.0의 도구입니다. 한 도구가 여러 일을 하면 `action`이나 `section`으로 고르고 0.2.0 이름과의 대응은 아래 "0.2.0 도구 이름"에 있습니다.
 
 | 툴 | 하는 일 | 바꾸는가 |
 | --- | --- | --- |
@@ -222,9 +222,9 @@ claude mcp add simple-hackathon-ops --scope user \
 
 | 시점 | 말하기 예시 | 툴 |
 | --- | --- | --- |
-| 처음 (0.3.0 출판 전) | "뭐가 아직 안 됐어?" | `setup_status` |
-| 처음 (0.3.0 출판 전) | "GitHub App 만들어줘(org는 my-hack-org)" | `setup_wizard`(action github) → 링크를 열어 App 만들기·설치 → `setup_status` |
-| 처음 (0.3.0 출판 전) | "계획에 JSON Patch까지 보여줘" | `setup_wizard`(action mode, developer) |
+| 처음 (0.3.0부터) | "뭐가 아직 안 됐어?" | `setup_status` |
+| 처음 (0.3.0부터) | "GitHub App 만들어줘(org는 my-hack-org)" | `setup_wizard`(action github) → 링크를 열어 App 만들기·설치 → `setup_status` |
+| 처음 (0.3.0부터) | "계획에 JSON Patch까지 보여줘" | `setup_wizard`(action mode, developer) |
 | 준비 | "org 설정 점검해줘" | `doctor` |
 | 준비 | "멤버 repo 생성 꺼줘", "2FA 강제하면 누가 빠져?" | `repos_plan`(action org_settings) → `plan_apply` |
 | 준비 | "명단은 로컬 CSV로 할게" / "명단은 이 시트로: <링크>" | `setup_wizard`(action roster_source) |
@@ -245,9 +245,9 @@ claude mcp add simple-hackathon-ops --scope user \
 | 종료 | "개인정보 정리" | `privacy_plan` → `plan_apply` |
 | 언제나 | "기록 보여줘" | `status`(section audit, teams), `repo_activity` |
 | 언제나 | "지금 상황 어때?", "조장 다 올라갔어?", "현황판 만들어줘" | `status` (읽기 전용, 명단 없이 동작). `html: true`면 대회 폴더에 `status.html` 현황판을 만듭니다 |
-| 준비 (0.3.0 출판 전) | "심사 기준 비중이랑 일정 보여줘" | `event_get` (v2 설정) |
-| 준비·심사 전 (0.3.0 출판 전) | "점수 식을 이렇게 바꾸면 순위가 어떻게 돼? 지난번 점수표로 계산해 봐" | `event.yaml` 수정 → `event_plan(sample)` → 확인 → `plan_apply` |
-| 회의 뒤 (0.3.0 출판 전) | "이 회의록 결정 반영해줘: notes/3월2일.md" | prompt `import_decisions` → `decisions_plan` → 확인 → `plan_apply` |
+| 준비 (0.3.0부터) | "심사 기준 비중이랑 일정 보여줘" | `event_get` (v2 설정) |
+| 준비·심사 전 (0.3.0부터) | "점수 식을 이렇게 바꾸면 순위가 어떻게 돼? 지난번 점수표로 계산해 봐" | `event.yaml` 수정 → `event_plan(sample)` → 확인 → `plan_apply` |
+| 회의 뒤 (0.3.0부터) | "이 회의록 결정 반영해줘: notes/3월2일.md" | prompt `import_decisions` → `decisions_plan` → 확인 → `plan_apply` |
 
 ### 앱 설치 요청 처리
 
@@ -276,7 +276,7 @@ Gmail 커넥터가 연결된 클라이언트에서 "앱 요청 확인해줘"라�
 
 ## 0.2.0 도구 이름
 
-0.3.0(아직 출판 전)부터 도구는 14개입니다(SPEC 12.4). 0.2.0의 도구 33개를 일의 종류대로 묶었고 한 도구가 여러 일을 하면 `action`(계획·설정)이나 `section`(읽기)으로 고릅니다. 빼면 기본 일을 합니다. 계획과 적용이 한 도구였던 `repos_freeze`, `team_move_member`, `event_close`, `schedule_set`도 이제 계획만 만들고 적용은 모두 `plan_apply`가 합니다. 옛 이름의 도구는 남기지 않으므로 0.2.0 이름으로 부르면 "도구 없음" 오류가 납니다. 서버 instructions에도 같은 표가 있어 모델이 새 이름을 고릅니다.
+0.3.0부터 도구는 14개입니다(SPEC 12.4). 0.2.0의 도구 33개를 일의 종류대로 묶었고 한 도구가 여러 일을 하면 `action`(계획·설정)이나 `section`(읽기)으로 고릅니다. 빼면 기본 일을 합니다. 계획과 적용이 한 도구였던 `repos_freeze`, `team_move_member`, `event_close`, `schedule_set`도 이제 계획만 만들고 적용은 모두 `plan_apply`가 합니다. 옛 이름의 도구는 남기지 않으므로 0.2.0 이름으로 부르면 "도구 없음" 오류가 납니다. 서버 instructions에도 같은 표가 있어 모델이 새 이름을 고릅니다.
 
 | 0.2.0 | 0.3.0 |
 | --- | --- |
