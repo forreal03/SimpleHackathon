@@ -33,6 +33,20 @@ const BANNER = [
   "const require = __bundleCreateRequire(import.meta.url);",
 ].join("\n");
 
+// zod's namespace `z` carries every locale (z.locales, about 200 KB minified), because a namespace object cannot
+// be tree-shaken. core reads only Korean (z.locales.ko, schema.ts) and zod sets English as its default, so the
+// locale index is cut to those two. Another z.locales.xx would be undefined at runtime; core's tests catch it.
+const ZOD_LOCALES = {
+  name: "zod-locales",
+  setup(b) {
+    b.onLoad({ filter: /[\\/]zod[\\/]v4[\\/]locales[\\/]index\.js$/ }, (args) => ({
+      contents: 'export { default as en } from "./en.js";\nexport { default as ko } from "./ko.js";\n',
+      resolveDir: path.dirname(args.path),
+      loader: "js",
+    }));
+  },
+};
+
 const VARIANTS = {
   "no minify": {},
   minify: { minify: true },
@@ -60,6 +74,7 @@ function options(variant) {
     legalComments: "eof",
     metafile: true,
     write: false,
+    plugins: [ZOD_LOCALES],
     logLevel: "warning",
     // A require() or import() whose argument is not a string literal stays a runtime lookup that the bundle
     // cannot satisfy. esbuild reports one inside node_modules, where all the third-party code is, only at
