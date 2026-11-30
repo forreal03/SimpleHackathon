@@ -6,7 +6,7 @@
 :root{
   --ink:#191919; --ink-2:#1F1F1F; --ink-3:#252525;
   --paper:#FFFFFF; --paper-ink:#151515;
-  --fg:#E8E8E8; --dim:#A9A9A9; --dim-2:#828282;
+  --fg:#E8E8E8; --dim:#A9A9A9; --dim-2:#999999;
   --line:rgba(255,255,255,.16); --line-k:rgba(0,0,0,.13);
   --blue:#6AA3F0; --blue-k:#00387F; --red:#E8636D; --red-k:#BA000C;
   --font:"Gothic A1",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",Pretendard,system-ui,sans-serif;
@@ -320,7 +320,7 @@ h1.ptitle{font-size:clamp(32px,5vw,58px);font-weight:100;letter-spacing:-.04em}
   transition:border-color .35s var(--ease)}
 .tar{resize:vertical;min-height:88px;line-height:1.8}
 .tin:focus,.tar:focus{outline:none;border-bottom-color:var(--blue)}
-.tin::placeholder,.tar::placeholder{color:#5E5E5E}
+.tin::placeholder,.tar::placeholder{color:#8C8C8C}
 .tin[aria-invalid="true"],.tar[aria-invalid="true"]{border-bottom-color:var(--red)}
 .tin:disabled,.tar:disabled{opacity:.4}
 select.tin{appearance:none;-webkit-appearance:none;cursor:pointer;
@@ -572,6 +572,14 @@ html{background-color:#1D1D1D}
 .qhint a:hover{color:#fff}
 
 /* ================= 접근성 정리 (2026-12) ================= */
+/* 작은 회색 글씨의 대비 (WCAG AA 4.5:1). --dim-2 는 #828282 에서 #999999 로 올렸다. 가장 밝은 바탕인
+   제출 칸(.af-send.ready, 약 #303030)에서 4.63:1, 페이지 아래쪽(#242424)에서 5.45:1. placeholder 는 #5E5E5E 에서
+   #8C8C8C 로 올렸다(#242424 에서 4.62:1). 적은 값(#fff)과 헷갈리지 않게 --dim-2 보다 한 단계 어둡게 둔다.
+   13px 이하 글씨는 굵기 300 의 가는 획이 어두운 바탕에서 끊겨 보여 400 으로 둔다 */
+.qhint,.opt span,.chipin,.af-legal,.af-state i,.inapp p,.gatebox .when,.gatedev,.af-out,footer,.f-legal{font-weight:400}
+/* 글 칸에 초점이 가면 밑줄을 2px 로 — 1px 파란 줄은 어두운 바탕에서 잘 안 보였다 */
+.tin:focus,.tar:focus{box-shadow:0 1px 0 0 var(--blue)}
+.tin[aria-invalid="true"]:focus,.tar[aria-invalid="true"]:focus{box-shadow:0 1px 0 0 var(--red)}
 /* 라벨이 <label> 이 되면서 생긴 기본 커서 */
 label.lab{cursor:pointer}
 /* 칸 아래 까닭 줄 — 제출을 눌렀을 때 빠진 칸과 형식이 틀린 칸 */
