@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { addonEnabled, findAddon } from "../addons/registry.js";
 import type { CriterionConfig, ResolvedConfig } from "../config/schema.js";
 import { compileFormula } from "../formula/parse.js";
+import { compilePlan } from "../results/compute.js";
 import { scoringVariables } from "../runtime/scoring.js";
 import type { CompiledFormula, Criterion, DivisionDef, JudgeAggregate, TeamRule, PopularNormalize, ScoringConfig, ScoringOverride } from "../runtime/types.js";
 
@@ -40,11 +41,21 @@ export interface EventJson {
   tracks: Resolved<"tracks">;
   divisions: Record<string, DivisionDef>;
   intake: Resolved<"intake">;
+  /** The last (or only) stage, with the final formula, tie_break and rank groups. */
   scoring: ScoringConfig;
+  /** Staged form only (SPEC 7.2): every stage's rubric as judges fill it in, gates per rubric id. */
+  stages?: EventStage[];
   modules: Resolved<"modules">;
   /** Enabled add-ons only, with their options (defaults filled in). */
   addons: Record<string, Record<string, unknown>>;
   privacy: Omit<Resolved<"privacy">, "share_contact_on_team_accept">;
+}
+
+export interface EventStage {
+  id: string;
+  name: string | null;
+  scoring: ScoringConfig;
+  gates: Record<string, string[]>;
 }
 
 /** Builds the public JSON: drops roster, github, repo, reviewers, app_policy and other staff-only values. */
@@ -60,6 +71,7 @@ export function buildEventJson(resolved: ResolvedConfig): EventJson {
     divisions: Object.fromEntries(Object.entries(resolved.divisions).map(([id, d]) => [id, { name: d.name, when: d.when, team_rule: teamRule(resolved, d.team_rule) }])),
     intake: resolved.intake,
     scoring: buildScoringConfig(resolved),
+    ...(resolved.scoring.stages ? { stages: buildStages(resolved) } : {}),
     modules: resolved.modules,
     addons: enabledAddons(resolved),
     privacy: publicPrivacy(resolved.privacy),
@@ -121,11 +133,19 @@ export function toCriteria(list: readonly CriterionConfig[]): Criterion[] {
   });
 }
 
-/** The runtime ScoringConfig (see compileScoring). Throws when a formula does not compile. */
+/** The runtime ScoringConfig of the last stage (see compileScoring, compilePlan). Throws when a formula does not compile. */
 export function buildScoringConfig(resolved: ResolvedConfig): ScoringConfig {
+  if (resolved.scoring.stages) return buildStages(resolved).at(-1)!.scoring;
   const { scoring, errors } = compileScoring(resolved);
   if (!scoring) throw new Error(errors.map((e) => `${e.path}: ${e.message}`).join(" / "));
   return scoring;
+}
+
+function buildStages(resolved: ResolvedConfig): EventStage[] {
+  const { plan, errors } = compilePlan(resolved);
+  if (!plan) throw new Error(errors.map((e) => `${e.path}: ${e.message}`).join(" / "));
+  const names = new Map((resolved.scoring.stages ?? []).map((s) => [s.id, s.name ?? null]));
+  return plan.stages.map((s) => ({ id: s.id, name: names.get(s.id) ?? null, scoring: s.scoring, gates: s.gates }));
 }
 
 /** A formula of the scoring section that does not compile, at its config path ("scoring.overrides[1].formula"). */

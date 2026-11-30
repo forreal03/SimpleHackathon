@@ -76,6 +76,7 @@ export function computeTeamScores(
   teams: readonly TeamRef[],
   sheets: readonly JudgeSheet[],
   votes?: TeamVotes | null,
+  extra?: ExtraVars | null,
 ): TeamScore[] {
   const groups = votes ? voteGroups(config, teams, votes) : null;
   const byTeam = latestSheets(sheets);
@@ -83,8 +84,17 @@ export function computeTeamScores(
     const settings = settingsFor(config, team);
     const group = groups ? groups[i]! : null;
     const popular = group ? { ...group, popular: normalizeVotes(settings.popularNormalize, group) } : null;
-    return scoreTeam(settings, team, byTeam.get(team.id) ?? [], popular);
+    return scoreTeam(settings, team, byTeam.get(team.id) ?? [], popular, extra ?? null);
   });
+}
+
+/**
+ * More formula variables for a staged final (design doc 3.1): earlier stages' `<stage>.judge` etc.
+ * and `bonus`. A value given for a base name (e.g. `judge` after normalization) replaces it.
+ */
+export interface ExtraVars {
+  names: readonly string[];
+  values: (teamId: string) => Readonly<Record<string, number>>;
 }
 
 /** What one team is scored with: the base config with its matching overrides applied in order. */
@@ -109,7 +119,7 @@ interface JudgeResult {
   points: Map<string, number>;
 }
 
-function scoreTeam(settings: Settings, team: TeamRef, sheets: readonly JudgeSheet[], popular: PopularValues | null): TeamScore {
+function scoreTeam(settings: Settings, team: TeamRef, sheets: readonly JudgeSheet[], popular: PopularValues | null, extra: ExtraVars | null): TeamScore {
   const { criteria } = settings;
   const counted: JudgeResult[] = [];
   for (const sheet of sheets) {
@@ -119,8 +129,9 @@ function scoreTeam(settings: Settings, team: TeamRef, sheets: readonly JudgeShee
   const judge = aggregate(counted.map((r) => r.total), settings.judgeAggregate);
   const critEntries = allNodes(criteria).map((c): [string, number] => [c.key, aggregate(counted.map((r) => r.points.get(c.key) ?? 0), settings.judgeAggregate)]);
 
-  const vars = formulaVars(criteria, judge, counted.length, critEntries, popular);
-  const allowed = scoringVariables(criteria, popular !== null);
+  const extraValues = extra ? extra.values(team.id) : {};
+  const vars = { ...formulaVars(criteria, judge, counted.length, critEntries, popular), ...extraValues };
+  const allowed = extra ? [...scoringVariables(criteria, popular !== null), ...extra.names] : scoringVariables(criteria, popular !== null);
   const warnings: string[] = [];
   /** Evaluates one formula; a fault becomes a warning naming the formula ("최종 점수 식") and the AST path. */
   const run = (f: CompiledFormula, slot: string): number => {
@@ -196,7 +207,7 @@ function judgeResult(criteria: readonly Criterion[], sheet: JudgeSheet, settings
 function enteredValue(sheet: JudgeSheet, leaf: Criterion, step: number): number | null {
   const raw = hasOwn(sheet.scores, leaf.key) ? sheet.scores[leaf.key] : null;
   if (typeof raw !== "number" || !Number.isFinite(raw)) return null;
-  return Math.min(leaf.max ?? 0, Math.max(0, toStep(raw, step)));
+  return Math.min(leaf.max ?? 0, Math.max(leaf.min ?? 0, toStep(raw, step)));
 }
 
 /**
@@ -209,7 +220,7 @@ function toStep(x: number, step: number): number {
 }
 
 /** Judge totals (or one criterion's points) of the counted judges → one value (design doc 3.2). */
-function aggregate(values: readonly number[], how: JudgeAggregate): number {
+export function aggregate(values: readonly number[], how: JudgeAggregate): number {
   if (values.length === 0) return 0;
   switch (how.method) {
     case "mean":

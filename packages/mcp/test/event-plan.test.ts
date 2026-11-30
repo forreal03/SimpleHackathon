@@ -82,7 +82,10 @@ describe("event_plan and plan_apply", () => {
       ]);
       expect(sim.moved_since_applied).toContainEqual({ id: "03", group: "hackathon", rank: [1, 1], score: [80.99, 80] });
       expect(sim.prizes_applied[0]).toMatchObject({ group: "hackathon", place: 1, teams: ["03"] });
-      expect(sim.engine_notes.length).toBeGreaterThan(0);
+      // Teams without a judge sheet leave the ranking and block publishing (SPEC 7.4); the old engine notes are gone.
+      expect(sim.engine_notes).toBeUndefined();
+      expect(sim.after.publishable).toBe(false);
+      expect(sim.after.blocking[0]).toMatchObject({ code: "UNSCORED" });
     } finally {
       restore();
     }
@@ -95,8 +98,18 @@ describe("event_plan and plan_apply", () => {
       await call("plan_apply", { event: EVENT, plan_id: first.json.plan_id });
       const plan = await call("event_plan", { event: EVENT, sample: referenceSample() });
       expect(plan.json.plan_id).toBeNull();
-      expect(plan.json.info.simulation.after.teams[0]).toMatchObject({ id: "03", rank: 1, score: 80.99 });
+      expect(plan.json.info.simulation.after.teams.find((t: { group: string }) => t.group === "hackathon")).toMatchObject({ id: "03", rank: 1, score: 80.99 });
       expect(plan.json.info.simulation.moved_since_applied).toEqual([]);
+      // Decisions and stage ids go through to the engine.
+      const sample = referenceSample();
+      const tried = await call("event_plan", {
+        event: EVENT,
+        sample: { ...sample, scores: [...sample.scores, { judge: "j1", team: "03", stage: "final_round", scores: {} }], decisions: [{ kind: "exclude", team: "03", scope: "prizes", reason: "규정 위반 확인" }] },
+      });
+      const after = tried.json.info.simulation.after;
+      expect(after.decisions).toEqual({ applied: 1, stale: [] });
+      expect(after.prizes[0]).toMatchObject({ group: "hackathon", place: 1, teams: ["06"] });
+      expect(after.problems.join("\n")).toMatch(/final_round/);
     } finally {
       restore();
     }

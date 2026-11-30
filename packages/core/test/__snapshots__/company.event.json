@@ -3,7 +3,7 @@
   "kit": {
     "version": "0.1.0"
   },
-  "config_hash": "8de999c7b9614571",
+  "config_hash": "f0e1422138246b2f",
   "event": {
     "id": "corp-hack-2027",
     "name": "사내 해커톤 2027",
@@ -205,15 +205,7 @@
     },
     "formula": null,
     "precision": 2,
-    "tieBreak": [
-      {
-        "source": "judge",
-        "ast": {
-          "k": "v",
-          "n": "judge"
-        }
-      }
-    ],
+    "tieBreak": [],
     "rankGroups": [
       "track",
       "division"

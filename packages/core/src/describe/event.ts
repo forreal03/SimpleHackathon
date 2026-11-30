@@ -3,6 +3,7 @@
 import { findAddon, addonEnabled } from "../addons/registry.js";
 import { buildEventJson, KIT_VERSION, toCriteria } from "../build/event-json.js";
 import type { ResolvedConfig } from "../config/schema.js";
+import { compilePlan, type StagePlan } from "../results/compute.js";
 import { maxTotal, overrideApplies } from "../runtime/scoring.js";
 import type { Cond, Criterion, TeamRule } from "../runtime/types.js";
 import { roundHalfAway } from "../runtime/util.js";
@@ -68,6 +69,21 @@ export interface EventView {
   tracks: TrackView[];
   modules: ResolvedConfig["modules"];
   addons: { id: string; name: string; adds: string; status: string }[];
+  /** "staged" with rubrics and stages (SPEC 7.2); the places then show the last stage. */
+  scoring_form: "shorthand" | "staged";
+  /** The stages in order; one "main" stage for the shorthand. */
+  stages: StageView[];
+}
+
+export interface StageView {
+  id: string;
+  /** Gate keys per rubric, and how their votes pass (null without gates). */
+  gates: Record<string, string[]>;
+  gate_rule: string | null;
+  normalize: StagePlan["normalize"]["method"];
+  advance: StagePlan["advance"];
+  /** Full marks of the stage's base rubric. */
+  max_total: number;
 }
 
 /** The computed views of a merged config. Call it on a config that passed check; it does not validate. */
@@ -78,6 +94,7 @@ export function describeEvent(resolved: ResolvedConfig): EventView {
   } catch {
     publicHash = null;
   }
+  const plan = compilePlan(resolved).plan;
   return {
     event: { id: resolved.event.id ?? null, name: resolved.event.name ?? null, timezone: resolved.event.timezone },
     kit_version: KIT_VERSION,
@@ -85,7 +102,7 @@ export function describeEvent(resolved: ResolvedConfig): EventView {
     timeline: timeline(resolved),
     tracks: Object.keys(resolved.tracks)
       .sort()
-      .map((id) => trackView(resolved, id)),
+      .map((id) => trackView(resolved, id, plan?.form === "staged" ? plan.stages[plan.stages.length - 1]! : null)),
     modules: resolved.modules,
     addons: Object.keys(resolved.addons)
       .filter((id) => addonEnabled(resolved, id))
@@ -94,10 +111,12 @@ export function describeEvent(resolved: ResolvedConfig): EventView {
         const def = findAddon(id);
         return { id, name: def?.name ?? id, adds: def?.adds ?? "", status: def?.status ?? "unknown" };
       }),
+    scoring_form: plan?.form ?? (resolved.scoring.stages ? "staged" : "shorthand"),
+    stages: (plan?.stages ?? []).map((s) => ({ id: s.id, gates: s.gates, gate_rule: s.gateRule, normalize: s.normalize.method, advance: s.advance, max_total: roundHalfAway(maxTotal(s.criteria), 6) })),
   };
 }
 
-function trackView(resolved: ResolvedConfig, id: string): TrackView {
+function trackView(resolved: ResolvedConfig, id: string, last: StagePlan | null): TrackView {
   const track = resolved.tracks[id]!;
   const divisions = track.divisions.map((d) => {
     const def = Object.hasOwn(resolved.divisions, d) ? resolved.divisions[d] : undefined;
@@ -112,7 +131,7 @@ function trackView(resolved: ResolvedConfig, id: string): TrackView {
     division_mode: track.division_mode,
     divisions,
     prizes: track.prizes,
-    places: places.map((division) => placeScoring(resolved.scoring, id, division)),
+    places: places.map((division) => (last ? stagePlace(last, id, division) : placeScoring(resolved.scoring, id, division))),
   };
 }
 
@@ -148,6 +167,41 @@ export function placeScoring(scoring: Scoring, track: string, division: string |
     judge_aggregate: s.judge_aggregate,
     require_complete: s.require_complete,
     input_step: s.input_step,
+  };
+}
+
+/** A place of the staged form: the last stage's rubric, aggregate and final formula after its overrides. */
+function stagePlace(stage: StagePlan, track: string, division: string | null): PlaceScoring {
+  const s = stage.scoring;
+  let criteria = s.criteria;
+  let formula = s.formula;
+  let tieBreak = s.tieBreak;
+  let precision = s.precision;
+  let aggregate = s.judgeAggregate;
+  let complete = s.requireComplete;
+  for (const o of s.overrides) {
+    if (!overrideApplies(o.when, track, division)) continue;
+    if (o.criteria !== undefined) criteria = o.criteria;
+    if (o.formula !== undefined) formula = o.formula;
+    if (o.tieBreak !== undefined) tieBreak = o.tieBreak;
+    if (o.precision !== undefined) precision = o.precision;
+    if (o.judgeAggregate !== undefined) aggregate = o.judgeAggregate;
+    if (o.requireComplete !== undefined) complete = o.requireComplete;
+  }
+  const total = maxTotal(criteria);
+  return {
+    track,
+    division,
+    max_total: total,
+    leaves: leafWeights(criteria, total),
+    method: formula ? "formula" : "weighted_sum",
+    formula: formula?.source ?? null,
+    components: { judge: 1 },
+    tie_break: tieBreak.map((t) => t.source),
+    precision,
+    judge_aggregate: aggregate as Scoring["judge_aggregate"],
+    require_complete: complete,
+    input_step: s.inputStep,
   };
 }
 

@@ -46,7 +46,7 @@ describe("describeEvent", () => {
     ]);
     expect(main.places.map((p) => [p.division, p.method, p.tie_break])).toEqual([
       ["intern", "weighted_sum", ["crit.idea", "judge"]],
-      ["staff", "weighted_sum", ["judge"]],
+      ["staff", "weighted_sum", []],
     ]);
     // results_at: off is not a time.
     expect(describeEvent(config).timeline.some((e) => e.path === "schedule.results_at")).toBe(false);

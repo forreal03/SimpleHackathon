@@ -14,9 +14,12 @@ describe("simulateResults", () => {
     expect(hack.slice(0, 3).map((t) => [t.id, t.rank, t.score, t.votes])).toEqual([
       ["03", 1, 80.99, 27],
       ["06", 2, 63.83, 3],
-      ["01", 3, 15, 80],
+      // Team 01 has votes but no judge sheet: unscored teams leave the ranking and block publishing (SPEC 7.4, Q15 ②).
+      ["01", null, 15, 80],
     ]);
-    expect(result.prizes[0]).toEqual({ group: "hackathon", place: 1, amount: 500000, teams: ["03"], tieExpanded: false });
+    expect(result.blocking.filter((b) => b.code === "UNSCORED")).toHaveLength(18);
+    expect(result.publishable).toBe(false);
+    expect(result.prizes[0]).toEqual({ group: "hackathon", place: 1, amount: 500000, teams: ["03"], tieExpanded: false, status: "awarded" });
   });
 
   it("follows a changed formula", () => {
@@ -48,6 +51,7 @@ describe("simulateResults", () => {
     const { config: company } = buildExample("company");
     const result = simulateResults(company, { teams: [{ id: "01", track: "main", division: "staff" }], sheets: [], votes: { "01": 3 } });
     expect(result.problems).toEqual(["popular_vote add-on이 꺼져 있어 득표를 쓰지 않았습니다."]);
-    expect(result.teams[0]).toMatchObject({ id: "01", votes: null, unscored: true, rank: 1 });
+    expect(result.teams[0]).toMatchObject({ id: "01", votes: null, excluded: "UNSCORED", rank: null });
+    expect(result.blocking.map((b) => b.code)).toEqual(["UNSCORED"]);
   });
 });

@@ -8,7 +8,6 @@ import path from "node:path";
 import {
   buildEventJson,
   diffConfigs,
-  ENGINE_NOTES,
   hashOf,
   KIT_VERSION,
   simulateResults,
@@ -85,9 +84,15 @@ function touched(patch: JsonPatchOp[]): string[] {
 
 /** Team and judge ids come from the sample (the sheet): data, capped like other outside text. */
 function shownSimulation(result: SimulationResult) {
+  const id = (s: string) => untrusted(s, 64);
   return {
-    teams: result.teams.map((t) => ({ ...t, id: untrusted(t.id, 64), warnings: t.warnings.map((w) => untrusted(w, 200)) })),
-    prizes: result.prizes.map((p) => ({ ...p, teams: p.teams.map((id) => untrusted(id, 64)) })),
+    publishable: result.publishable,
+    blocking: result.blocking.map((b) => ({ ...b, ...(b.team ? { team: id(b.team) } : {}), ...(b.teams ? { teams: b.teams.map(id) } : {}), message: untrusted(b.message, 300) })),
+    teams: result.teams.map((t) => ({ ...t, id: id(t.id), warnings: t.warnings.map((w) => untrusted(w, 200)) })),
+    prizes: result.prizes.map((p) => ({ ...p, teams: p.teams.map(id) })),
+    stages: result.stages.length > 1 ? result.stages.map((s) => ({ id: s.id, teams: s.teams.map((t) => ({ ...t, team: id(t.team) })) })) : undefined,
+    warnings: result.warnings.map((w) => ({ ...w, ...(w.team ? { team: id(w.team) } : {}), message: untrusted(w.message, 300) })),
+    decisions: { applied: result.decisions.applied.length, stale: result.decisions.stale.map((s) => untrusted(s.reason, 200)) },
     problems: result.problems.map((p) => untrusted(p, 200)),
   };
 }
@@ -95,7 +100,7 @@ function shownSimulation(result: SimulationResult) {
 /** Per team, the rank and score under the applied config next to the new one; only teams where something moved. */
 function moved(before: SimulationResult, after: SimulationResult) {
   const old = new Map(before.teams.map((t) => [t.id, t]));
-  const out: { id: string; group: string; rank: [number | null, number]; score: [number | null, number] }[] = [];
+  const out: { id: string; group: string; rank: [number | null, number | null]; score: [number | null, number] }[] = [];
   for (const t of after.teams) {
     const b = old.get(t.id);
     if (!b || b.rank !== t.rank || b.score !== t.score || b.group !== t.group) {
@@ -143,7 +148,6 @@ export const eventPlan: PlanKind<EventPlanInput, "write_revision", EventCtx> = {
           return {
             after: shownSimulation(after),
             ...(before ? { moved_since_applied: moved(before, after), prizes_applied: shownSimulation(before).prizes } : {}),
-            engine_notes: ENGINE_NOTES,
           };
         })()
       : null;

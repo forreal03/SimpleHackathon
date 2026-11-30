@@ -301,6 +301,7 @@ export function createServer(): McpServer {
             id: teamIdArg,
             track: z.string().min(1).max(32),
             division: z.string().min(1).max(32).nullable().optional().describe("Division id, or omit for a track without divisions."),
+            submitted: z.boolean().optional().describe("false = no final submission; with the submit module on the team is left out (NOT_SUBMITTED)."),
           }),
         )
         .min(1)
@@ -310,14 +311,25 @@ export function createServer(): McpServer {
           z.object({
             judge: teamIdArg.describe("Judge id (no emails)."),
             team: teamIdArg,
-            scores: z.record(z.string().max(64), z.number().finite().nullable()).describe("Leaf criterion key -> entered score; null or missing = not entered."),
+            stage: z.string().regex(/^[a-z_][a-z0-9_]{0,31}$/).optional().describe("Stage id of the staged form; omit for the last (or only) stage."),
+            scores: z.record(z.string().max(64), z.number().finite().nullable()).describe("Leaf criterion key -> entered score (gates: 1 pass, 0 fail); null or missing = not entered."),
           }),
         )
         .max(5000)
         .default([]),
       votes: z.record(teamIdArg, z.number().int().min(0)).optional().describe("Valid votes per team id (popular_vote only)."),
+      decisions: z
+        .array(
+          z.discriminatedUnion("kind", [
+            z.object({ kind: z.literal("exclude"), team: teamIdArg, scope: z.enum(["all", "prizes"]), reason: z.string().min(1).max(200) }),
+            z.object({ kind: z.literal("tie_order"), group: z.string().min(1).max(80), teams: z.array(teamIdArg).min(2).max(50), reason: z.string().min(1).max(200) }),
+          ]),
+        )
+        .max(100)
+        .optional()
+        .describe("Staff decisions to try: exclude a team (all, or prizes only) or order a tie inside a rank group, each with a reason."),
     })
-    .describe("Sample raw scores to try the scoring engine on: teams, one sheet per judge x team, votes. Ids, not names or emails.");
+    .describe("Sample raw scores to try the scoring engine on: teams, one sheet per judge x team (per stage), votes, decisions. Ids, not names or emails.");
 
   tool(
     "event_plan",
@@ -325,15 +337,21 @@ export function createServer(): McpServer {
       title: "Plan a config change",
       description:
         "Plans applying events/<event>/event.yaml (v2) as a new revision: the config check (stops on errors), a JSON Patch diff against the " +
-        "applied revision, and with `sample` a trial of the scoring engine: per team score, rank and prizes under the new config, and what " +
-        "moved since the applied one. Changes nothing; apply with plan_apply after the operator approves. Until SPEC M3 the applied revision " +
+        "applied revision, and with `sample` a trial of the scoring engine: per stage and per team score, rank and prizes under the new config, " +
+        "what would block publishing (unscored final teams, unresolved boundary ties), and what moved since the applied one. Changes nothing; apply with plan_apply after the operator approves. Until SPEC M3 the applied revision " +
         "is applied/_config.json and applied/event.json in the event folder.",
       input: { event: eventArg, sample: sampleArg.optional() },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     async (a, extra) => {
       const ctx = await eventCtxFor(a.event, approverFor(extra));
-      return createPlan(ctx, eventPlan, a.sample ? { sample: { teams: a.sample.teams.map((t) => ({ id: t.id, track: t.track, division: t.division ?? null })), sheets: a.sample.scores, ...(a.sample.votes ? { votes: a.sample.votes } : {}) } } : {});
+      const sample = a.sample && {
+        teams: a.sample.teams.map((t) => ({ id: t.id, track: t.track, division: t.division ?? null, ...(t.submitted !== undefined ? { submitted: t.submitted } : {}) })),
+        sheets: a.sample.scores,
+        ...(a.sample.votes ? { votes: a.sample.votes } : {}),
+        ...(a.sample.decisions ? { decisions: a.sample.decisions } : {}),
+      };
+      return createPlan(ctx, eventPlan, sample ? { sample } : {});
     },
   );
 

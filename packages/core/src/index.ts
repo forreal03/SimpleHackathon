@@ -12,6 +12,7 @@ export * from "./build/event-json.js";
 export * from "./describe/event.js";
 export * from "./describe/division.js";
 export * from "./build/diff.js";
+export * from "./results/compute.js";
 export * from "./results/simulate.js";
 export * from "./config/json-schema.js";
 export * from "./formula/reference.js";

@@ -1,17 +1,18 @@
-// Validation rules V1–V16, V21–V24 (design doc 10.2). V13 (extends) is reported while loading, V9 by the server.
+// Validation rules V1–V17, V20–V24 (design doc 10.2). V13 (extends) is reported while loading, V9 by the server.
 import { statSync } from "node:fs";
 import path from "node:path";
 import YAML from "yaml";
 import { addonEnabled, findAddon, listAddons } from "../addons/registry.js";
-import { buildEventJson, compileScoring, toCriteria } from "../build/event-json.js";
+import { buildEventJson, compileScoring, configHash, toCriteria } from "../build/event-json.js";
 import { compileFormula } from "../formula/parse.js";
+import { bonusStages, compilePlan, earlierStageVars, rubricCriteria } from "../results/compute.js";
 import { isName } from "../runtime/formula/ast.js";
 import { maxTotal, overrideApplies, scoringVariables } from "../runtime/scoring.js";
 import type { Cond, TeamRule } from "../runtime/types.js";
 import { roundHalfAway } from "../runtime/util.js";
 import { displayPath, loadConfig, type AssetRef, type LoadOptions, type SourceFile } from "./load.js";
 import { checkLockedKeys, type ConfigLayer } from "./locked.js";
-import { KOREAN_ERRORS, formatPath, type CriterionConfig, type ResolvedConfig } from "./schema.js";
+import { KOREAN_ERRORS, formatPath, type CriterionConfig, type ResolvedConfig, type RubricCriterionConfig } from "./schema.js";
 
 export type Severity = "error" | "warning" | "info";
 
@@ -31,6 +32,13 @@ export interface CheckContext {
   files: SourceFile[];
   /** Site images and where they were written (V22). Without it V22 is skipped. */
   assets?: AssetRef[];
+  /** Stages locked when judging opened, with the stageFingerprint taken then (V20). Without it V20 is skipped. */
+  locks?: StageLock[];
+}
+
+export interface StageLock {
+  stage: string;
+  fingerprint: string;
 }
 
 /** Runs every rule; any `error` means the config must not be built. */
@@ -40,6 +48,8 @@ export function checkConfig(resolved: ResolvedConfig, ctx: CheckContext): Diagno
     ...checkTeamRanges(resolved),
     ...checkCriteria(resolved),
     ...checkFormulas(resolved),
+    ...checkStages(resolved),
+    ...checkStageLocks(resolved, ctx.locks ?? []),
     ...checkPrizes(resolved),
     ...checkVoteWindows(resolved),
     ...checkPrivacy(resolved),
@@ -267,6 +277,7 @@ const isCriterionKey = (key: string) => key.length <= 32 && isName(key) && !key.
 /** V3: unique keys, max > 0, weight > 0, every leaf has max; reports max_total as info. */
 function checkCriteria(c: ResolvedConfig): Diagnostic[] {
   const out: Diagnostic[] = [];
+  for (const [id, rubric] of Object.entries(c.scoring.rubrics ?? {})) checkRubric(id, rubric, out);
   checkTree(c.scoring.criteria, "scoring.criteria", out);
   c.scoring.overrides.forEach((o, i) => {
     if (o.criteria) checkTree(o.criteria, `scoring.overrides[${i}].criteria`, out);
@@ -274,7 +285,32 @@ function checkCriteria(c: ResolvedConfig): Diagnostic[] {
   return out;
 }
 
-function checkTree(criteria: readonly CriterionConfig[], path: string, out: Diagnostic[]): void {
+type Rubric = NonNullable<ResolvedConfig["scoring"]["rubrics"]>[string];
+
+/** V3 on a rubric of the staged form: the shorthand rules with the scale's max for leaves, and gates only at the top. */
+function checkRubric(id: string, rubric: Rubric, out: Diagnostic[]): void {
+  const at = `scoring.rubrics.${id}.criteria`;
+  const asShorthand = (list: readonly RubricCriterionConfig[], path: string, top: boolean): CriterionConfig[] =>
+    list.map((node, i) => {
+      const here = `${path}[${i}]`;
+      if (node.type === "gate" && (!top || (node.children?.length ?? 0) > 0)) {
+        out.push(error("V3", `${here}.type`, `게이트 "${node.key}"는 루브릭의 맨 위에 하위 기준 없이 둡니다.`));
+      }
+      const children = node.children && node.children.length > 0 ? asShorthand(node.children, `${here}.children`, false) : undefined;
+      const max = node.type === "gate" ? 1 : (node.max ?? rubric.scale.max);
+      if (max !== undefined && node.min !== undefined && node.min >= max) out.push(error("V3", `${here}.min`, `기준 "${node.key}"의 min은 max보다 작아야 합니다.`));
+      return { key: node.key, name: node.name, ...(node.weight !== undefined ? { weight: node.weight } : {}), ...(children ? { children } : max !== undefined ? { max } : {}) };
+    });
+  if (rubric.scale.max !== undefined && rubric.scale.min >= rubric.scale.max) out.push(error("V3", `scoring.rubrics.${id}.scale.min`, "척도의 min은 max보다 작아야 합니다."));
+  const tree = asShorthand(rubric.criteria, at, true);
+  if (rubric.criteria.every((c) => c.type === "gate")) {
+    out.push({ id: "V3", severity: "info", path: at, message: "이 루브릭에는 게이트만 있어 통과 여부만 정합니다." });
+    return;
+  }
+  checkTree(tree, at, out, maxTotal(rubricCriteria(rubric).criteria));
+}
+
+function checkTree(criteria: readonly CriterionConfig[], path: string, out: Diagnostic[], total?: number): void {
   const before = out.length;
   const seen = new Set<string>();
   const walk = (list: readonly CriterionConfig[], at: string): void => {
@@ -300,7 +336,7 @@ function checkTree(criteria: readonly CriterionConfig[], path: string, out: Diag
   };
   walk(criteria, path);
   if (out.length === before) {
-    out.push({ id: "V3", severity: "info", path, message: `심사 총점의 만점(max_total)은 ${roundHalfAway(maxTotal(toCriteria(criteria)), 6)}점입니다.` });
+    out.push({ id: "V3", severity: "info", path, message: `심사 총점의 만점(max_total)은 ${roundHalfAway(total ?? maxTotal(toCriteria(criteria)), 6)}점입니다.` });
   }
 }
 
@@ -318,6 +354,7 @@ interface Sourced<T> {
  * go into event.json, so they are checked the way build compiles them (compileScoring).
  */
 function checkFormulas(c: ResolvedConfig): Diagnostic[] {
+  if (c.scoring.stages || c.scoring.rubrics) return checkStagedFormulas(c);
   const popular = addonEnabled(c, "popular_vote");
   const out: Diagnostic[] = [];
   const seen = new Set<string>();
@@ -344,6 +381,120 @@ function checkFormulas(c: ResolvedConfig): Diagnostic[] {
   }
   // A formula checked above with a team's variables also compiles with build's wider set.
   for (const e of compileScoring(c).errors) if (!checked.has(e.path)) report(e.path, e.message);
+  return out;
+}
+
+/** V4 for the staged form: everything compilePlan compiles; a missing rubric and a later stage's variables are V17's. */
+function checkStagedFormulas(c: ResolvedConfig): Diagnostic[] {
+  if (!c.scoring.stages || !c.scoring.rubrics) return [];
+  const ids = c.scoring.stages.map((s) => s.id);
+  const later = (message: string) => ids.some((id) => message.includes(`${id}.`));
+  return compilePlan(c)
+    .errors.filter((e) => !e.path.endsWith(".rubric") && e.path !== "scoring.final.stage" && !later(e.message))
+    .map((e) => error("V4", e.path, e.message));
+}
+
+/** Formula sources of the staged form with their paths, and the index of the stage they are computed in (the last). */
+function finalFormulas(c: ResolvedConfig): { path: string; source: string }[] {
+  const s = c.scoring;
+  const out: { path: string; source: string }[] = [];
+  if (s.final?.formula) out.push({ path: "scoring.final.formula", source: s.final.formula });
+  else if (s.formula) out.push({ path: "scoring.formula", source: s.formula });
+  (s.final?.tie_break ?? s.tie_break).forEach((t, i) => out.push({ path: `scoring.${s.final?.tie_break ? "final." : ""}tie_break[${i}]`, source: t }));
+  s.final?.overrides.forEach((o, i) => {
+    if (o.formula) out.push({ path: `scoring.final.overrides[${i}].formula`, source: o.formula });
+    o.tie_break?.forEach((t, k) => out.push({ path: `scoring.final.overrides[${i}].tie_break[${k}]`, source: t }));
+  });
+  return out;
+}
+
+/**
+ * V17 (SPEC 6.4): stages point at rubrics that exist, ids are unique, `final.stage` is the last stage,
+ * formulas read only earlier stages, bonuses name a stage; warnings for a gate rule without gates,
+ * advancement from a gate-only stage, advancement on the last stage, and a min_score above what a team can reach.
+ */
+function checkStages(c: ResolvedConfig): Diagnostic[] {
+  const s = c.scoring;
+  if (!s.stages || !s.rubrics) return [];
+  const out: Diagnostic[] = [];
+  const rubrics = s.rubrics;
+  const ids = s.stages.map((st) => st.id);
+  const last = ids[ids.length - 1]!;
+  const has = (r: string) => Object.hasOwn(rubrics, r);
+  s.stages.forEach((st, i) => {
+    const at = `scoring.stages[${i}]`;
+    if (ids.indexOf(st.id) !== i) out.push(error("V17", `${at}.id`, `단계 id "${st.id}"가 겹칩니다.`));
+    const used = [st.rubric, ...st.overrides.map((o) => o.rubric).filter((r): r is string => r !== undefined)];
+    if (!has(st.rubric)) out.push(error("V17", `${at}.rubric`, `루브릭 "${st.rubric}"가 scoring.rubrics에 없습니다.`));
+    st.overrides.forEach((o, k) => {
+      if (o.rubric !== undefined && !has(o.rubric)) out.push(error("V17", `${at}.overrides[${k}].rubric`, `루브릭 "${o.rubric}"가 scoring.rubrics에 없습니다.`));
+    });
+    const known = used.filter(has).map((r) => rubricCriteria(rubrics[r]!));
+    const anyGate = known.some((k) => k.gates.length > 0);
+    const onlyGates = known.length > 0 && known.every((k) => k.criteria.length === 0);
+    if (st.gate_rule !== undefined && !anyGate) out.push({ id: "V17", severity: "warning", path: `${at}.gate_rule`, message: "이 단계의 루브릭에 게이트가 없어 gate_rule이 쓰이지 않습니다." });
+    if (st.advance && onlyGates) out.push({ id: "V17", severity: "warning", path: `${at}.advance`, message: "게이트만 있는 단계는 점수가 없어 진출 규칙이 쓰이지 않습니다. 게이트를 통과한 팀이 모두 진출합니다." });
+    if (st.advance && st.id === last) out.push({ id: "V17", severity: "warning", path: `${at}.advance`, message: "마지막 단계의 진출 규칙은 쓰이지 않습니다." });
+    if (st.advance?.min_score !== undefined && known.length > 0) {
+      const bonus = Object.entries(bonusStages(c)).filter(([, stage]) => stage === st.id).reduce((a, [id]) => a + Math.max(0, c.bonuses[id]!.points), 0);
+      const reach = Math.max(...known.map((k) => maxTotal(k.criteria))) + bonus;
+      if (st.advance.min_score > reach) out.push({ id: "V17", severity: "warning", path: `${at}.advance.min_score`, message: `min_score ${st.advance.min_score}가 이 단계에서 받을 수 있는 최고점 ${roundHalfAway(reach, 6)}보다 커서 아무도 진출하지 못합니다.` });
+    }
+  });
+  if (s.final?.stage !== undefined && s.final.stage !== last) out.push(error("V17", "scoring.final.stage", `scoring.final.stage는 마지막 단계(${last})여야 합니다.`));
+  // A final formula may read the stages before the last; the last stage's own values are judge, crit.* and bonus.
+  const allowed = new Set(earlierStageVars(c, s.stages.map((st) => ({ id: st.id, criteria: has(st.rubric) ? rubricCriteria(rubrics[st.rubric]!).criteria : [] })), ids.length));
+  const own = new Set(earlierStageVars(c, [{ id: last, criteria: has(s.stages.at(-1)!.rubric) ? rubricCriteria(rubrics[s.stages.at(-1)!.rubric]!).criteria : [] }], 1));
+  for (const { path, source } of finalFormulas(c)) {
+    for (const m of source.matchAll(/\b([a-z_][a-z0-9_]*)\.(judge|judges|max_total|bonus|crit\.[a-z0-9_]+|critmax\.[a-z0-9_]+)\b/g)) {
+      const name = m[0];
+      if (!ids.includes(m[1]!)) continue;
+      if (own.has(name)) out.push(error("V17", path, `${name}는 이 식이 계산되는 마지막 단계의 값입니다. 마지막 단계의 값은 judge, crit.<key>, bonus로 읽습니다.`));
+      else if (!allowed.has(name)) out.push(error("V17", path, `${name}는 그 단계에 없는 값입니다.`));
+    }
+  }
+  const stageOf = bonusStages(c);
+  for (const [id, b] of Object.entries(c.bonuses)) {
+    if (b.stage !== undefined && !ids.includes(b.stage)) out.push(error("V17", `bonuses.${id}.stage`, `단계 "${b.stage}"가 scoring.stages에 없습니다.`));
+    else if (stageOf[id] === null) out.push(error("V17", `bonuses.${id}.stage`, "단계가 여럿이면 가산점에 stage를 적어야 합니다."));
+  }
+  return out;
+}
+
+/** What V20 compares (SPEC 7.2 "잠금"): a stage's rubrics, weights, scale, aggregation and, for the last stage, the final formula. */
+export function stageFingerprint(c: ResolvedConfig, stage: string): string | null {
+  const s = c.scoring;
+  if (!s.stages || !s.rubrics) {
+    if (stage !== "main") return null;
+    return configHash({ criteria: s.criteria, input_step: s.input_step, judge_aggregate: s.judge_aggregate, components: s.components, formula: s.formula, overrides: s.overrides });
+  }
+  const st = s.stages.find((x) => x.id === stage);
+  if (!st) return null;
+  const used = [st.rubric, ...st.overrides.map((o) => o.rubric)].filter((r): r is string => r !== undefined).sort();
+  const isLast = s.stages.at(-1)!.id === stage;
+  return configHash({
+    rubrics: Object.fromEntries(used.map((r) => [r, s.rubrics![r] ?? null])),
+    stage: { ...st, name: null },
+    final: isLast ? { formula: s.final?.formula !== undefined ? s.final.formula : s.formula, overrides: s.final?.overrides ?? [] } : null,
+  });
+}
+
+/** V20: a locked stage's rubric, weights and formula did not change since it locked (JDG-6). */
+function checkStageLocks(c: ResolvedConfig, locks: readonly StageLock[]): Diagnostic[] {
+  const out: Diagnostic[] = [];
+  for (const lock of locks) {
+    const now = stageFingerprint(c, lock.stage);
+    if (now === lock.fingerprint) continue;
+    out.push(
+      error(
+        "V20",
+        now === null ? "scoring.stages" : `scoring.stages.${lock.stage}`,
+        now === null
+          ? `심사가 시작되어 잠긴 단계 "${lock.stage}"가 설정에서 사라졌습니다. 잠금을 풀려면 사유를 적고 잠금 해제 절차를 밟아 주세요.`
+          : `심사가 시작되어 잠긴 단계 "${lock.stage}"의 루브릭·가중치·식이 바뀌었습니다. 바꾸려면 사유를 적고 잠금 해제 절차를 밟아 주세요.`,
+      ),
+    );
+  }
   return out;
 }
 
@@ -529,8 +680,12 @@ function checkReferences(c: ResolvedConfig): Diagnostic[] {
     }
   }
   const places = teamPlaces(c);
-  c.scoring.overrides.forEach(({ when }, i) => {
-    const at = `scoring.overrides[${i}].when`;
+  const whens = [
+    ...c.scoring.overrides.map(({ when }, i) => ({ when, at: `scoring.overrides[${i}].when` })),
+    ...(c.scoring.stages ?? []).flatMap((st, s) => st.overrides.map(({ when }, i) => ({ when, at: `scoring.stages[${s}].overrides[${i}].when` }))),
+    ...(c.scoring.final?.overrides ?? []).map(({ when }, i) => ({ when, at: `scoring.final.overrides[${i}].when` })),
+  ];
+  whens.forEach(({ when, at }) => {
     const trackOk = when.track === undefined || Object.hasOwn(c.tracks, when.track);
     const divisionOk = when.division === undefined || Object.hasOwn(c.divisions, when.division);
     if (!trackOk) out.push(error("V15", `${at}.track`, `덮어쓰기가 가리키는 트랙 "${when.track}"이 tracks에 없습니다.`));
@@ -555,6 +710,7 @@ function checkReferences(c: ResolvedConfig): Diagnostic[] {
     if (Object.hasOwn(cond, "matches")) out.push(error("V24", `${at}.matches`, MATCHES_REMOVED));
   };
   for (const [id, d] of Object.entries(c.divisions)) walk(d.when, `divisions.${id}.when`);
+  for (const [id, b] of Object.entries(c.bonuses)) walk(b.when as Cond, `bonuses.${id}.when`);
   c.intake.eligibility.forEach((rule, i) => walk(rule.when, `intake.eligibility[${i}].when`));
   c.intake.fields.forEach((f, i) => {
     for (const key of ["pattern", "regex"] as const) {

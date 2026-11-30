@@ -170,6 +170,89 @@ const RankGroupsSchema = z
     message: "rank_groups에는 track이 꼭 있어야 하고 같은 값을 두 번 쓸 수 없습니다. 상금표가 트랙마다 있기 때문입니다.",
   });
 
+// ── staged scoring (design doc 4.1, SPEC 7.2) ─────────────────────────────────────────────────
+
+/** A rubric criterion: like the shorthand's, plus `type: gate` and per-leaf `min`/`step`. */
+export interface RubricCriterionConfig {
+  key: string;
+  name: string;
+  type?: "score" | "gate";
+  weight?: number;
+  min?: number;
+  max?: number;
+  step?: number;
+  children?: RubricCriterionConfig[];
+}
+
+const RubricCriterionSchema: z.ZodType<RubricCriterionConfig> = z.lazy(() =>
+  z.strictObject({
+    key: z.string().min(1),
+    name: z.string().min(1),
+    type: z.enum(["score", "gate"]).optional(),
+    weight: z.number().gt(0).max(1000).optional(),
+    min: z.number().min(0).optional(),
+    max: z.number().gt(0).max(1e6).optional(),
+    step: z.number().gt(0).optional(),
+    children: z.array(RubricCriterionSchema).optional(),
+  }),
+);
+
+const RubricSchema = z.strictObject({
+  name: z.string().optional(),
+  scale: z.strictObject({ min: z.number().min(0).default(0), max: z.number().gt(0).max(1e6).optional(), step: z.number().gt(0).default(0.01) }).prefault({}),
+  scale_normalize: z.boolean().default(false),
+  criteria: z.array(RubricCriterionSchema).min(1),
+});
+
+const AggregateSchema = z.strictObject({ method: z.enum(["mean", "median", "trimmed_mean"]), trim: z.number().int().min(1).optional() });
+const PlaceWhen = z.strictObject({ track: z.string().optional(), division: z.string().optional() });
+
+const AdvanceSchema = z
+  .strictObject({
+    top_n: z.number().int().min(1).optional(),
+    top_percent: z.number().gt(0).max(100).optional(),
+    min_score: z.number().optional(),
+    per: z.array(z.enum(["track", "division"])).default(["track"]),
+  })
+  .refine((a) => [a.top_n, a.top_percent, a.min_score].filter((x) => x !== undefined).length === 1, "advance에는 top_n, top_percent, min_score 중 정확히 하나를 적습니다.");
+
+const StageSchema = z.strictObject({
+  id: z.string().regex(/^[a-z_][a-z0-9_]{0,31}$/, "단계 id는 영문 소문자나 _로 시작해 32자까지 적습니다(식에서 <단계>.judge로 읽음)."),
+  name: z.string().optional(),
+  rubric: z.string().min(1),
+  gate_rule: z.enum(["all", "majority", "any"]).optional(),
+  judges_per_project: z.number().int().min(1).max(20).optional(),
+  aggregate: AggregateSchema.default({ method: "mean" }),
+  normalize: z.strictObject({ method: z.enum(["none", "zscore", "minmax"]), min_entries: z.number().int().min(2).default(5) }).default({ method: "none", min_entries: 5 }),
+  require_complete: z.boolean().default(true),
+  advance: AdvanceSchema.optional(),
+  overrides: z.array(z.strictObject({ when: PlaceWhen, rubric: z.string().optional(), aggregate: AggregateSchema.optional(), require_complete: z.boolean().optional() })).default([]),
+});
+
+const FinalSchema = z.strictObject({
+  stage: z.string().optional(),
+  /** These five fall back to the same keys right under scoring (design doc 4.2), so both places work. */
+  formula: z.string().nullable().optional(),
+  precision: z.number().int().min(0).max(6).optional(),
+  rank_groups: RankGroupsSchema.optional(),
+  tie_break: z.array(z.string()).optional(),
+  unresolved_tie: z.enum(["manual", "share"]).optional(),
+  overrides: z.array(z.strictObject({ when: PlaceWhen, formula: z.string().nullable().optional(), tie_break: z.array(z.string()).optional(), precision: z.number().int().min(0).max(6).optional() })).default([]),
+});
+
+/** Declared further down with the divisions; read lazily. */
+const TeamRuleRef = z.lazy(() => TeamRuleSchema);
+
+/** `bonuses.<id>` (design doc 5): points a stage adds to teams whose members meet a rule. */
+const BonusSchema = z.strictObject({
+  name: z.string().optional(),
+  stage: z.string().optional(),
+  when: CondSchema.default({}),
+  team_rule: TeamRuleRef.default("any_member"),
+  points: z.number().refine((x) => x !== 0 && Math.abs(x) <= 1e6, "points는 0이 아닌 수이고 절댓값 1,000,000 이하입니다."),
+  explain: z.string().optional(),
+});
+
 const ScoringSchema = z.strictObject({
   criteria: scoringFields.criteria.default([]),
   input_step: scoringFields.input_step.default(0.01),
@@ -179,9 +262,16 @@ const ScoringSchema = z.strictObject({
   popular_normalize: scoringFields.popular_normalize.default({ method: "share_of_max" }),
   formula: scoringFields.formula.default(null),
   precision: scoringFields.precision.default(2),
-  tie_break: scoringFields.tie_break.default(["judge"]),
+  /** No default rule (SPEC 7.4, Q15 ④): the interviews ask for one. */
+  tie_break: scoringFields.tie_break.default([]),
   rank_groups: RankGroupsSchema.default(["track", "division"]),
   overrides: z.array(OverrideSchema).default([]),
+  /** A tie at a prize boundary: manual blocks publishing until staff decide (SPEC 7.4, Q15 ③). */
+  unresolved_tie: z.enum(["manual", "share"]).default("manual"),
+  /** Staged form (design doc 4.1); with these the shorthand keys stay empty. */
+  rubrics: z.record(z.string().regex(/^[a-z_][a-z0-9_]{0,31}$/, "루브릭 id는 영문 소문자나 _로 시작해 32자까지 적습니다."), RubricSchema).optional(),
+  stages: z.array(StageSchema).min(1).optional(),
+  final: FinalSchema.optional(),
 });
 
 // ── the rest of the event (design doc 6.1) ───────────────────────────────────────────────────
@@ -331,6 +421,7 @@ export const ResolvedConfigSchema = z
     schedule: ScheduleSchema.prefault({}),
     tracks: z.record(Id, TrackSchema).default({}),
     divisions: z.record(Id, DivisionSchema).default({}),
+    bonuses: z.record(z.string().regex(/^[a-z_][a-z0-9_]{0,31}$/, "가산점 id는 영문 소문자나 _로 시작해 32자까지 적습니다."), BonusSchema).default({}),
     intake: IntakeSchema.prefault({}),
     scoring: ScoringSchema.prefault({}),
     modules: z.strictObject({ apply: z.boolean().default(true), submit: z.boolean().default(true), judge: z.boolean().default(true) }).prefault({}),
@@ -365,6 +456,19 @@ export const ResolvedConfigSchema = z
     app_policy: z.string().optional(),
   })
   .superRefine((config, ctx) => {
+    const s = config.scoring;
+    if (s.rubrics !== undefined || s.stages !== undefined) {
+      const short = [s.criteria.length > 0 && "criteria", s.overrides.length > 0 && "overrides"].filter(Boolean);
+      if (short.length > 0 || !s.rubrics || !s.stages) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["scoring"],
+          message: short.length > 0
+            ? `scoring에 축약형 키(${short.join(", ")})와 단계형 키(rubrics, stages)가 함께 있습니다. 단계형을 쓰려면 위 층에서 온 축약형 키를 null로 지워 주세요(예: scoring.criteria: null).`
+            : "단계형 점수에는 scoring.rubrics와 scoring.stages가 모두 있어야 합니다.",
+        });
+      }
+    }
     if (config.kind !== "event") return;
     if (!config.event.id) ctx.addIssue({ code: "custom", path: ["event", "id"], message: "event 파일에는 event.id가 있어야 합니다." });
     if (!config.event.name) ctx.addIssue({ code: "custom", path: ["event", "name"], message: "event 파일에는 event.name이 있어야 합니다." });

@@ -155,6 +155,8 @@ export interface Criterion {
   weight: number;
   /** Highest score a judge may enter. Required on a leaf; a parent's full marks come from its children. */
   max?: number;
+  /** Lowest score a judge may enter on a leaf (rubric scale). Default 0. */
+  min?: number;
   /** Sub-criteria. A criterion without children (or with an empty list) is a leaf. */
   children?: Criterion[];
 }
