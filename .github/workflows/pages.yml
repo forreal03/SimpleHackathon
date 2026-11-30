@@ -4,6 +4,8 @@ name: pages
 # config.js leaves CLIENT_ID and ENDPOINT empty, so the published page runs in
 # demo mode: it signs in a fake user and sends nothing anywhere.
 # Pages must use "GitHub Actions" as its source (Settings > Pages).
+# The deploy job runs only after the check job: the forms tests pass and config.js still has both values
+# empty.
 
 on:
   push:
@@ -23,18 +25,50 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # This repository publishes the demo, so it must not talk to a real sign-in or Apps Script.
+      # A fork that publishes its own live form leaves this step out (it runs here only).
+      - name: config.js keeps the demo mode
+        if: github.repository == 'forreal03/SimpleHackathon'
+        run: |
+          node - <<'JS'
+          const fs = require('node:fs');
+          const vm = require('node:vm');
+          const window = {};
+          vm.runInNewContext(fs.readFileSync('packages/forms/site/config.js', 'utf8'), { window });
+          const c = window.SHO_CONFIG || {};
+          if (c.CLIENT_ID !== '' || c.ENDPOINT !== '') {
+            console.log('::error file=packages/forms/site/config.js::CLIENT_ID and ENDPOINT must stay empty for the public demo.');
+            process.exit(1);
+          }
+          JS
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test -w packages/forms
+
   deploy:
+    needs: check
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/configure-pages@v6
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: packages/forms/site
       - id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
