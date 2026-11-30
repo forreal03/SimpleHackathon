@@ -1926,6 +1926,10 @@ CI가 막는 것: 크기 초과(코드줄 수, 사이트의 gzip 크기, npm 번
 10. 0.1.0 설정 변환(CFG-8)과 MCP 설정 일원화를 합니다. 0.3.0 동안은 v2 설정에 MCP 전용 `roster` 섹션(0.1.0의 명단 출처: 시트·CSV 위치와 열 이름)을 임시로 허용합니다. core는 안쪽을 검사하지 않고 통과시키며 `event.json`에 넣지 않습니다. M3(0.4.0)에서 백엔드 시트가 생기면 경고를 거쳐 없앱니다(REL-3, Q16).
 11. 도구 표면을 12.4대로 정리해 기본 도구를 20개 이하로 맞추고(MCP-1) 옛 이름 → 새 이름 표를 서버 instructions, README, CHANGELOG에 둡니다(MCP-9, Q17).
 
+**M2 마무리(2026-12-01).** 남은 단계는 SDK v2와 `fetch` GitHub 클라이언트(D2, MCP-10), `decisions_plan`, 두 모드와 `setup_status`, 마무리 시험과 출판 준비입니다. 백엔드 시트가 M3에서 생기므로 `decisions_plan`은 0.3.0에서 이렇게 동작합니다.
+
+12. `decisions_plan`은 결정 패치(10.3)를 받아 10.4의 검사를 하고 계획을 만듭니다. 패치 모양은 resource `hackathon://schema/decision-patch`로 공개하고(DEC-10) 문서를 읽는 절차는 prompt `import_decisions`(인자는 문서 경로 하나)와 서버 instructions에 둡니다(DEC-9). 설정 쪽 결정(`rules`, `schedule`, `prizes`, `content`)은 대회의 `event.yaml`에 고쳐 쓰고 그 설정을 `event_plan`과 같은 반영본 revision으로 만듭니다. 둘 다 `plan_apply`가 승인을 받은 뒤에 씁니다. `prizes` 결정은 트랙 상금표 축약형(`tracks.<트랙>.prizes`, 부문이 있으면 부문별 표)의 그 등수 줄을 고치거나 더하고, 상 엔티티(`prizes`)로 정한 상이면 그 상의 `count`·`amount`를 고칩니다. 명단 쪽 결정(`teams`, `staff`)은 받을 시트가 없으므로 0.3.0에서는 검사(트랙, 1인 1팀, 팀 인원, 운영자 추가 거부)만 하고 계획에 "M3에서 반영"으로 보여 줍니다. `staff`와 add-on 켜기는 계획의 높은 영향 섹션(DEC-7)에 따로 나오고 승인 창에도 그 줄이 먼저 나옵니다. 이메일은 결과에 가린 모양으로만 나옵니다(12.3). 인용 대조(DEC-5)는 `source.file`이 대회 폴더나 작업 폴더 안의 텍스트 파일(`.md`, `.txt`, `.csv`, `.json`, `.yaml`, `.yml`, `.html`, 2 MB 이하)일 때만 하고 결과에는 인용마다 찾았는지만 싣습니다. 계획과 감사 기록에는 원문 대신 출처(파일 이름, 종류, 위치, 인용의 sha256)만 남깁니다(DEC-8).
+
 **ENDPoinT 파일이 어디로 가는가.**
 
 | ENDPoinT | v0.5 |
