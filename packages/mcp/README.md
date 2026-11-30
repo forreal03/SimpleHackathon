@@ -12,6 +12,7 @@
 - 서버 기준 push 기록으로 마감 이후 push, force push, 대회 전 작업을 짚어 줍니다.
 - public 전환 전에 비밀 파일과 README를 점검합니다. 공개되면 모든 브랜치가 보이므로 비밀 파일 검사도 모든 브랜치에서 합니다(최대 50개).
 - 대회가 끝나면 로컬에 남은 개인정보를 지웁니다.
+- 판정 엔진으로 설정을 검사하고 점수·순위·상을 미리 계산합니다(0.3.0(아직 출판 전)에 들어갈 기능, 아래 "판정 엔진").
 
 대회마다 바뀌는 값은 작업 폴더(`HACKATHON_OPS_HOME`)의 `events/<대회>/event.yaml` 하나에 있고 코드는 대회마다 고치지 않습니다.
 처음 사용한 대회는 [ENDPoinT 2026](https://2026endpoint.github.io)입니다.
@@ -181,6 +182,18 @@ claude mcp add simple-hackathon-ops --scope user \
 
 팀 README 템플릿은 [config/team-readme.template.md](../../config/team-readme.template.md)에 있습니다. 트랙 템플릿 repo에 넣어 두면 공개 전 점검이 빈 섹션을 알려 줍니다.
 
+## 판정 엔진
+
+0.3.0(아직 출판 전)에 들어갈 기능입니다. npm의 0.2.0에는 없고 저장소에서 빌드한 서버로 써 볼 수 있습니다. 이 도구들은 `events/<대회>/event.yaml`을 v2 설정(`schema: 2`, [`examples/reference-2track`](../../examples/reference-2track) 참고)으로 읽습니다. 프로필은 `<HACKATHON_OPS_HOME>/profiles/`에서, preset은 패키지 안에서 찾습니다. 위의 GitHub 도구는 아직 0.1.0 형식의 `event.yaml`을 읽으므로 한 대회 폴더에서 두 쪽을 함께 쓰는 일은 0.1.0 설정 변환이 들어간 뒤에 됩니다.
+
+| 툴 | 하는 일 |
+| --- | --- |
+| `event_get` | 설정을 검사하고 트랙·부문별 기준의 실효 비중과 만점, 점수 식, 동점 규칙, 부문 규칙, 일정, 켠 add-on을 보여 줍니다. 읽기 전용입니다. |
+| `event_plan` | 설정 파일과 반영본의 차이(JSON Patch)로 계획을 만듭니다. `sample`에 팀, 심사위원별 원점수, 득표를 주면 새 설정으로 점수·순위·상을 계산하고 반영본 설정과 비교합니다. 아무것도 바꾸지 않습니다. |
+| `plan_apply` | `event_plan`의 계획을 위 "안전장치"의 승인 흐름으로 적용합니다. 대회 시트와 참가자 사이트가 생기기 전까지는 대회 폴더의 `applied/_config.json`과 `applied/event.json`을 같은 revision으로 씁니다. |
+
+`sample`의 팀과 심사위원은 이름이나 이메일이 아니라 id(영문자, 숫자, `_`, `-`)로 적습니다. 채점된 심사위원이 없는 팀과 상 경계의 동점은 지금 엔진의 규칙대로 계산하고 결과의 `engine_notes`에 그 규칙을 적습니다.
+
 ## 대회 흐름
 
 | 시점 | 말하기 예시 | 툴 |
@@ -205,6 +218,8 @@ claude mcp add simple-hackathon-ops --scope user \
 | 종료 | "개인정보 정리" | `event_close` |
 | 언제나 | "기록 보여줘" | `audit_query`, `repos_activity`, `teams_list` |
 | 언제나 | "지금 상황 어때?", "조장 다 올라갔어?", "현황판 만들어줘" | `status_report` (읽기 전용, 명단 없이 동작). `html: true`면 대회 폴더에 `status.html` 현황판을 만듭니다 |
+| 준비 (0.3.0 출판 전) | "심사 기준 비중이랑 일정 보여줘" | `event_get` (v2 설정) |
+| 준비·심사 전 (0.3.0 출판 전) | "점수 식을 이렇게 바꾸면 순위가 어떻게 돼? 지난번 점수표로 계산해 봐" | `event.yaml` 수정 → `event_plan(sample)` → 확인 → `plan_apply` |
 
 ### 앱 설치 요청 처리
 
@@ -262,6 +277,7 @@ src/
   roster/     시트/CSV 읽기, 명단 결합과 문제 점검
   github/     GhApi 인터페이스와 Octokit 구현
   plans/      plan → apply 엔진과 팀·repo·마감·공개·리뷰어·종료 plan
+  event/      v2 설정과 판정 엔진(core)을 쓰는 event_get, event_plan(plan_apply로 적용)
   apps/       앱 정책 판정, 설치 요청 메일 파싱
   ops/        읽기 전용 툴과 앱 툴
   state/      대회별 SQLite (plan, 감사 로그, 앱 결정, 요청)
@@ -273,6 +289,8 @@ scripts/
   smoke.mjs          실제 MCP 클라이언트로 서버 확인(저장소 안, 그리고 격리된 복사본)
   call.mjs           툴 하나를 불러 결과 출력
 ```
+
+판정 엔진은 `packages/core`의 소스를 그대로 가져다 씁니다. `tsconfig.json`의 `paths`와 `vitest.config.ts`의 alias가 `@simple-hackathon/core`를 core 소스로 연결하고 esbuild가 번들에 함께 넣습니다. core의 preset 파일은 빌드할 때 `dist/presets/`로 복사됩니다.
 
 `dist/`, `config/`, `LICENSE`, `THIRD_PARTY_LICENSES`, `build/`는 빌드 결과라 git에 넣지 않습니다.
 라이브러리는 모두 `devDependencies`에 있습니다. 빌드할 때 번들 안으로 들어가므로, 패키지를 설치하는 쪽에는 필요 없습니다.
