@@ -12,13 +12,31 @@
  * Safety: the Google ID token is verified with Google on every request, the e-mail comes from the
  * token (never from the form), only configured columns are written, the period is enforced here,
  * cells are written as text so "=…" is never a formula, and a retried request is applied once.
+ * The endpoint is public, so asking Google is rationed (VERIFY): see verifyIdToken_.
  */
 
 var API_VERSION = 1;
 var RESERVED = ['제출시각', '이메일', '계정 식별자'];
 
+/**
+ * Anyone can POST to the web app, and asking Google about a token costs one UrlFetch call from a daily
+ * quota (about 20,000 on a personal account, 100,000 on Workspace). Without limits, a script sending
+ * made-up tokens could use it up and lock real applicants out for the rest of the day. So a token is
+ * first checked for free (shape, this site, not expired), a token Google refused is remembered, and
+ * refusals are capped per minute.
+ */
+var VERIFY = {
+  /** Seconds a token Google refused is refused again without asking. */
+  rejectedSeconds: 600,
+  /**
+   * Refused checks per minute before new tokens wait for the next minute (answer BUSY). 10 a minute is
+   * at most 14,400 calls a day, which leaves part of the smallest quota for real sign-ins.
+   */
+  refusalsPerMinute: 10
+};
+
 /** Per-execution memo; rebuilt on every request so users never share it. */
-var MEMO = { props: null, ss: null, data: null };
+var MEMO = { props: null, ss: null, data: null, busy: false };
 
 /** Run once from the editor: checks the config, creates the tab and header row, grants permissions. */
 function setup() {
@@ -37,7 +55,7 @@ function doPost(e) {
   try {
     var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     var claims = verifyIdToken_(body.idToken);
-    if (!claims) return json_({ ok: false, error: 'AUTH_FAILED' });
+    if (!claims) return json_({ ok: false, error: MEMO.busy ? 'BUSY' : 'AUTH_FAILED' });
 
     var action = body.action || 'submit';
     if (action === 'me') return json_(findMine_(claims));
@@ -293,34 +311,86 @@ function once_(claims, nonce, fn) {
   return res;
 }
 
-/** Asks Google whether the ID token is real, for this site, and for a verified e-mail. */
+/**
+ * Asks Google whether the ID token is real, for this site, and for a verified e-mail. Returns the claims,
+ * or null; MEMO.busy is set when the per-minute cap (VERIFY) kept the token from being checked.
+ */
 function verifyIdToken_(idToken) {
   if (!idToken || typeof idToken !== 'string' || idToken.length > 4096) return null;
+  var props = props_();
+  // Free check first: most junk never reaches UrlFetch. Google still checks the signature.
+  if (!claimsFit_(unverifiedClaims_(idToken), props)) return null;
+
   var cache = null, key = null;
   try {
     cache = CacheService.getScriptCache();
-    key = 'tok:' + Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, idToken));
-    var hit = cache.get(key);
+    key = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, idToken));
+    var hit = cache.get('tok:' + key);
     if (hit) return JSON.parse(hit);
+    if (cache.get('bad:' + key)) return null;
+    if (Number(cache.get(refusalKey_()) || 0) >= VERIFY.refusalsPerMinute) {
+      MEMO.busy = true;
+      return null;
+    }
   } catch (e) { cache = null; }
 
   var res = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(idToken), { muteHttpExceptions: true });
-  if (res.getResponseCode() !== 200) return null;
-  var p = JSON.parse(res.getContentText());
-  var props = props_();
-  if (!props.CLIENT_ID || p.aud !== props.CLIENT_ID) return null;
-  if (p.iss !== 'accounts.google.com' && p.iss !== 'https://accounts.google.com') return null;
-  if (String(p.email_verified) !== 'true' || !p.email) return null;
-  if (Number(p.exp) * 1000 < Date.now()) return null;
-  if (props.ALLOWED_DOMAIN) {
-    var suffix = '@' + String(props.ALLOWED_DOMAIN).toLowerCase();
-    if (String(p.email).toLowerCase().slice(-suffix.length) !== suffix) return null;
+  var code = res.getResponseCode();
+  var p = code === 200 ? JSON.parse(res.getContentText()) : null;
+  if (!claimsFit_(p, props)) {
+    if (cache) {
+      try {
+        // Remember a token Google answered about; a Google outage (5xx) is not the token's fault.
+        if (code === 200 || code === 400) cache.put('bad:' + key, '1', VERIFY.rejectedSeconds);
+        // Not atomic across parallel requests, so the cap is approximate. That is enough for a quota.
+        var rk = refusalKey_();
+        cache.put(rk, String(Number(cache.get(rk) || 0) + 1), 120);
+      } catch (e3) {}
+    }
+    return null;
   }
   if (cache) {
     var left = Math.floor(Number(p.exp) - Date.now() / 1000) - 30;
-    if (left > 0) { try { cache.put(key, JSON.stringify(p), Math.min(left, 300)); } catch (e2) {} }
+    if (left > 0) { try { cache.put('tok:' + key, JSON.stringify(p), Math.min(left, 300)); } catch (e2) {} }
   }
   return p;
+}
+
+/** The claims a token is for: this site, Google, a verified e-mail (of ALLOWED_DOMAIN if set), not expired. */
+function claimsFit_(p, props) {
+  if (!p || typeof p !== 'object') return false;
+  if (!props.CLIENT_ID || p.aud !== props.CLIENT_ID) return false;
+  if (p.iss !== 'accounts.google.com' && p.iss !== 'https://accounts.google.com') return false;
+  if (String(p.email_verified) !== 'true' || !p.email || typeof p.email !== 'string') return false;
+  if (!(Number(p.exp) * 1000 >= Date.now())) return false;
+  if (props.ALLOWED_DOMAIN) {
+    var suffix = '@' + String(props.ALLOWED_DOMAIN).toLowerCase();
+    if (p.email.toLowerCase().slice(-suffix.length) !== suffix) return false;
+  }
+  return true;
+}
+
+/**
+ * The payload of a JWT, read without checking the signature (so never trusted on its own), or null
+ * when the token is not header.payload.signature in base64url with a JSON object in the middle.
+ */
+function unverifiedClaims_(idToken) {
+  var parts = idToken.split('.');
+  if (parts.length !== 3) return null;
+  for (var i = 0; i < 3; i++) if (!/^[A-Za-z0-9_-]+$/.test(parts[i])) return null;
+  try {
+    var b64 = parts[1];
+    while (b64.length % 4) b64 += '=';
+    var p = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(b64)).getDataAsString());
+    return p && typeof p === 'object' && !Array.isArray(p) ? p : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+/** Cache key that counts this minute's refused token checks. */
+function refusalKey_() {
+  return 'refused:' + Math.floor(Date.now() / 60000);
 }
 
 /** Strips leading "=" (and spaces before it) so a cell is never a formula. */

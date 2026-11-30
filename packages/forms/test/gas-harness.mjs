@@ -30,17 +30,27 @@ class FakeSheet {
   }
 }
 
+/**
+ * tokens: what the fake Google tokeninfo answers, by token string. A claims object is a valid token,
+ * a number is that HTTP status (Google down, for example); a token not listed gets 400 like a forged one.
+ */
 export function loadBackend({ props = { CLIENT_ID: "cid" }, tokens = {}, gate } = {}) {
   const sheets = new Map();
   const cache = new Map();
   const fetched = [];
+  // The script's clock. Starts now; tick() moves it forward.
+  const clock = { now: Date.now() };
+  class FakeDate extends Date {
+    constructor(...args) { if (args.length) super(...args); else super(clock.now); }
+    static now() { return clock.now; }
+  }
   const ss = {
     getSheetByName: (n) => sheets.get(n) ?? null,
     insertSheet: (n) => { const s = new FakeSheet(n); sheets.set(n, s); return s; },
   };
   const ctx = {
     console,
-    Date, JSON, Math, String, Number, Array, Object, RegExp, Error, isNaN, encodeURIComponent,
+    Date: FakeDate, JSON, Math, String, Number, Array, Object, RegExp, Error, isNaN, encodeURIComponent,
     Logger: { log: () => {} },
     PropertiesService: { getScriptProperties: () => ({ getProperties: () => ({ ...props }) }) },
     SpreadsheetApp: { getActiveSpreadsheet: () => ss, openById: () => ss, flush: () => {} },
@@ -50,13 +60,21 @@ export function loadBackend({ props = { CLIENT_ID: "cid" }, tokens = {}, gate } 
       DigestAlgorithm: { SHA_256: "sha256" },
       computeDigest: (_a, s) => [...createHash("sha256").update(s).digest()],
       base64Encode: (bytes) => Buffer.from(bytes).toString("base64"),
+      // Apps Script returns signed bytes and throws on input that is not base64.
+      base64DecodeWebSafe: (s) => {
+        if (!/^[A-Za-z0-9_-]*={0,2}$/.test(s) || s.length % 4) throw new Error("Could not decode string.");
+        return [...Buffer.from(s, "base64url")].map((b) => (b > 127 ? b - 256 : b));
+      },
+      newBlob: (bytes) => ({ getDataAsString: () => Buffer.from(bytes.map((b) => b & 255)).toString("utf8") }),
     },
     UrlFetchApp: {
       fetch(url) {
         fetched.push(url);
         const token = decodeURIComponent(url.split("id_token=")[1]);
         const info = tokens[token];
-        return { getResponseCode: () => (info ? 200 : 400), getContentText: () => JSON.stringify(info ?? {}) };
+        const status = typeof info === "number" ? info : info ? 200 : 400;
+        const text = status === 200 ? JSON.stringify(info) : JSON.stringify({ error: "invalid_token" });
+        return { getResponseCode: () => status, getContentText: () => text };
       },
     },
     ContentService: { MimeType: { JSON: "json" }, createTextOutput: (s) => ({ body: s, setMimeType() { return this; } }) },
@@ -67,18 +85,31 @@ export function loadBackend({ props = { CLIENT_ID: "cid" }, tokens = {}, gate } 
   if (gate) vm.runInContext(`GATE = ${JSON.stringify(gate)};`, ctx);
 
   const call = (fn, arg) => {
-    vm.runInContext("MEMO = { props: null, ss: null, data: null };", ctx); // fresh per request, like Apps Script
+    vm.runInContext("MEMO = { props: null, ss: null, data: null, busy: false };", ctx); // fresh per request, like Apps Script
     return JSON.parse(ctx[fn](arg).body);
   };
   return {
     ctx,
     sheets,
+    cache,
     fetched,
+    tick: (ms) => { clock.now += ms; },
     get: (params) => call("doGet", { parameter: params }),
     post: (body) => call("doPost", { postData: { contents: JSON.stringify(body) } }),
   };
 }
 
+/** What Google's tokeninfo answers for a valid ID token (strings, as tokeninfo sends them). */
 export const token = (email, sub, extra = {}) => ({
   aud: "cid", iss: "https://accounts.google.com", email, email_verified: "true", sub, exp: String(Math.floor(Date.now() / 1000) + 3600), ...extra,
 });
+
+/** An ID token string (header.payload.signature) carrying these claims, as the page would send it. */
+export function jwt(claims) {
+  const part = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const payload = { ...claims, email_verified: claims.email_verified === "true" || claims.email_verified === true, exp: Number(claims.exp) };
+  return `${part({ alg: "RS256", kid: "test", typ: "JWT" })}.${part(payload)}.${Buffer.from(`sig:${claims.sub}`).toString("base64url")}`;
+}
+
+/** loadBackend's tokens for these claims: each valid token string mapped to what Google answers. */
+export const known = (...claims) => Object.fromEntries(claims.map((c) => [jwt(c), c]));
