@@ -380,6 +380,28 @@ describe("site against a live backend", () => {
     expect(posts[2].nonce).not.toBe(posts[1].nonce);
   });
 
+  it("asks to try again in a minute when the server answers BUSY", async () => {
+    let busy = true;
+    const posts = fakeServer((req) => (busy ? { ok: false, error: "BUSY" } : req.action === "me" ? { ok: true, found: false } : { ok: true, updated: false }));
+    const google = fakeGoogle();
+    await open({ config: (c) => { c.CLIENT_ID = "cid"; c.ENDPOINT = ENDPOINT; }, google });
+    await signIn(google);
+    await vi.waitFor(() => expect($("#af-msg").textContent).toBe("지금 로그인 확인 요청이 많아 기존 신청 내역을 불러오지 못했습니다. 1분쯤 뒤에 새로 고쳐 주세요."));
+    expect($("#af").classList.contains("locked")).toBe(false);
+
+    fillAll();
+    $("#af-go").click();
+    await vi.waitFor(() => expect($("#af-msg").textContent).toBe("지금 로그인 확인 요청이 많아 접수하지 못했습니다. 1분쯤 뒤에 다시 눌러 주세요."));
+    expect($("#af-go").textContent).toBe("다시 제출");
+    expect($("#af-go").disabled).toBe(false);
+    expect($("#af-msg").textContent).not.toContain("(BUSY)");
+
+    busy = false;
+    $("#af-go").click();
+    await vi.waitFor(() => expect($("#af-done").classList.contains("on")).toBe(true));
+    expect(posts.map((p) => p.action)).toEqual(["me", "submit", "submit"]);
+  });
+
   it("opens an earlier application read-only, with an edit button", async () => {
     fakeServer((req) => req.action === "me"
       ? { ok: true, found: true, answers: { "제출시각": "2026-10-08T01:02:03.000Z", "이메일": "a@x.com", "성함": "홍길동", "GitHub 아이디": "octocat", "소속": ["동아리 B"], "학년": "2학년" } }

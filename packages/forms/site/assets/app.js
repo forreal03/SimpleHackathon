@@ -1197,6 +1197,7 @@
       if (d && d.error === 'AUTH_FAILED') { signOutExpired(); return; }
       loadDraft();
       setMode('new');
+      if (d && d.error === 'BUSY') msg('지금 로그인 확인 요청이 많아 기존 신청 내역을 불러오지 못했습니다. 1분쯤 뒤에 새로 고쳐 주세요.', 'err');
     }
 
     elEdit.addEventListener('click', function () {
@@ -1291,9 +1292,7 @@
       }
       var target = j > -1 ? $('q' + i + '-' + j) : null;
       if (target && target.getAttribute('role')) target = target.querySelector('input');
-      if (target && typeof target.focus === 'function') {
-        try { target.focus({ preventScroll: true }); } catch (e) { target.focus(); }
-      }
+      if (target) { try { target.focus({ preventScroll: true }); } catch (e) { target.focus(); } }
       scrollTo(flds[i], 'center');
       msg(SCHEMA[i].no + ' ' + SCHEMA[i].name + ' — ' + text +
           (more ? ' 채우지 않은 항목이 ' + more + '개 더 있습니다.' : ''), 'err');
@@ -1328,6 +1327,8 @@
           if (d && d.ok) { succeed(); return; }
           var err = (d && d.error) || '';
           if (err === 'AUTH_FAILED') { signOutExpired(); return; }
+          // 서버가 짧은 시간에 거절한 로그인 확인이 너무 많으면 다음 1분까지 BUSY 로 답한다 (Code.gs VERIFY)
+          if (err === 'BUSY') { fail('지금 로그인 확인 요청이 많아 접수하지 못했습니다. 1분쯤 뒤에 다시 눌러 주세요.'); return; }
           if (err === 'INVALID' && d.fields && d.fields.length) {
             var f = d.fields[0], i = sectionOf(f.key);
             goBusy(false, editing ? '다시 저장' : '다시 제출');
