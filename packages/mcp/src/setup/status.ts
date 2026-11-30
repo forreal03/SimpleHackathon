@@ -7,6 +7,14 @@ import { loadV2Event } from "../event/source.js";
 import { errorMessage } from "../github/api.js";
 import { appCredentials, modeOf, readSettings } from "./settings.js";
 
+function pemOk(pem: string): boolean {
+  try {
+    return !!createPrivateKey(pem);
+  } catch {
+    return false;
+  }
+}
+
 export function setupStatus() {
   const home = homeDir();
   const next: string[] = [];
@@ -21,15 +29,7 @@ export function setupStatus() {
   const mode = modeOf();
 
   const cred = appCredentials();
-  let keyValid: boolean | null = null;
-  if (cred.key) {
-    try {
-      createPrivateKey(cred.key);
-      keyValid = true;
-    } catch {
-      keyValid = false;
-    }
-  }
+  const keyValid = cred.key === null ? null : pemOk(cred.key);
   const token = process.env.GITHUB_TOKEN ? "GITHUB_TOKEN" : process.env.HACKATHON_OPS_GITHUB_FROM_GH === "1" ? "gh auth token" : null;
   const app = !!cred.appId && keyValid === true;
   const warnings: string[] = [];

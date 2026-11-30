@@ -53,7 +53,7 @@ export function isV2Text(text: string): boolean {
  * were written for, read from the v2 places migrateV010 moves things to (design doc 11.6). Track keys are
  * the v2 track ids; the track name is an alias so the roster's track column still matches it.
  * Deadlines are always on in v2 (going public waits for them, SPEC 15.1), so freeze_enabled stays true;
- * addons.integrity_check.prep is the preparation period.
+ * addons.integrity_check.prep is the preparation period and its late_push switches the late-push flags.
  */
 export function fromV2(config: ResolvedConfig, file: string): unknown {
   if (!addonEnabled(config, "github_ops")) throw new UserError(`${file}: the GitHub tools need addons.github_ops: { enabled: true } and a github section.`);
@@ -62,7 +62,11 @@ export function fromV2(config: ResolvedConfig, file: string): unknown {
     return findAddon(id)!.options.parse(rest) as Record<string, unknown>;
   };
   const ops = options("github_ops") as { write_delay_ms: number; templates: Record<string, string> };
-  const integrity = (addonEnabled(config, "integrity_check") ? options("integrity_check") : { prep: null }) as { prep: { from: string | null } | null };
+  // Without the integrity_check add-on there are no commit-history checks, so no late-push flags either.
+  const integrity = (addonEnabled(config, "integrity_check") ? options("integrity_check") : { prep: null, late_push: { enabled: false, tracks: {} } }) as {
+    prep: { from: string | null } | null;
+    late_push: { enabled: boolean; tracks: Record<string, boolean> };
+  };
   const sizes = Object.values(config.tracks).flatMap((t) => (t.team_size ? [t.team_size] : []));
   return {
     event_id: config.event.id,
@@ -80,6 +84,7 @@ export function fromV2(config: ResolvedConfig, file: string): unknown {
           teams: t.teams,
           ...(Object.hasOwn(ops.templates, id) ? { template: ops.templates[id] } : {}),
           ...(t.submit_deadline ? { freeze_at: t.submit_deadline } : {}),
+          ...(Object.hasOwn(integrity.late_push.tracks, id) ? { late_push: integrity.late_push.tracks[id] } : {}),
         },
       ]),
     ),
@@ -91,6 +96,7 @@ export function fromV2(config: ResolvedConfig, file: string): unknown {
       prep_enabled: integrity.prep !== null,
       ...(integrity.prep?.from ? { prep_from: integrity.prep.from } : {}),
       freeze_enabled: true,
+      late_push: integrity.late_push.enabled,
     },
     ...(config.app_policy !== undefined ? { app_policy: config.app_policy } : {}),
   };

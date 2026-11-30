@@ -6,6 +6,9 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
+  addonEnabled,
+  addonNotShippedMessage,
+  addonShipped,
   buildEventJson,
   diffConfigs,
   hashOf,
@@ -147,6 +150,7 @@ export const eventPlan: PlanKind<EventPlanInput, "write_revision", EventCtx> = {
       : null;
 
     const check = checkSummary(ev.diagnostics);
+    const notShipped = notShippedTurnedOn(applied?.config ?? null, config);
     return {
       changes:
         patch.length === 0
@@ -162,7 +166,7 @@ export const eventPlan: PlanKind<EventPlanInput, "write_revision", EventCtx> = {
                 params: { base, target },
               },
             ],
-      warnings: ev.diagnostics.filter((d) => d.severity === "warning").map((d) => `[${d.id}] ${d.path}: ${d.message}`),
+      warnings: [...notShipped, ...ev.diagnostics.filter((d) => d.severity === "warning").map((d) => `[${d.id}] ${d.path}: ${d.message}`)],
       info: {
         base,
         target,
@@ -192,6 +196,16 @@ export const eventPlan: PlanKind<EventPlanInput, "write_revision", EventCtx> = {
     }
   },
 };
+
+/**
+ * Add-ons the new config turns on that this kit version does not hold (D99). The applied revision is local until M3,
+ * so 0.3.0 warns; backend_plan (M3) refuses to deploy them (SPEC 17 item 16).
+ */
+export function notShippedTurnedOn(before: ResolvedConfig | null, after: ResolvedConfig): string[] {
+  return Object.keys(after.addons)
+    .filter((id) => addonEnabled(after, id) && !(before && addonEnabled(before, id)) && !addonShipped(id, KIT_VERSION))
+    .map((id) => `${addonNotShippedMessage(id)} 대회 시트와 사이트에 반영하는 계획(M3)은 이 add-on을 켠 설정을 거절합니다.`);
+}
 
 /** Writes event.json, then _config.json (the base the next plan diffs against), each through a temp file and rename. */
 export function writeApplied(dir: string, config: ResolvedConfig, revision: number, now: Date): AppliedConfig {

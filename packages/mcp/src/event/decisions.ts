@@ -21,7 +21,7 @@ import { homeDir } from "../config/load.js";
 import { maskEmail, sha256, untrusted, UserError } from "../lib/util.js";
 import { unknownOp, type Change, type PlanKind } from "../plans/engine.js";
 import { V010_NOTE } from "./get.js";
-import { eventPlan, readApplied, type EventCtx } from "./plan.js";
+import { eventPlan, notShippedTurnedOn, readApplied, type EventCtx } from "./plan.js";
 import { configErrors, loadV2Event } from "./source.js";
 
 const QUOTE_FILES = new Set([".md", ".txt", ".csv", ".json", ".yaml", ".yml", ".html"]);
@@ -118,6 +118,7 @@ export const decisionsPlan: PlanKind<DecisionsInput, Op, EventCtx> = {
       const checked = checkFile(ev.file, { home: homeDir(), entryText: out.text });
       if (!checked.config || checked.diagnostics.some((x) => x.severity === "error")) throw configErrors(checked.diagnostics, "event.yaml with these decisions");
       next = checked.config;
+      warnings.push(...notShippedTurnedOn(ev.config, next));
       warnings.push(...checked.diagnostics.filter((x) => x.severity === "warning").map((x) => `[${x.id}] ${x.path}: ${x.message}`));
       changes.push({
         op: "write_event_yaml",

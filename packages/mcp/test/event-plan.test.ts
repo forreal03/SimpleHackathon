@@ -52,6 +52,8 @@ describe("event_plan and plan_apply", () => {
       expect(plan.json.changes).toEqual([expect.objectContaining({ op: "write_revision", target: "revision 1" })]);
       expect(plan.json.info.patch.ops[0]).toMatchObject({ op: "replace", path: "" });
       expect(plan.json.info.patch.ops[0].value).toBeUndefined(); // the whole config is too long to show
+      // D99: turning on an add-on this kit version does not hold is a warning until the plan deploys (M3).
+      expect(plan.json.warnings).toContain("인기투표(popular_vote)은(는) 이 키트 버전에 아직 들어 있지 않습니다. 대회 시트와 사이트에 반영하는 계획(M3)은 이 add-on을 켠 설정을 거절합니다.");
       expect(existsSync(path.join(home, "events", EVENT, "applied"))).toBe(false);
 
       const done = await call("plan_apply", { event: EVENT, plan_id: plan.json.plan_id, confirm_code: plan.json.confirm_code });
@@ -116,7 +118,7 @@ describe("event_plan and plan_apply", () => {
       expect(after.decisions).toEqual({ applied: 1, stale: [] });
       expect(after.prizes[0]).toMatchObject({ pool: "hackathon", place: 1, awards: [{ team: "06" }] });
       expect(after.prizes[0].skipped).toContainEqual({ team: "03", reason: "EXCLUDED" });
-      expect(after.problems.join("\n")).toMatch(/final_round/);
+      expect(after.warnings).toContainEqual(expect.objectContaining({ code: "ROW_UNKNOWN_STAGE", team: "03", message: expect.stringMatching(/final_round/) }));
     } finally {
       restore();
     }

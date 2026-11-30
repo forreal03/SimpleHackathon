@@ -81,6 +81,11 @@ export function deadlineEnabled(cfg: EventConfig, track: string | null): boolean
   return (track ? cfg.tracks[track]?.freeze_enabled : undefined) ?? cfg.schedule.freeze_enabled;
 }
 
+/** Whether repo_activity flags pushes after the deadline: v2's integrity_check.late_push, else the deadline switch. */
+export function latePushChecked(cfg: EventConfig, track: string | null): boolean {
+  return ((track ? cfg.tracks[track]?.late_push : undefined) ?? cfg.schedule.late_push ?? true) && deadlineEnabled(cfg, track);
+}
+
 /** Deadline that applies to a track (track freeze_at, else schedule.freeze_at); null when checks are off. */
 export function deadlineOf(cfg: EventConfig, track: string | null): string | null {
   if (!deadlineEnabled(cfg, track)) return null;

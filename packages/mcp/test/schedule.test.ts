@@ -6,6 +6,7 @@ import { migrateV010 } from "@simple-hackathon/core";
 import { loadEvent, parseEventYaml } from "../src/config/load.js";
 import { describeSchedule, setSchedule, toEventTime } from "../src/ops/schedule.js";
 import { reposActivity } from "../src/ops/read.js";
+import { deadlineOf, latePushChecked } from "../src/repos/discover.js";
 import { freezePlan } from "../src/plans/freeze.js";
 import { createPlan } from "../src/plans/engine.js";
 import { EVENT_YAML, makeCtx } from "./helpers.js";
@@ -40,7 +41,7 @@ describe("a v2 event.yaml for the GitHub tools (MCP config unification)", () => 
     expect(v2.repo).toEqual(v1.repo);
     expect(v2.tracks).toEqual(v1.tracks);
     expect(v2.teams).toEqual(v1.teams);
-    expect(v2.schedule).toEqual(v1.schedule);
+    expect(v2.schedule).toEqual({ ...v1.schedule, late_push: true }); // integrity_check.late_push
     // write_delay_ms 0 became 1000: writes stay at least a second apart in v2.
     expect([v1.write_delay_ms, v2.write_delay_ms]).toEqual([0, 1000]);
   });
@@ -55,6 +56,17 @@ describe("a v2 event.yaml for the GitHub tools (MCP config unification)", () => 
     const cfg = loadEvent("test-event").cfg;
     expect(cfg.schedule).toMatchObject({ start_at: "2026-11-13T18:00:00+09:00", prep_enabled: true, prep_from: "2026-11-01T00:00:00+09:00" });
     expect(cfg.tracks.assignment!.freeze_at).toBe("2026-11-14T11:30:00+09:00");
+  });
+
+  it("flags no late pushes when integrity_check.late_push is off, for the event or one track, and keeps the deadline", () => {
+    const file = v2OnDisk();
+    const on = loadEvent("test-event").cfg;
+    expect([latePushChecked(on, "assignment"), deadlineOf(on, "assignment")]).toEqual([true, "2026-11-14T09:00:00+09:00"]);
+    writeFileSync(file, readFileSync(file, "utf8").replace(/integrity_check:\n\s+enabled: true/, "integrity_check:\n    enabled: true\n    late_push: { tracks: { assignment: false } }"));
+    const track = loadEvent("test-event").cfg;
+    expect([latePushChecked(track, "assignment"), latePushChecked(track, "hackathon"), deadlineOf(track, "assignment")]).toEqual([false, true, "2026-11-14T09:00:00+09:00"]);
+    writeFileSync(file, readFileSync(file, "utf8").replace(/integrity_check:\n\s+enabled: true/, "integrity_check:\n    enabled: false"));
+    expect(latePushChecked(loadEvent("test-event").cfg, "hackathon")).toBe(false);
   });
 
   it("asks for addons.github_ops", () => {

@@ -9,7 +9,7 @@ import { patternToRegExp, untrusted, UserError } from "../lib/util.js";
 import { errorMessage } from "../github/api.js";
 import type { Ctx } from "../plans/engine.js";
 import { mapLimit } from "../plans/common.js";
-import { deadlineOf, discoverRepos } from "../repos/discover.js";
+import { deadlineOf, discoverRepos, latePushChecked } from "../repos/discover.js";
 import { submissionTag } from "../plans/freeze.js";
 import { setRosterSource } from "./rostersource.js";
 
@@ -240,7 +240,7 @@ export async function reposActivity(ctx: Ctx, args: { track?: string; team_nos?:
 
     // Push times come from GitHub's servers and cannot be faked.
     const pushes = (activity ?? []).filter((a) => PUSH_TYPES.has(a.type));
-    const late = deadline ? pushes.filter((a) => at(a.timestamp) > deadline) : [];
+    const late = deadline && latePushChecked(cfg, r.track) ? pushes.filter((a) => at(a.timestamp) > deadline) : [];
     const forced = (activity ?? []).filter((a) => a.type === "force_push");
     const onTopOfTag = tagSha ? commits.findIndex((c) => c.sha === tagSha) : -1;
 
@@ -289,6 +289,7 @@ export async function reposActivity(ctx: Ctx, args: { track?: string; team_nos?:
     start_at: cfg.schedule.start_at ?? null,
     preparation: prepOn ? { enabled: true, from: cfg.schedule.prep_from ?? null } : { enabled: false },
     deadlines: Object.fromEntries([["event", deadlineOf(cfg, null)], ...Object.keys(cfg.tracks).map((k) => [k, deadlineOf(cfg, k)])]),
+    late_push_checks: Object.fromEntries([["event", latePushChecked(cfg, null)], ...Object.keys(cfg.tracks).map((k) => [k, latePushChecked(cfg, k)])]),
     repos: out,
     flagged: out.filter((r) => r.flags.length).map((r) => `${r.repo}: ${r.flags.join("; ")}`),
     note: "Commit dates can be faked; server push times cannot. A deadline of null means deadline checks are off for that track (event_plan action schedule). Flags point judges at something to look at, they are not a verdict.",

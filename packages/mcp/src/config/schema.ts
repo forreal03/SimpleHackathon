@@ -70,6 +70,8 @@ export const EventConfigSchema = z.object({
         freeze_at: z.string().datetime({ offset: true }).optional(),
         /** Deadline checks for this track on/off; falls back to schedule.freeze_enabled. */
         freeze_enabled: z.boolean().optional(),
+        /** v2 only: late-push checks for this track (addons.integrity_check.late_push.tracks); falls back to schedule.late_push. */
+        late_push: z.boolean().optional(),
       }),
     )
     .default({}),
@@ -122,6 +124,8 @@ export const EventConfigSchema = z.object({
       /** Deadline checks on/off (late pushes etc.). Locking is always available. */
       freeze_enabled: z.boolean().default(true),
       freeze_at: z.string().datetime({ offset: true }).optional(),
+      /** v2 only: late-push checks (addons.integrity_check.late_push.enabled). 0.1.0 files use freeze_enabled. */
+      late_push: z.boolean().optional(),
     })
     .default({ prep_enabled: false, freeze_enabled: true }),
 
