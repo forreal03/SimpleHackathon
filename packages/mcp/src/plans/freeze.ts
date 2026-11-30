@@ -2,7 +2,7 @@ import type { Principal, RepoPermission } from "../github/api.js";
 import type { SnapshotRow } from "../state/db.js";
 import { deadlineOf, discoverRepos } from "../repos/discover.js";
 import { untrusted, UserError } from "../lib/util.js";
-import type { Change, Ctx, PlanKind } from "./engine.js";
+import { type Change, type Ctx, type PlanKind, unknownOp } from "./engine.js";
 import { rank, sortChanges } from "./common.js";
 
 export interface FreezeInput {
@@ -20,12 +20,14 @@ export const submissionTag = (ctx: Ctx) => `submission-${ctx.ev.id}`;
 
 const INVITE_PERM: Record<string, "read" | "triage" | "write" | "maintain" | "admin"> = { pull: "read", triage: "triage", push: "write", maintain: "maintain", admin: "admin" };
 
+type FreezeOp = "lower_team" | "lower_user" | "lower_invitation" | "restore_team" | "restore_user" | "restore_invitation" | "forget_snapshot" | "create_tag" | "archive" | "unarchive";
+
 /**
  * Freeze works from GitHub alone: every team, direct collaborator and pending invitation with more than
  * read access on an event repo is lowered to read, and the previous permission is saved locally so
  * unfreeze can put back exactly what was there. Org owners keep admin (GitHub does not allow less).
  */
-export const freezePlan: PlanKind<FreezeInput> = {
+export const freezePlan: PlanKind<FreezeInput, FreezeOp> = {
   kind: "freeze",
   codePrefix: "FREEZE",
   // Every team should lose write access at nearly the same moment.
@@ -38,7 +40,7 @@ export const freezePlan: PlanKind<FreezeInput> = {
     const owners = new Set((await gh.listOrgOwners()).map((o) => o.toLowerCase()));
     const tag = submissionTag(ctx);
     const wantTag = input.tag !== false;
-    const changes: Change[] = [];
+    const changes: Change<FreezeOp>[] = [];
     const warnings: string[] = [];
 
     for (const r of repos) {
@@ -188,7 +190,7 @@ export const freezePlan: PlanKind<FreezeInput> = {
       case "unarchive":
         return gh.updateRepo(p.repo, { archived: false });
       default:
-        throw new Error(`unknown op ${change.op}`);
+        return unknownOp(change.op);
     }
   },
 };

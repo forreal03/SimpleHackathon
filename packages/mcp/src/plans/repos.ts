@@ -1,6 +1,6 @@
 import { isStatus, type RepoPermission } from "../github/api.js";
 import { fill, sleep, UserError } from "../lib/util.js";
-import type { Change, Ctx, PlanKind } from "./engine.js";
+import { type Change, type Ctx, type PlanKind, unknownOp } from "./engine.js";
 import { rank, resolveTeam, selectTeams, sortChanges, strictRoster } from "./common.js";
 import { display } from "../roster/roster.js";
 
@@ -33,8 +33,10 @@ export function rulesetBody(ctx: Ctx): Record<string, unknown> {
   };
 }
 
+type ReposOp = "create_repo" | "set_team_permission" | "set_collaborator" | "create_ruleset" | "set_topics";
+
 /** Desired: one repo per team (from the track template), team write access, leader maintain, ruleset, topics. */
-export const reposPlan: PlanKind<{ team_nos?: string[] }> = {
+export const reposPlan: PlanKind<{ team_nos?: string[] }, ReposOp> = {
   kind: "repos",
   codePrefix: "REPOS",
 
@@ -56,7 +58,7 @@ export const reposPlan: PlanKind<{ team_nos?: string[] }> = {
       if (!info.is_template) throw new UserError(`${tpl} is not marked as a template repository (Settings → Template repository).`);
     }
 
-    const changes: Change[] = [];
+    const changes: Change<ReposOp>[] = [];
     const warnings: string[] = [];
 
     for (const team of teams) {
@@ -171,7 +173,7 @@ export const reposPlan: PlanKind<{ team_nos?: string[] }> = {
       case "set_topics":
         return gh.setTopics(p.repo!, p.names!);
       default:
-        throw new Error(`unknown op ${change.op}`);
+        return unknownOp(change.op);
     }
   },
 };

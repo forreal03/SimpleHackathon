@@ -1,10 +1,12 @@
 import { display } from "../roster/roster.js";
 import { maskEmail, normTeamNo, UserError } from "../lib/util.js";
-import type { Change, PlanKind } from "./engine.js";
+import { type Change, type PlanKind, unknownOp } from "./engine.js";
 import { lenientRoster, rememberTeam, resolveTeam, sortChanges, strictRoster } from "./common.js";
 
+type TeamsOp = "create_team" | "invite_email" | "add_membership" | "set_team_role" | "remove_membership" | "invite";
+
 /** Desired: one GitHub Team per roster team, every member with a GitHub login in it (invited if not in the org yet). */
-export const teamsPlan: PlanKind<Record<string, never>> = {
+export const teamsPlan: PlanKind<Record<string, never>, TeamsOp> = {
   kind: "teams",
   codePrefix: "TEAMS",
 
@@ -27,7 +29,7 @@ export const teamsPlan: PlanKind<Record<string, never>> = {
     const leaderRole = ev.cfg.github.leader_team_role;
     const roleFor = (p: { role: string }) => (p.role === "leader" && leaderRole === "maintainer" ? "maintainer" : "member");
 
-    const changes: Change[] = [];
+    const changes: Change<TeamsOp>[] = [];
     const warnings: string[] = [];
     const rosterLogins = new Set<string>();
 
@@ -154,13 +156,13 @@ export const teamsPlan: PlanKind<Record<string, never>> = {
         return ctx.gh.inviteToOrg({ email: p.email! }, [team.id]);
       }
       default:
-        throw new Error(`unknown op ${change.op}`);
+        return unknownOp(change.op);
     }
   },
 };
 
 /** Moves one person between managed teams. The assignment tab should be updated too. */
-export const moveMemberPlan: PlanKind<{ login: string; to_team: string }> = {
+export const moveMemberPlan: PlanKind<{ login: string; to_team: string }, Extract<TeamsOp, "add_membership" | "remove_membership">> = {
   kind: "team_move",
   codePrefix: "MOVE",
 
@@ -180,7 +182,7 @@ export const moveMemberPlan: PlanKind<{ login: string; to_team: string }> = {
     const teams = new Map((await ctx.gh.listTeams()).map((t) => [t.name.toLowerCase(), t]));
     if (!teams.has(to.team_name.toLowerCase())) throw new UserError(`GitHub team ${to.team_name} does not exist yet. Run teams_apply first.`);
 
-    const changes: Change[] = [];
+    const changes: Change<"add_membership" | "remove_membership">[] = [];
     for (const t of roster.teams) {
       const gt = teams.get(t.team_name.toLowerCase());
       if (!gt) continue;

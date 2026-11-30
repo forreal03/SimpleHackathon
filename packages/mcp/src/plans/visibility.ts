@@ -1,5 +1,5 @@
 import { checkReadme, findSecretFiles } from "../repos/checks.js";
-import type { Change, Ctx, PlanKind } from "./engine.js";
+import { type Change, type Ctx, type PlanKind, unknownOp } from "./engine.js";
 import { sortChanges } from "./common.js";
 import { deadlineOf, discoverRepos } from "../repos/discover.js";
 import { untrusted, UserError } from "../lib/util.js";
@@ -41,12 +41,14 @@ async function scanBranches(ctx: Ctx, repo: string, defaultBranch: string, warni
   return [...byPath.values()];
 }
 
+type VisibilityOp = "unarchive" | "set_visibility" | "archive";
+
 /**
  * Toggle repos public/private. Going public first scans each repo for secret-looking files
  * (blocks that repo) and for empty README sections (warning only).
  * Archived repos are unarchived, switched and archived again.
  */
-export const visibilityPlan: PlanKind<VisibilityInput> = {
+export const visibilityPlan: PlanKind<VisibilityInput, VisibilityOp> = {
   kind: "visibility",
   codePrefix: "PUBLIC",
 
@@ -74,7 +76,7 @@ export const visibilityPlan: PlanKind<VisibilityInput> = {
     const force = new Set((input.force_repos ?? []).map((r) => r.toLowerCase()));
     const required = ev.cfg.repo.readme_required_sections;
 
-    const changes: Change[] = [];
+    const changes: Change<VisibilityOp>[] = [];
     const warnings: string[] = [];
     const blocked: { repo: string; files: { path: string; why: string; branches: string[] }[] }[] = [];
     const readme: { repo: string; missing: string[]; empty: string[]; has_readme: boolean }[] = [];
@@ -147,7 +149,7 @@ export const visibilityPlan: PlanKind<VisibilityInput> = {
         ctx.db.clearFlag(p.repo, UNARCHIVED);
         return;
       default:
-        throw new Error(`unknown op ${change.op}`);
+        return unknownOp(change.op);
     }
   },
 };

@@ -15,8 +15,9 @@ export interface PlanRow {
   done: string[];
 }
 
-export interface Change {
-  op: string;
+/** One step of a plan. Each plan kind narrows `op` to its own union so its execute switch is checked. */
+export interface Change<Op extends string = string> {
+  op: Op;
   target: string;
   summary: string;
   params: Record<string, unknown>;

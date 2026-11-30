@@ -30,21 +30,30 @@ export interface Ctx {
   now?: () => Date;
 }
 
-export interface PlanResult {
-  changes: Change[];
+export interface PlanResult<Op extends string = string> {
+  changes: Change<Op>[];
   warnings: string[];
   /** Extra read-only output (blocked repos, links, ...). Not part of the plan hash. */
   info?: Record<string, unknown>;
 }
 
-export interface PlanKind<I> {
+/**
+ * A kind of plan. `Op` is the union of the ops its compute makes; execute switches over it and ends with
+ * `unknownOp(change.op)`, so an op without a case fails the type check instead of at apply time.
+ */
+export interface PlanKind<I, Op extends string = string> {
   kind: string;
   codePrefix: string;
-  compute(ctx: Ctx, input: I): Promise<PlanResult>;
+  compute(ctx: Ctx, input: I): Promise<PlanResult<Op>>;
   /** Pause between writes for this kind, capped by write_delay_ms (freeze goes faster so all teams lock together). */
   writeDelayMs?: number;
   /** Scratch is shared across one apply run (e.g. team ids created earlier in the run). */
-  execute(ctx: Ctx, change: Change, scratch: Map<string, unknown>): Promise<string | void>;
+  execute(ctx: Ctx, change: Change<Op>, scratch: Map<string, unknown>): Promise<string | void>;
+}
+
+/** The default of an execute switch: a compile error when a case is missing, a runtime error for a stored op it does not know. */
+export function unknownOp(op: never): never {
+  throw new Error(`unknown op ${String(op)}`);
 }
 
 export const PLAN_TTL_MS = 15 * 60 * 1000;

@@ -1,7 +1,7 @@
 import type { ReviewerRow } from "../state/db.js";
 import { discoverRepos, participantTeams, type EventRepo } from "../repos/discover.js";
 import { normLogin, normTeamNo, UserError } from "../lib/util.js";
-import type { Change, Ctx, PlanKind } from "./engine.js";
+import { type Change, type Ctx, type PlanKind, unknownOp } from "./engine.js";
 import { rank, sortChanges } from "./common.js";
 
 export interface ReviewersInput {
@@ -22,11 +22,13 @@ export function participantConflict(r: Pick<ReviewerRow, "login" | "scope" | "te
   return other.length ? `@${r.login} is a participant (team ${own.join(", ")}) and cannot see team ${other.join(", ")}.` : null;
 }
 
+type ReviewersOp = "add_collaborator" | "remove_collaborator" | "delete_invitation";
+
 /**
  * Mentors and judges get read (pull) access as outside collaborators, repo by repo. Never org members,
  * never more than read. Public repos are left alone: anyone can already read them.
  */
-export const reviewersPlan: PlanKind<ReviewersInput> = {
+export const reviewersPlan: PlanKind<ReviewersInput, ReviewersOp> = {
   kind: "reviewers",
   codePrefix: "REVIEW",
 
@@ -49,7 +51,7 @@ export const reviewersPlan: PlanKind<ReviewersInput> = {
     const want = new Map<string, Set<string>>();
     for (const r of active) for (const repo of reposFor(r, repos)) want.set(repo.name, (want.get(repo.name) ?? new Set()).add(r.login));
 
-    const changes: Change[] = [];
+    const changes: Change<ReviewersOp>[] = [];
     const leftOnPublic: string[] = [];
 
     for (const repo of repos) {
@@ -123,7 +125,7 @@ export const reviewersPlan: PlanKind<ReviewersInput> = {
       case "delete_invitation":
         return ctx.gh.deleteRepoInvitation(p.repo, p.id!);
       default:
-        throw new Error(`unknown op ${change.op}`);
+        return unknownOp(change.op);
     }
   },
 };
