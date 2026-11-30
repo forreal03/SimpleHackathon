@@ -1360,7 +1360,7 @@ Apple Human Interface Guidelines의 원칙 중 이 사이트에 맞는 것은 �
 
 **prompt(대화 절차)**: `new_event`(새 대회 인터뷰 → `event_init_plan`), `import_decisions`(문서 경로 하나 → `decisions_plan`), `judging_setup`(루브릭·가중치·식 인터뷰와 시뮬레이션). VS Code Copilot은 MCP prompt를 보여 주지 않으므로 같은 절차를 Claude Code 플러그인 skill과 서버 instructions에도 넣습니다.
 
-**resource(읽기 자료)**: `hackathon://schema/event`(설정 JSON Schema), `hackathon://schema/decision-patch`, `hackathon://config/current`(해석된 현재 설정), `hackathon://addons/catalog`(add-on 목록, 상태, 더하는 것, 권한, 쿼터 영향), `hackathon://formula/reference`(수식 문법, 변수, 함수, 예시, 오류 메시지).
+**resource(읽기 자료)**: `hackathon://schema/event`(설정 JSON Schema), `hackathon://schema/decision-patch`, `hackathon://config/current`(해석된 현재 설정. 대회마다 `hackathon://config/current/<대회 id>`이고 반영본이 있으면 그 revision, 없으면 설정 파일을 해석한 값과 검사 수), `hackathon://addons/catalog`(add-on 목록, 상태, 더하는 것, 권한, 쿼터 영향), `hackathon://formula/reference`(수식 문법, 변수, 함수, 예시, 오류 메시지).
 
 `hackathon://schema/event`는 사람이 쓰는 설정 파일 한 장(profile 층이나 event 층)의 모양을 설명합니다. `extends`(6.2), 위 층의 값을 지우는 `null`, 목록을 고치는 `add`·`remove`·`update`·`append`(5.6) 같은 병합 지시와 단일 단계 축약형(7.2), 이름이 바뀐 옛 키도 적은 그대로 받고 기본값은 채우지 않습니다. 개발자가 편집기에서 `event.yaml`이나 profile 파일을 고치는 동안 파일 모양을 바로 검사받을 수 있게 하려는 것입니다. 상속을 풀고 기본값을 채운 해석된 설정은 `hackathon://config/current`로 읽으며 그 모양은 JSON Schema로 따로 공개하지 않습니다. 여러 층을 합쳐야 알 수 있는 검사(V1~V24)는 `check`가 층을 병합한 뒤에 합니다.
 

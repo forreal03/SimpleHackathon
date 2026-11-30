@@ -3,7 +3,7 @@
   "kit": {
     "version": "0.1.0"
   },
-  "config_hash": "3770a7cfe8e35087",
+  "config_hash": "8de999c7b9614571",
   "event": {
     "id": "corp-hack-2027",
     "name": "사내 해커톤 2027",
@@ -251,6 +251,20 @@
     "notices": {}
   },
   "privacy": {
-    "retention_days": 14
+    "purpose": "사내 해커톤 참가 확인, 팀 편성, 심사와 시상 안내",
+    "items": [
+      "email",
+      "성함",
+      "연락처",
+      "팀 구성",
+      "사번",
+      "부서",
+      "고용 형태"
+    ],
+    "retention": {
+      "days_after_event": 14
+    },
+    "refusal": "동의하지 않으면 참가 신청을 할 수 없습니다. 사내 행사라 불이익은 없습니다.",
+    "contact": "개발문화팀 hack@example.com"
   }
 }

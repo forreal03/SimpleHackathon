@@ -20,5 +20,10 @@ intake:
   consents:
     - { key: 개인정보, text: "사내 행사 운영을 위한 개인정보 이용에 동의합니다", version: v1 }
 
+# 개인정보 고지(PRIV-2, V7). 받는 값의 key를 모두 items에 적습니다.
 privacy:
-  retention_days: 14
+  purpose: "사내 해커톤 참가 확인, 팀 편성, 심사와 시상 안내"
+  items: [email, 성함, 연락처, 팀 구성, 사번, 부서, 고용 형태]
+  retention: { days_after_event: 14 }
+  refusal: "동의하지 않으면 참가 신청을 할 수 없습니다. 사내 행사라 불이익은 없습니다."
+  contact: "개발문화팀 hack@example.com"

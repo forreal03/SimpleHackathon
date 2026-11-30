@@ -23,6 +23,7 @@ import { setRosterSource } from "./ops/rostersource.js";
 import { statusReport } from "./ops/status.js";
 import { eventGet } from "./event/get.js";
 import { eventPlan, type EventCtx } from "./event/plan.js";
+import { registerResources } from "./event/resources.js";
 import { existsSync } from "node:fs";
 import path from "node:path";
 
@@ -153,6 +154,7 @@ type Extra = { requestId?: string | number };
 
 export function createServer(): McpServer {
   const server = new McpServer({ name: "simple-hackathon-ops", version: VERSION }, { instructions: INSTRUCTIONS });
+  registerResources(server);
 
   /** The server's own approval prompt (form elicitation), or undefined when the client cannot show one. */
   function approverFor(extra: Extra): Approver | undefined {

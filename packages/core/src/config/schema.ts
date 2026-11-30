@@ -317,7 +317,12 @@ export const ResolvedConfigSchema = z
       .strictObject({
         title: z.string().optional(),
         tagline: z.string().optional(),
-        logo: z.string().optional(),
+        /** An image: a path relative to the file that sets it, https://, or data:image/… (V22 measures it). */
+        logo: z
+          .string()
+          .refine((v) => !/^[a-z][a-z0-9+.-]*:/i.test(v) || /^https:\/\//.test(v) || /^data:image\//.test(v), "이미지는 설정 파일 기준 상대 경로, https:// 주소, data:image/ 값으로 적습니다.")
+          .refine((v) => !v.startsWith("/") && !v.split(/[\\/]/).includes(".."), "이미지 경로는 설정 파일 폴더 안의 상대 경로로 적습니다(/로 시작하거나 ..를 쓸 수 없음).")
+          .optional(),
         accent: z.string().regex(/^#(?:[0-9a-fA-F]{3}){1,2}$/, 'accent는 "#3b6ef5"처럼 색 코드로 적습니다.').optional(),
         links: z.array(z.strictObject({ label: z.string().min(1), url: z.string().min(1) })).default([]),
         contact: z.strictObject({ email: z.string().optional(), url: z.string().optional() }).optional(),
@@ -338,7 +343,20 @@ export const ResolvedConfigSchema = z
         repo_link: z.enum(["required", "optional", "off"]).optional(),
       })
       .optional(),
-    privacy: z.strictObject({ retention_days: z.number().int().optional(), share_contact_on_team_accept: z.boolean().optional() }).prefault({}),
+    /** The privacy notice (design doc 8.3, V7). Strings are shown to applicants as written. */
+    privacy: z
+      .strictObject({
+        purpose: z.string().min(1).optional(),
+        /** Every key collected (questions and the login email), plus any descriptive item. */
+        items: z.array(z.string().min(1)).default([]),
+        retention: z.strictObject({ days_after_event: z.number().int().min(0).optional(), winners_days: z.number().int().min(0).optional() }).optional(),
+        refusal: z.string().min(1).optional(),
+        /** Public contact; the one place besides site.contact where event.json may hold an email (V23). */
+        contact: z.string().min(1).optional(),
+        consignment: z.string().min(1).optional(),
+        share_contact_on_team_accept: z.boolean().optional(),
+      })
+      .prefault({}),
     github: z.looseObject({ org: z.string().min(1) }).optional(),
     roster: passthrough.optional(),
     repo: passthrough.optional(),

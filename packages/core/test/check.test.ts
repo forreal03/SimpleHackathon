@@ -15,6 +15,7 @@ const BASE = {
   tracks: { a: { name: "A", teams: ["01-05"], order: 1 } },
   intake: { fields: [{ key: "성함", type: "text", roster: "name" }] },
   scoring: { criteria: [{ key: "x", name: "X", max: 10 }] },
+  privacy: { purpose: "참가 확인", items: ["email", "성함"], retention: { days_after_event: 30 }, refusal: "신청할 수 없습니다.", contact: "운영진 메일" },
 };
 
 /** BASE with `over` merged on (null deletes), resolved; throws when the schema rejects it. */
@@ -274,10 +275,52 @@ describe("V6: vote windows", () => {
   });
 });
 
-describe("V7: retention", () => {
-  it("needs retention_days of 0 or more", () => {
-    expect(problems({ privacy: { retention_days: 0 } })).toEqual([]);
-    expect(only("V7", run({ privacy: { retention_days: -1 } }))).toEqual([["error", "privacy.retention_days", "개인정보 보관 기간(retention_days)은 0일 이상이어야 합니다."]]);
+describe("V7: privacy notice", () => {
+  it("needs every part of the notice in an event, and none in a profile", () => {
+    const empty = { privacy: { purpose: null, items: null, retention: null, refusal: null, contact: null } };
+    expect(only("V7", run(empty)).map(([s, p]) => [s, p])).toEqual([
+      ["error", "privacy.purpose"],
+      ["error", "privacy.items"],
+      ["error", "privacy.retention.days_after_event"],
+      ["error", "privacy.refusal"],
+      ["error", "privacy.contact"],
+    ]);
+    expect(only("V7", run({ ...empty, kind: "profile" }))).toEqual([]);
+  });
+
+  it("needs every collected key, the login email too, among privacy.items", () => {
+    const out = only("V7", run({ privacy: { items: ["성함", "학교"] }, intake: { fields: [{ key: "성함", type: "text", roster: "name" }, { key: "학번", type: "text" }] } }));
+    expect(out).toEqual([
+      ["error", "privacy.items", expect.stringContaining('질문 "email"로 받는 값이')],
+      ["error", "privacy.items", expect.stringContaining('질문 "학번"로 받는 값이')],
+    ]);
+  });
+
+  it("refuses negative or fractional retention days in the schema", () => {
+    expect(schemaErrors({ privacy: { retention: { days_after_event: -1 } } }).map(([id, p]) => [id, p])).toEqual([["SCHEMA", "privacy.retention.days_after_event"]]);
+    expect(schemaErrors({ privacy: { retention: { winners_days: 1.5 } } }).map(([id, p]) => [id, p])).toEqual([["SCHEMA", "privacy.retention.winners_days"]]);
+  });
+});
+
+describe("V22: site images", () => {
+  const assets = (value: string, file: string | null = "/nowhere/profile.yaml") => checkConfig(resolve(), { files: [], assets: [{ key: "site.logo", value, file }] });
+  it("measures data: images and cannot measure remote ones", () => {
+    const b64 = (n: number) => `data:image/png;base64,${"A".repeat(Math.ceil((n * 4) / 3))}`;
+    expect(only("V22", assets(b64(1000)))).toEqual([]);
+    expect(only("V22", assets(b64(400_000)))).toEqual([["warning", "site.logo", expect.stringContaining("300 KB 이하를 권합니다")]]);
+    expect(only("V22", assets(b64(1_200_000)))).toEqual([["error", "site.logo", expect.stringContaining("1 MB를 넘습니다(1200 KB)")]]);
+    expect(assets("https://example.com/logo.png").filter((d) => d.id === "V22").map((d) => d.code)).toEqual(["REMOTE_IMAGE"]);
+  });
+  it("finds local files next to the layer that set them, and refuses what is not an image", () => {
+    expect(only("V22", assets("assets/logo.svg"))).toEqual([["error", "site.logo", expect.stringContaining("찾을 수 없습니다: assets/logo.svg")]]);
+    expect(only("V22", assets("logo.txt"))).toEqual([["error", "site.logo", expect.stringContaining("이미지 파일이 아닙니다")]]);
+    expect(only("V22", assets("assets/logo.svg", null))).toEqual([]);
+    expect(only("V22", checkConfig(resolve(), { files: [] }))).toEqual([]);
+  });
+  it("refuses other schemes and paths outside the file's folder in the schema", () => {
+    expect(schemaErrors({ site: { logo: "javascript:alert(1)" } }).map(([id, p]) => [id, p])).toEqual([["SCHEMA", "site.logo"]]);
+    expect(schemaErrors({ site: { logo: "../secret.png" } }).map(([id, p]) => [id, p])).toEqual([["SCHEMA", "site.logo"]]);
+    expect(schemaErrors({ site: { logo: "http://example.com/a.png" } }).map(([id, p]) => [id, p])).toEqual([["SCHEMA", "site.logo"]]);
   });
 });
 
@@ -540,6 +583,7 @@ describe("V23: the public event.json", () => {
     const token = `ghp_${"a".repeat(30)}`;
     const over = {
       site: { tagline: "문의: someone@example.com", contact: { email: "staff@example.com" } },
+      privacy: { contact: "개인정보 문의 privacy@example.com" },
       intake: { eligibility: [{ when: { field: "email", in: ["kim@example.com"] }, message: token }] },
       tracks: { a: { prizes: { "x@example.com": [{ place: 1, teams: 1 }] } } },
     };
@@ -550,7 +594,7 @@ describe("V23: the public event.json", () => {
       ["error", "event.json:intake.eligibility[0].when.in[0]"],
       ["error", "event.json:intake.eligibility[0].message"],
     ]);
-    expect(v23[3]![2]).toBe("공개 파일(event.json)에 비밀 모양 문자열이 있습니다(intake.eligibility[0].message). 공개 문의처는 site.contact에만 적어 주세요.");
+    expect(v23[3]![2]).toBe("공개 파일(event.json)에 비밀 모양 문자열이 있습니다(intake.eligibility[0].message). 공개 문의처는 site.contact나 privacy.contact에만 적어 주세요.");
     expect(JSON.stringify(v23)).not.toMatch(/someone@|kim@|ghp_a/);
   });
 });

@@ -26,6 +26,18 @@ export interface LoadResult {
   files: SourceFile[];
   /** V13 (extends) and schema problems. */
   diagnostics: Diagnostic[];
+  /** Site images with the layer file that set them, for V22 (design doc 10.3). */
+  assets?: AssetRef[];
+}
+
+/** Config keys that hold a site image (design doc 10.3 IMAGE_KEYS, as far as this config shape has them). */
+export const IMAGE_KEYS = ["site.logo"] as const;
+
+/** An image value and the layer file that wrote it; a relative path is resolved against that file's folder. */
+export interface AssetRef {
+  key: (typeof IMAGE_KEYS)[number];
+  value: string;
+  file: string | null;
 }
 
 /** Deepest allowed parent: the entry file is depth 0. */
@@ -59,7 +71,13 @@ export function loadConfig(file: string, options: LoadOptions = {}): LoadResult 
 
   let merged: unknown = {};
   const notes: Diagnostic[] = [];
+  const assets = new Map<string, AssetRef>();
   for (const layer of read.layers) {
+    const site = isRecord(layer.data) ? layer.data.site : undefined;
+    if (isRecord(site) && Object.hasOwn(site, "logo")) {
+      if (typeof site.logo === "string") assets.set("site.logo", { key: "site.logo", value: site.logo, file: layer.file });
+      else assets.delete("site.logo");
+    }
     const dropped = replacedEligibility(merged, layer.data);
     if (dropped > 0) {
       notes.push({
@@ -78,7 +96,7 @@ export function loadConfig(file: string, options: LoadOptions = {}): LoadResult 
     }
   }
   const { config, diagnostics } = parseResolved({ schema: 2, kind: read.kind, ...(merged as object) });
-  return { config, files: loader.files, diagnostics: [...loader.diagnostics, ...notes, ...diagnostics] };
+  return { config, files: loader.files, diagnostics: [...loader.diagnostics, ...notes, ...diagnostics], assets: [...assets.values()] };
 }
 
 /** How many eligibility rules of the layers above `layer` a plain list in `layer` drops (V13 info, SPEC 19.4 Q15 ⑨). */

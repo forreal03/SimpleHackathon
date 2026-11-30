@@ -42,9 +42,9 @@ describe("simple-hackathon CLI errors", () => {
     const home = path.join(out, "home");
     mkdirSync(path.join(home, "events", "bad"), { recursive: true });
     const file = path.join(home, "events", "bad", "event.yaml");
-    writeFileSync(file, "schema: 2\nkind: event\nevent: { id: bad-1, name: Bad }\nprivacy: { retention_days: -1 }\n");
+    writeFileSync(file, "schema: 2\nkind: event\nevent: { id: bad-1, name: Bad }\nprivacy: { purpose: 확인, items: [email], refusal: 불가, contact: 운영진 }\n");
     expect(await runCli(["check", file])).toBe(1);
-    expect(lines).toContain("ERROR V7     privacy.retention_days: 개인정보 보관 기간(retention_days)은 0일 이상이어야 합니다.");
+    expect(lines).toContain("ERROR V7     privacy.retention.days_after_event: 개인정보 고지에 보유기간이(가) 없습니다. privacy.retention.days_after_event를 적어 주세요. 개인정보 보호법이 목적·항목·보유기간·거부 시 불이익·문의처의 고지를 요구합니다.");
     expect(await runCli(["build", file, "--out", path.join(out, "site")])).toBe(1);
     expect(lines.at(-1)).toBe("오류가 있어 event.json을 만들지 않았습니다.");
     expect(existsSync(path.join(out, "site"))).toBe(false);

@@ -44,7 +44,7 @@ export interface EventJson {
   modules: Resolved<"modules">;
   /** Enabled add-ons only, with their options (defaults filled in). */
   addons: Record<string, Record<string, unknown>>;
-  privacy: { retention_days?: number };
+  privacy: Omit<Resolved<"privacy">, "share_contact_on_team_accept">;
 }
 
 /** Builds the public JSON: drops roster, github, repo, reviewers, app_policy and other staff-only values. */
@@ -62,10 +62,16 @@ export function buildEventJson(resolved: ResolvedConfig): EventJson {
     scoring: buildScoringConfig(resolved),
     modules: resolved.modules,
     addons: enabledAddons(resolved),
-    privacy: resolved.privacy.retention_days === undefined ? {} : { retention_days: resolved.privacy.retention_days },
+    privacy: publicPrivacy(resolved.privacy),
   };
   const { schema, kit, ...sections } = structuredClone(body);
   return { schema, kit, config_hash: configHash(body), ...sections };
+}
+
+/** The privacy notice as applicants read it; the team-contact switch is an operations value. */
+function publicPrivacy(p: Resolved<"privacy">): EventJson["privacy"] {
+  const { share_contact_on_team_accept: _staffOnly, ...notice } = p;
+  return notice;
 }
 
 /** A team rule as the runtime reads it: `pick` gets the kind of its question, and for a single question its option order (design doc 7.4). */

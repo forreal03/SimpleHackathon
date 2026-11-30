@@ -24,5 +24,10 @@ intake:
     - when: { field: 재학 상태, eq: 재학 }
       message: 휴학생은 신청할 수 없습니다.
 
+# 개인정보 고지(PRIV-2, V7). 받는 값의 key를 모두 items에 적습니다. preset과 event가 더한 질문과 로그인 이메일까지입니다.
 privacy:
-  retention_days: 30
+  purpose: "참가 신청 확인, 팀 편성, 심사와 시상 연락"
+  items: [email, 성함, 연락처, GitHub 아이디, 팀 보유 여부 및 팀원, 학번, 학년, 소속, 재학 상태, 희망 트랙]
+  retention: { days_after_event: 30, winners_days: 365 }
+  refusal: "동의하지 않으면 참가 신청을 할 수 없습니다."
+  contact: "운영진 메일 hackathon@example.ac.kr"

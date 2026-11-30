@@ -1,4 +1,6 @@
-// Validation rules V1–V16, V21, V23 and V24 (design doc 10.2). V13 (extends) is reported while loading, V9 by the server.
+// Validation rules V1–V16, V21–V24 (design doc 10.2). V13 (extends) is reported while loading, V9 by the server.
+import { statSync } from "node:fs";
+import path from "node:path";
 import YAML from "yaml";
 import { addonEnabled, findAddon, listAddons } from "../addons/registry.js";
 import { buildEventJson, compileScoring, toCriteria } from "../build/event-json.js";
@@ -7,7 +9,7 @@ import { isName } from "../runtime/formula/ast.js";
 import { maxTotal, overrideApplies, scoringVariables } from "../runtime/scoring.js";
 import type { Cond, TeamRule } from "../runtime/types.js";
 import { roundHalfAway } from "../runtime/util.js";
-import { displayPath, loadConfig, type LoadOptions, type SourceFile } from "./load.js";
+import { displayPath, loadConfig, type AssetRef, type LoadOptions, type SourceFile } from "./load.js";
 import { checkLockedKeys, type ConfigLayer } from "./locked.js";
 import { KOREAN_ERRORS, formatPath, type CriterionConfig, type ResolvedConfig } from "./schema.js";
 
@@ -27,6 +29,8 @@ export interface Diagnostic {
 export interface CheckContext {
   /** Raw text of every file in the extends chain (V8 scans it for secrets, V12 for locked keys). */
   files: SourceFile[];
+  /** Site images and where they were written (V22). Without it V22 is skipped. */
+  assets?: AssetRef[];
 }
 
 /** Runs every rule; any `error` means the config must not be built. */
@@ -47,6 +51,7 @@ export function checkConfig(resolved: ResolvedConfig, ctx: CheckContext): Diagno
     ...checkReferences(resolved),
     ...checkDivisionRules(resolved),
     ...checkIdentifiers(resolved),
+    ...checkImages(ctx.assets),
     ...checkPublic(resolved),
   ];
 }
@@ -62,7 +67,7 @@ export interface CheckedFile {
 export function checkFile(file: string, options: LoadOptions = {}): CheckedFile {
   const loaded = loadConfig(file, options);
   if (!loaded.config) return loaded;
-  return { ...loaded, diagnostics: [...loaded.diagnostics, ...checkConfig(loaded.config, { files: loaded.files })] };
+  return { ...loaded, diagnostics: [...loaded.diagnostics, ...checkConfig(loaded.config, { files: loaded.files, assets: loaded.assets ?? [] })] };
 }
 
 const error = (id: string, path: string, message: string): Diagnostic => ({ id, severity: "error", path, message });
@@ -379,9 +384,33 @@ function scoringAt(c: ResolvedConfig, track: string | null, division: string | n
 
 // ── V7, V8, V10, V11, V12 ────────────────────────────────────────────────────────────────────
 
+const NOTICE_PARTS: readonly { key: "purpose" | "items" | "retention" | "refusal" | "contact"; what: string }[] = [
+  { key: "purpose", what: "수집·이용 목적" },
+  { key: "items", what: "수집 항목" },
+  { key: "retention", what: "보유기간" },
+  { key: "refusal", what: "동의 거부 권리와 거부 시 불이익" },
+  { key: "contact", what: "문의처" },
+];
+
+/**
+ * V7 (design doc 10.2): an event's privacy notice has every part the law asks for, and every key
+ * it collects (questions and the login email) is among `privacy.items` (PRIV-2). Profiles and
+ * presets may leave parts to the layers below.
+ */
 function checkPrivacy(c: ResolvedConfig): Diagnostic[] {
-  const days = c.privacy.retention_days;
-  return days !== undefined && days < 0 ? [error("V7", "privacy.retention_days", "개인정보 보관 기간(retention_days)은 0일 이상이어야 합니다.")] : [];
+  if (c.kind !== "event") return [];
+  const p = c.privacy;
+  const out: Diagnostic[] = [];
+  for (const { key, what } of NOTICE_PARTS) {
+    const missing = key === "items" ? p.items.length === 0 : key === "retention" ? p.retention?.days_after_event === undefined : !p[key];
+    const at = key === "retention" ? "privacy.retention.days_after_event" : `privacy.${key}`;
+    if (missing) out.push(error("V7", at, `개인정보 고지에 ${what}이(가) 없습니다. ${at}를 적어 주세요. 개인정보 보호법이 목적·항목·보유기간·거부 시 불이익·문의처의 고지를 요구합니다.`));
+  }
+  if (p.items.length === 0) return out;
+  for (const key of ["email", ...c.intake.fields.map((f) => f.key)]) {
+    if (!p.items.includes(key)) out.push(error("V7", "privacy.items", `질문 "${key}"로 받는 값이 개인정보 고지 항목(privacy.items)에 없습니다. 고지하지 않은 항목은 받을 수 없습니다(PRIV-2). privacy.items에 "${key}"를 더하거나 질문을 지워 주세요.`));
+  }
+  return out;
 }
 
 const SECRETS: readonly { re: RegExp; what: string }[] = [
@@ -605,10 +634,47 @@ function checkIdentifiers(c: ResolvedConfig): Diagnostic[] {
   return out;
 }
 
+const IMAGE_EXT = /\.(?:png|jpe?g|webp|gif|svg|avif)$/i;
+const MB = 1_000_000;
+const KB300 = 300_000;
+
+/** V22 (design doc 10.3): local and data: site images within 1 MB (error) and 300 KB (warning); remote ones cannot be measured. */
+function checkImages(assets: readonly AssetRef[] | undefined): Diagnostic[] {
+  const out: Diagnostic[] = [];
+  for (const a of assets ?? []) {
+    let size: number;
+    if (a.value.startsWith("https://")) {
+      out.push({ ...warning("V22", a.key, `${a.key}의 원격 이미지는 크기를 확인하지 못했습니다. 첫 화면이 느려지지 않게 300 KB 이하인지 확인해 주세요. 이미지를 사이트 저장소에 올려 상대 경로로 쓰면 check가 크기를 잽니다.`), code: "REMOTE_IMAGE" });
+      continue;
+    }
+    if (a.value.startsWith("data:")) {
+      const comma = a.value.indexOf(",");
+      const body = comma < 0 ? "" : a.value.slice(comma + 1).replace(/=+$/, "");
+      size = Math.floor((body.length * 3) / 4);
+    } else {
+      if (!a.file) continue;
+      if (!IMAGE_EXT.test(a.value)) {
+        out.push(error("V22", a.key, `이미지 파일이 아닙니다: ${a.value}. png, jpg, webp, gif, svg, avif 파일을 쓰세요.`));
+        continue;
+      }
+      try {
+        size = statSync(path.resolve(path.dirname(a.file), a.value)).size;
+      } catch {
+        out.push(error("V22", a.key, `이미지 파일을 찾을 수 없습니다: ${a.value}. 경로는 그 값을 적은 설정 파일(${displayPath(a.file)})의 폴더 기준입니다.`));
+        continue;
+      }
+    }
+    const kb = Math.ceil(size / 1000);
+    if (size > MB) out.push(error("V22", a.key, `이미지가 1 MB를 넘습니다(${kb} KB). 첫 화면이 느려집니다. 300 KB 이하로 줄여 주세요.`));
+    else if (size > KB300) out.push(warning("V22", a.key, `이미지가 ${kb} KB입니다. 첫 화면이 느려지지 않게 300 KB 이하를 권합니다.`));
+  }
+  return out;
+}
+
 /** An email address somewhere in a string: one local character, "@", a label, ".", a character (design doc 10.3). */
 const EMAIL_SHAPE = /[A-Za-z0-9._%+-]@[A-Za-z0-9-]+\.[A-Za-z0-9-]/;
-/** The public contact; the only place event.json may hold an email (org.contact and privacy.contact in config v2). */
-const PUBLIC_CONTACT = "site.contact";
+/** The public contacts; the only places event.json may hold an email (org.contact and privacy.contact in config v2). */
+const PUBLIC_CONTACTS = ["site.contact", "privacy.contact"];
 
 /**
  * V23: every string value and map key of the public event.json, scanned for secret and email shapes.
@@ -623,8 +689,8 @@ function checkPublic(c: ResolvedConfig): Diagnostic[] {
   }
   const out: Diagnostic[] = [];
   const scan = (text: string, path: string): void => {
-    const what = SECRETS.some(({ re }) => re.test(text)) ? "비밀" : EMAIL_SHAPE.test(text) && path !== PUBLIC_CONTACT && !path.startsWith(`${PUBLIC_CONTACT}.`) ? "이메일" : null;
-    if (what) out.push(error("V23", `event.json:${path}`, `공개 파일(event.json)에 ${what} 모양 문자열이 있습니다(${path}). 공개 문의처는 site.contact에만 적어 주세요.`));
+    const what = SECRETS.some(({ re }) => re.test(text)) ? "비밀" : EMAIL_SHAPE.test(text) && !PUBLIC_CONTACTS.some((c) => path === c || path.startsWith(`${c}.`)) ? "이메일" : null;
+    if (what) out.push(error("V23", `event.json:${path}`, `공개 파일(event.json)에 ${what} 모양 문자열이 있습니다(${path}). 공개 문의처는 site.contact나 privacy.contact에만 적어 주세요.`));
   };
   const walk = (value: unknown, path: string): void => {
     if (typeof value === "string") return scan(value, path);
