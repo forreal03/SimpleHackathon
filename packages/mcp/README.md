@@ -248,7 +248,7 @@ Gmail 커넥터가 연결된 클라이언트에서 "앱 요청 확인해줘"라�
 
 ## 0.2.0 도구 이름
 
-0.3.0(아직 출판 전)부터 도구는 12개입니다(SPEC 12.4). 0.2.0의 도구 33개를 일의 종류대로 묶었고 한 도구가 여러 일을 하면 `action`(계획·설정)이나 `section`(읽기)으로 고릅니다. 빼면 기본 일을 합니다. 계획과 적용이 한 도구였던 `repos_freeze`, `team_move_member`, `event_close`, `schedule_set`도 이제 계획만 만들고 적용은 모두 `plan_apply`가 합니다. 옛 이름의 도구는 남기지 않으므로 0.2.0 이름으로 부르면 "도구 없음" 오류가 납니다. 서버 instructions에도 같은 표가 있어 모델이 새 이름을 고릅니다.
+0.3.0(아직 출판 전)부터 도구는 13개입니다(SPEC 12.4). 0.2.0의 도구 33개를 일의 종류대로 묶었고 한 도구가 여러 일을 하면 `action`(계획·설정)이나 `section`(읽기)으로 고릅니다. 빼면 기본 일을 합니다. 계획과 적용이 한 도구였던 `repos_freeze`, `team_move_member`, `event_close`, `schedule_set`도 이제 계획만 만들고 적용은 모두 `plan_apply`가 합니다. 옛 이름의 도구는 남기지 않으므로 0.2.0 이름으로 부르면 "도구 없음" 오류가 납니다. 서버 instructions에도 같은 표가 있어 모델이 새 이름을 고릅니다.
 
 | 0.2.0 | 0.3.0 |
 | --- | --- |
@@ -311,7 +311,7 @@ src/
   ops/        읽기 전용 툴과 앱 툴
   state/      대회별 SQLite (plan, 감사 로그, 앱 결정, 요청)
   tools/      영역별 작업 정의(설정, 현황, 대회 설정, GitHub, 앱)
-  server.ts   instructions, 작업을 도구 12개로 묶는 표, 승인 묻기(input_required)
+  server.ts   instructions, 작업을 도구 13개로 묶는 표, 승인 묻기(input_required)
 scripts/
   bundle.mjs         src/index.ts → dist/index.js (esbuild, Node 내장 모듈만 밖에 두는 ESM 파일 하나)
   third-party.mjs    번들의 metafile(build/metafile.json) → THIRD_PARTY_LICENSES, dist/sbom.cdx.json

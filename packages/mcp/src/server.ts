@@ -46,6 +46,8 @@ operator and call plan_apply only after they confirm. Never apply on your own in
 plan_apply asks the operator directly; otherwise the plan gives confirm_code and the result says the server could
 not verify a person's approval. Plans expire after 15 minutes and are refused if GitHub, the sheet or the config
 changed. event_plan(schedule) plans only changes that turn a deadline off, remove it or move it earlier.
+decisions_plan takes decisions extracted from a meeting note, plan or budget (prompt import_decisions) and plans
+event.yaml edits plus a new applied revision; show its high-impact items and refused decisions first.
 
 0.2.0 names -> 0.3.0: event_init setup_wizard(init); roster_source_set setup_wizard(roster_source);
 org_check doctor; roster_sources doctor(roster); status_report status; teams_list status(teams);
@@ -75,6 +77,7 @@ const SURFACE: { name: string; title: string; summary: string; selector?: "actio
   { name: "status", title: "Event status", summary: "Where the event stands, or one section.", selector: "section", members: [["status_report"], ["teams_list", "teams"], ["reviewers_list", "github"], ["audit_query", "audit"]] },
   { name: "event_get", title: "Show the event config", summary: "The v2 config, or the GitHub schedule.", selector: "section", members: [["event_get"], ["schedule_get", "schedule"]] },
   { name: "event_plan", title: "Plan a config change", summary: "Plans a config change, or sets the GitHub schedule.", selector: "action", members: [["event_plan"], ["schedule_set", "schedule"]] },
+  { name: "decisions_plan", title: "Plan decisions from a document", summary: "", members: [["decisions_plan"]] },
   { name: "participants_plan", title: "Check participants", summary: "Checks participants' GitHub usernames.", members: [["github_handles_check"]] },
   { name: "teams_plan", title: "Plan teams", summary: "GitHub teams from the roster.", selector: "action", members: [["teams_plan"], ["roster_sync", "roster_sync"], ["team_move_member", "move_member"]] },
   {

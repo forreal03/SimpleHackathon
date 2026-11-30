@@ -19,9 +19,9 @@ describe("resources", () => {
     return JSON.parse((res.contents[0] as { text: string }).text);
   };
 
-  it("lists the two fixed resources and one current config per event", async () => {
+  it("lists the three fixed resources and one current config per event", async () => {
     const { resources } = await conn.client.listResources();
-    expect(resources.map((r) => r.uri).sort()).toEqual(["hackathon://config/current/example-2027", "hackathon://formula/reference", "hackathon://schema/event"]);
+    expect(resources.map((r) => r.uri).sort()).toEqual(["hackathon://config/current/example-2027", "hackathon://formula/reference", "hackathon://schema/decision-patch", "hackathon://schema/event"]);
     const { resourceTemplates } = await conn.client.listResourceTemplates();
     expect(resourceTemplates.map((t) => t.uriTemplate)).toEqual(["hackathon://config/current/{event}"]);
   });

@@ -15,9 +15,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PACKAGE_VERSION = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).version;
 // The SPEC 12.4 tool surface (0.3.0): the 0.2.0 tools merged into these, picked by action or section.
 // Change it together with the tools.
-const EXPECTED_TOOLS = 12;
+const EXPECTED_TOOLS = 13;
 const EXPECTED_TOOL_NAMES = [
-  "setup_wizard", "doctor", "status", "event_get", "event_plan", "participants_plan", "teams_plan", "repos_plan",
+  "setup_wizard", "doctor", "status", "event_get", "event_plan", "decisions_plan", "participants_plan", "teams_plan", "repos_plan",
   "repo_activity", "apps_review_plan", "privacy_plan", "plan_apply",
 ];
 if (new Set(EXPECTED_TOOL_NAMES).size !== EXPECTED_TOOLS) throw new Error("EXPECTED_TOOL_NAMES does not hold EXPECTED_TOOLS names");

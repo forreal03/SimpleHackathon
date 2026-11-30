@@ -5,6 +5,9 @@ import { schedulePlan } from "../plans/schedule.js";
 import { describeSchedule, editSchedule, liftedDeadlines, setSchedule } from "../ops/schedule.js";
 import { eventGet } from "../event/get.js";
 import { eventPlan } from "../event/plan.js";
+import { decisionsInput, decisionsPlan } from "../event/decisions.js";
+import { loadV2Event } from "../event/source.js";
+import { DecisionPatchSchema } from "@simple-hackathon/core";
 import { UserError } from "../lib/util.js";
 import { ctxFor, eventArg, eventCtxFor, idArg, LOCAL_READ, LOCAL_WRITE, type Registry } from "./common.js";
 
@@ -81,6 +84,24 @@ export function registerEvent(r: Registry) {
   );
 
   r.op(
+    "decisions_plan",
+    {
+      description:
+        "Plans decisions from a meeting note, plan or budget (patch: resource hackathon://schema/decision-patch, prompt import_decisions). Rules, schedule, prizes and site text go into event.yaml; teams and staff are only checked until M3.",
+      input: { event: eventArg, patch: DecisionPatchSchema },
+      annotations: LOCAL_READ,
+    },
+    async (a, call) => {
+      const ctx = await eventCtxFor(a.event, call.approver);
+      const ev = loadV2Event(a.event);
+      const input = decisionsInput(ctx.dir, a.patch, ev.config);
+      ctx.db.audit({ actor: ctx.actor, tool: "decisions_plan", plan_id: null, target: "source", result: "read", detail: { source: input.source, quotes: input.quotes } });
+      return createPlan(ctx, decisionsPlan, input);
+    },
+  );
+  r.kinds.set("decisions", { kind: decisionsPlan as never, online: false });
+
+  r.op(
     "schedule_get",
     { description: "The GitHub schedule (start, preparation, deadlines).", input: { event: eventArg }, annotations: LOCAL_READ },
     async (a) => describeSchedule((await ctxFor(a.event, false)).ev.cfg),
@@ -130,6 +151,7 @@ export function registerEvent(r: Registry) {
       const plan = ctx.db.getPlan(a.plan_id);
       if (!plan) throw new UserError(`Unknown plan "${a.plan_id}".`);
       if (plan.kind === "event") return applyPlan(ctx, eventPlan, a.plan_id, a.confirm_code);
+      if (plan.kind === "decisions") return applyPlan(ctx, decisionsPlan, a.plan_id, a.confirm_code);
       const known = r.kinds.get(plan.kind);
       if (!known) throw new UserError(`Plan ${a.plan_id} has an unknown kind "${plan.kind}".`);
       return applyPlan(await ctxFor(a.event, known.online, call.approver), known.kind, a.plan_id, a.confirm_code);
