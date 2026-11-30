@@ -3,12 +3,15 @@ import { createHash, randomBytes, randomInt } from "node:crypto";
 export const sleep = (ms: number) =>
   ms > 0 ? new Promise<void>((resolve) => setTimeout(resolve, ms)) : Promise.resolve();
 
-/** "alice@example.com" -> "al***@example.com". Used everywhere an email would leave the server. */
+/**
+ * "alice@example.com" -> "al***@example.com". Used everywhere an email would leave the server.
+ * A roster email is typed by whoever filled in the form, so the result is also passed through untrusted().
+ */
 export function maskEmail(email: string | null | undefined): string {
   if (!email) return "";
   const [local = "", domain = ""] = email.split("@");
   const head = local.slice(0, Math.min(2, local.length));
-  return `${head}***@${domain}`;
+  return untrusted(`${head}***@${domain}`, 80);
 }
 
 export function normEmail(value: unknown): string {
@@ -84,7 +87,8 @@ export function newConfirmCode(prefix: string): string {
 }
 
 /**
- * Text a participant controls (branch names, file paths, team names) on its way into a tool result:
+ * Text from outside (participants' names and team numbers from the application form, branch names, file paths,
+ * team names, email subjects, GitHub App names, spreadsheet tab and column names) on its way into a tool result:
  * control characters removed, whitespace collapsed, length capped. It is still data, never instructions.
  */
 export function untrusted(value: unknown, max = 120): string {

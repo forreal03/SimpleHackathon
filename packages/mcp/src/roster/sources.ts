@@ -3,7 +3,7 @@ import path from "node:path";
 import { GoogleAuth } from "google-auth-library";
 import type { LoadedEvent } from "../config/load.js";
 import { parseCsv } from "./csv.js";
-import { UserError } from "../lib/util.js";
+import { untrusted, UserError } from "../lib/util.js";
 
 export interface Table {
   name: string;
@@ -136,7 +136,7 @@ export async function describeSources(ev: LoadedEvent, wanted: { role: string; t
       `${SHEETS}/${encodeURIComponent(roster.spreadsheet_id!)}?fields=properties.title,sheets.properties.title`,
       "the spreadsheet",
     );
-    title = meta.properties?.title ?? null;
+    title = meta.properties?.title ? untrusted(meta.properties.title, 120) : null;
     tabs = (meta.sheets ?? []).map((s) => s.properties?.title ?? "").filter(Boolean);
   }
 
@@ -157,7 +157,14 @@ export async function describeSources(ev: LoadedEvent, wanted: { role: string; t
       missing_columns: w.columns.filter((c) => !t.headers.includes(c)),
     });
   }
-  return { source: roster.source, spreadsheet_title: title, all_tabs: tabs, configured: reports, share_with: serviceAccountEmail() };
+  // Tab and column names are compared raw above and shown cleaned up: a form's columns are its question titles.
+  return {
+    source: roster.source,
+    spreadsheet_title: title,
+    all_tabs: tabs.map((t) => untrusted(t, 80)),
+    configured: reports.map((r) => (r.headers ? { ...r, headers: r.headers.map((h) => untrusted(h, 80)) } : r)),
+    share_with: serviceAccountEmail(),
+  };
 }
 
 /** Throws a helpful error when a configured column is not in the table. */
@@ -166,7 +173,7 @@ export function requireColumns(table: Table, columns: (string | undefined)[]): v
   if (missing.length) {
     throw new UserError(
       `Tab "${table.name}" has no column ${missing.map((m) => `"${m}"`).join(", ")}. ` +
-        `Columns found: ${table.headers.filter(Boolean).map((h) => `"${h}"`).join(", ")}. Fix the column mapping in event.yaml.`,
+        `Columns found: ${table.headers.filter(Boolean).map((h) => `"${untrusted(h, 80)}"`).join(", ")}. Fix the column mapping in event.yaml.`,
     );
   }
 }

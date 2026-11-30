@@ -2,7 +2,7 @@ import type { Installation } from "../github/api.js";
 import { evaluateApp, expandedPermissions, TIER_ORDER, type Tier } from "../apps/policy.js";
 import { parseInstallRequestEmail, verifyInstallRequest, type RawEmail } from "../apps/mail.js";
 import { loadRoster, display, type Roster } from "../roster/roster.js";
-import { UserError } from "../lib/util.js";
+import { untrusted, UserError } from "../lib/util.js";
 import type { Ctx } from "../plans/engine.js";
 
 const settingsUrl = (ctx: Ctx) => `https://github.com/organizations/${ctx.ev.cfg.github.org}/settings/installations`;
@@ -45,7 +45,8 @@ export async function reviewApp(ctx: Ctx, args: { app_slug?: string; installatio
   const requests = ctx.db.requests(slug);
 
   return {
-    app: app ? { slug: app.slug, name: app.name, owner: app.owner_login, owner_type: app.owner_type, url: app.html_url } : { slug, name: null, found: false },
+    // Anyone can create a GitHub App and pick its name.
+    app: app ? { slug: app.slug, name: untrusted(app.name, 100), owner: app.owner_login, owner_type: app.owner_type, url: app.html_url } : { slug, name: null, found: false },
     installed: inst ? { installation_id: inst.id, repository_selection: inst.repository_selection, suspended: !!inst.suspended_at } : null,
     permissions_source: inst ? "installation (granted)" : "app defaults (what it will ask for)",
     ...evaluation,
@@ -158,7 +159,7 @@ export async function ingestRequests(ctx: Ctx, emails: RawEmail[]) {
     }
     const reasons = verifyInstallRequest(parsed.request, org);
     if (reasons.length) {
-      rejected.push({ subject: email.subject, reasons });
+      rejected.push({ subject: untrusted(email.subject, 120), reasons });
       continue;
     }
     accepted.push(parsed.request);

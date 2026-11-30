@@ -20,6 +20,7 @@ npm 패키지 [`simple-hackathon-ops-mcp`](https://www.npmjs.com/package/simple-
 - 적용에는 사람의 승인이 필요합니다(SPEC 12.2). 0.1.0은 계획 결과에 확인 코드를 실어 보내 모델이 사람에게 묻지 않고 적용 툴을 부를 수 있었습니다. 이제 클라이언트가 MCP elicitation을 지원하면 계획 결과에 `confirm_code`를 싣지 않고 적용 단계에서 서버가 승인 창을 사람에게 직접 띄웁니다. 거절하거나 창을 닫으면 아무것도 바꾸지 않습니다. 지원하지 않는 클라이언트는 0.1.0처럼 확인 코드로 적용하고 결과에 `approval: "confirm_code_unverified"`가, 감사 기록에 `<계획 종류>:approve` 행이 남습니다.
 - 0.1.0 사용자 안내: 도구 이름은 그대로입니다. `*_apply` 툴의 `confirm_code`는 필수에서 선택으로 바뀌었고(elicitation을 지원하는 클라이언트에서는 주지 않음), `repos_freeze`·`team_move_member`·`event_close`는 `plan_id`만으로도 적용 단계를 부를 수 있습니다. 적용할 수 있는 툴에는 `_meta`의 `anthropic/requiresUserInteraction` 표시가 붙습니다.
 - `schedule_set`이 마감을 끄거나 지우거나 앞당기면 바로 쓰지 않고 계획(`plan_id`)을 돌려줍니다. 사람이 승인한 뒤 `plan_id`(elicitation이 없으면 `confirm_code`도)로 다시 불러야 `event.yaml`에 저장됩니다. 새 선택 인자 `plan_id`, `confirm_code`가 생겼고 마감을 미루거나 새로 정하는 변경, 준비 기간과 시작 시각은 0.1.0처럼 바로 씁니다.
+- 바깥에서 들어온 글이 도구 결과에 실릴 때 제어 문자와 양방향 문자를 지우고 길이를 줄입니다(SPEC 12.3, MCP-8). 0.1.0은 브랜치 이름, 파일 경로, 팀 이름에만 이렇게 했습니다. 이제 공개 신청 폼에서 온 참가자 이름(40자)과 팀 번호·트랙 값, 가린 이메일, 거절한 메일 제목, 앱 설치 요청의 앱 이름, GitHub App 이름, 시트의 제목·탭·열 이름도 같은 처리를 거칩니다. 이름이 40자를 넘으면 결과에서 잘려 보입니다.
 - 서버가 알리는 버전을 `package.json`에서 읽습니다. 0.1.0까지는 코드에 적힌 숫자였습니다.
 - 저장소 이름이 `SimpleHackathon`으로 바뀌어 패키지의 저장소·이슈 링크가 새 주소를 가리킵니다.
 

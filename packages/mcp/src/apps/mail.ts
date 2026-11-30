@@ -10,6 +10,8 @@
  * nothing else in the message is acted on.
  */
 
+import { untrusted } from "../lib/util.js";
+
 export interface RawEmail {
   sender: string;
   subject: string;
@@ -65,13 +67,14 @@ export function parseInstallRequestEmail(email: RawEmail): ParseResult {
     if (s[2]!.toLowerCase() !== b[3]!.toLowerCase()) reasons.push("organization in subject and body differ");
   }
 
-  if (reasons.length || !s || !b || distinct.size !== 1) return { ok: false, subject, reasons };
+  // The subject is the sender's text: it goes back to the model only cleaned up and capped.
+  if (reasons.length || !s || !b || distinct.size !== 1) return { ok: false, subject: untrusted(subject, 120), reasons };
 
   const link = links[0]!;
   return {
     ok: true,
     request: {
-      app_name: s[1]!.trim(),
+      app_name: untrusted(s[1], 100),
       app_slug: link[1]!,
       requester: b[1]!,
       org: s[2]!,

@@ -1,6 +1,6 @@
 import type { EventConfig } from "../config/schema.js";
 import type { LoadedEvent } from "../config/load.js";
-import { fill, maskEmail, normEmail, normLogin, normTeamNo } from "../lib/util.js";
+import { fill, maskEmail, normEmail, normLogin, normTeamNo, untrusted } from "../lib/util.js";
 import { requireColumns, tableReader, TabMissingError, type Table, type TableReader } from "./sources.js";
 
 export type Role = "leader" | "member";
@@ -42,8 +42,11 @@ export interface Roster {
   registered_with_github_login: number;
 }
 
-/** Who a person is in tool output: never the raw email. */
-export const display = (p: Pick<Person, "name" | "email">) => p.name || maskEmail(p.email);
+/** Longest name shown in tool output. A name comes from the public application form (SPEC 12.3). */
+export const MAX_NAME = 40;
+
+/** Who a person is in tool output: never the raw email, and the name only as cleaned-up, capped data. */
+export const display = (p: Pick<Person, "name" | "email">) => untrusted(p.name, MAX_NAME) || maskEmail(p.email);
 
 export function resolveTrack(cfg: EventConfig, raw: string): string | null {
   const v = raw.trim().toLowerCase();
@@ -130,7 +133,8 @@ export function buildRoster(cfg: EventConfig, t: RosterTables): Roster {
 
   for (const row of t.assignment.rows) {
     const email = normEmail(row[acol.email]);
-    const teamNo = normTeamNo(row[acol.team_no], pad);
+    // Non-numeric team numbers are kept as typed, so they are cleaned like any other outside text.
+    const teamNo = untrusted(normTeamNo(row[acol.team_no], pad), 40);
     if (!email && !teamNo) continue;
     if (!email || !teamNo) {
       problems.push({ kind: "incomplete_assignment_row", severity: "error", message: "An assignment row is missing team number or email." });
@@ -193,7 +197,7 @@ export function buildRoster(cfg: EventConfig, t: RosterTables): Roster {
     } else if (entry.tracks.size === 1) {
       track = [...entry.tracks][0] ?? null;
     } else if (entry.rawTracks.size > 0) {
-      problems.push({ kind: "unknown_track", severity: "error", team_no: teamNo, message: `Team ${teamNo}: unknown track "${[...entry.rawTracks].join(", ")}". Add it to tracks or its aliases.` });
+      problems.push({ kind: "unknown_track", severity: "error", team_no: teamNo, message: `Team ${teamNo}: unknown track "${[...entry.rawTracks].map((t) => untrusted(t, 40)).join(", ")}". Add it to tracks or its aliases.` });
     } else if (tracksConfigured) {
       problems.push({ kind: "missing_track", severity: "error", team_no: teamNo, message: `Team ${teamNo} has no track.` });
     }
