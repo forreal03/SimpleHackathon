@@ -1,9 +1,9 @@
 import { readFileSync, existsSync, readdirSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { GoogleAuth } from "google-auth-library";
 import type { LoadedEvent } from "../config/load.js";
 import { parseCsv } from "./csv.js";
-import { untrusted, UserError } from "../lib/util.js";
+import { signJwt, untrusted, UserError } from "../lib/util.js";
 
 export interface Table {
   name: string;
@@ -34,33 +34,73 @@ function toTable(name: string, values: string[][]): Table {
   return { name, headers, rows };
 }
 
-const SCOPES = ["https://www.googleapis.com/auth/spreadsheets.readonly"];
-let sheetsAuth: GoogleAuth | null = null;
+const SCOPE = "https://www.googleapis.com/auth/spreadsheets.readonly";
+const TOKEN_URI = "https://oauth2.googleapis.com/token";
+const NO_CREDENTIALS =
+  "No Google credentials. Set GOOGLE_APPLICATION_CREDENTIALS to a service account key, or run " +
+  "`gcloud auth application-default login --scopes=https://www.googleapis.com/auth/cloud-platform,https://www.googleapis.com/auth/spreadsheets.readonly`.";
 
-/** Service account (GOOGLE_APPLICATION_CREDENTIALS / GOOGLE_SERVICE_ACCOUNT_JSON) or the operator's own gcloud login (ADC). */
-function googleAuth(): GoogleAuth {
-  if (sheetsAuth) return sheetsAuth;
-  const inline = process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
-  sheetsAuth = inline ? new GoogleAuth({ scopes: SCOPES, credentials: JSON.parse(inline) }) : new GoogleAuth({ scopes: SCOPES });
-  return sheetsAuth;
+/** HTTP failure from a Google API, with Google's own message. */
+class GoogleHttpError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+interface Credentials {
+  type?: string;
+  client_email?: string;
+  private_key?: string;
+  token_uri?: string;
+  client_id?: string;
+  client_secret?: string;
+  refresh_token?: string;
+}
+
+/** Service account (GOOGLE_SERVICE_ACCOUNT_JSON / GOOGLE_APPLICATION_CREDENTIALS) or the operator's gcloud login (ADC file). */
+function credentials(): Credentials | null {
+  if (process.env.GOOGLE_SERVICE_ACCOUNT_JSON) return JSON.parse(process.env.GOOGLE_SERVICE_ACCOUNT_JSON);
+  const adc = process.platform === "win32"
+    ? path.join(process.env.APPDATA ?? "", "gcloud", "application_default_credentials.json")
+    : path.join(os.homedir(), ".config", "gcloud", "application_default_credentials.json");
+  const file = process.env.GOOGLE_APPLICATION_CREDENTIALS ?? (existsSync(adc) ? adc : null);
+  return file ? JSON.parse(readFileSync(file, "utf8")) : null;
+}
+
+let cached: { token: string; until: number } | null = null;
+
+/** An access token for read-only Sheets, exchanged with plain fetch (no Google client library, SPEC 13.3 D2). */
+async function accessToken(): Promise<string> {
+  if (cached && Date.now() < cached.until) return cached.token;
+  const c = credentials();
+  let body: URLSearchParams;
+  if (c?.type === "service_account" && c.client_email && c.private_key) {
+    const iat = Math.floor(Date.now() / 1000);
+    const aud = c.token_uri ?? TOKEN_URI;
+    body = new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: signJwt({ iss: c.client_email, scope: SCOPE, aud, iat, exp: iat + 3600 }, c.private_key) });
+  } else if (c?.type === "authorized_user" && c.refresh_token) {
+    body = new URLSearchParams({ grant_type: "refresh_token", client_id: c.client_id ?? "", client_secret: c.client_secret ?? "", refresh_token: c.refresh_token });
+  } else throw new UserError(NO_CREDENTIALS);
+  const res = await fetch(c.token_uri ?? TOKEN_URI, { method: "POST", body, signal: AbortSignal.timeout(30_000) });
+  const data = (await res.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; error_description?: string; error?: string };
+  if (!res.ok || !data.access_token) throw new UserError(`Google did not issue a token (HTTP ${res.status}: ${data.error_description ?? data.error ?? "no detail"}). ${NO_CREDENTIALS}`);
+  cached = { token: data.access_token, until: Date.now() + ((data.expires_in ?? 3600) - 60) * 1000 };
+  return cached.token;
 }
 
 /** The email the spreadsheet must be shared with, when a service account is used. */
 export function serviceAccountEmail(): string | null {
   try {
-    const raw = process.env.GOOGLE_SERVICE_ACCOUNT_JSON ?? (process.env.GOOGLE_APPLICATION_CREDENTIALS ? readFileSync(process.env.GOOGLE_APPLICATION_CREDENTIALS, "utf8") : null);
-    if (!raw) return null;
-    const json = JSON.parse(raw) as { type?: string; client_email?: string };
-    return json.type === "service_account" ? json.client_email ?? null : null;
+    const c = credentials();
+    return c?.type === "service_account" ? c.client_email ?? null : null;
   } catch {
     return null;
   }
 }
 
 function sheetsError(err: unknown, what: string, tab?: string): Error {
-  const e = err as { response?: { status?: number; data?: { error?: { message?: string } } }; message?: string };
-  const status = e.response?.status;
-  const message = e.response?.data?.error?.message ?? e.message ?? String(err);
+  if (!(err instanceof GoogleHttpError)) return err instanceof Error ? err : new Error(String(err));
+  const { status, message } = err;
   if (status === 400 && tab && /Unable to parse range/i.test(message)) {
     return new TabMissingError(tab, `The spreadsheet has no tab named "${tab}".`);
   }
@@ -72,20 +112,15 @@ function sheetsError(err: unknown, what: string, tab?: string): Error {
         " Also check that the Google Sheets API is enabled for the credentials' project.",
     );
   }
-  if (/default credentials|Could not load the default credentials/i.test(message)) {
-    return new UserError(
-      "No Google credentials. Set GOOGLE_APPLICATION_CREDENTIALS to a service account key, or run " +
-        "`gcloud auth application-default login --scopes=https://www.googleapis.com/auth/cloud-platform,https://www.googleapis.com/auth/spreadsheets.readonly`.",
-    );
-  }
-  return err instanceof Error ? err : new Error(message);
+  return err;
 }
 
 async function sheetsGet<T>(url: string, what: string, tab?: string): Promise<T> {
   try {
-    const client = await googleAuth().getClient();
-    const res = await client.request<T>({ url });
-    return res.data;
+    const res = await fetch(url, { headers: { authorization: `Bearer ${await accessToken()}` }, signal: AbortSignal.timeout(30_000) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new GoogleHttpError(res.status, (data as { error?: { message?: string } }).error?.message ?? res.statusText);
+    return data as T;
   } catch (err) {
     throw sheetsError(err, what, tab);
   }

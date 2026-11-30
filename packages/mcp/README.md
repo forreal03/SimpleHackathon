@@ -40,7 +40,7 @@
 
 상태 저장에 Node 내장 `node:sqlite`를 씁니다(네이티브 빌드 없음). 설치는 npm 패키지로 바로 실행하거나 소스에서 빌드합니다.
 
-0.2.0부터 npm 패키지는 파일 하나(`dist/index.js`)이고 런타임 의존성이 없습니다. 이 파일에는 서버와 서버가 쓰는 라이브러리(MCP SDK, Octokit, zod, yaml, google-auth-library)가 esbuild로 묶여 있습니다. 그래서 `npx`는 이 패키지의 tarball 하나(약 0.4 MB)만 받고 다른 패키지를 설치하지 않습니다. 그 전 판인 0.1.0은 다른 방식입니다. tsc로 빌드한 여러 파일과 런타임 의존성 8개로 되어 있어 `npx`가 의존 패키지도 함께 설치합니다. 번들에 들어간 라이브러리 각각의 라이선스 전문은 `THIRD_PARTY_LICENSES`에, 이름·버전·라이선스 목록은 CycloneDX SBOM(`dist/sbom.cdx.json`)에 있습니다.
+0.2.0부터 npm 패키지는 파일 하나(`dist/index.js`)이고 런타임 의존성이 없습니다. 이 파일에는 서버와 서버가 쓰는 라이브러리(MCP SDK, zod, yaml)가 esbuild로 묶여 있습니다. 0.3.0부터 GitHub와 Google Sheets는 라이브러리 없이 Node 내장 `fetch`로 부릅니다. 그래서 `npx`는 이 패키지의 tarball 하나(약 0.4 MB)만 받고 다른 패키지를 설치하지 않습니다. 그 전 판인 0.1.0은 다른 방식입니다. tsc로 빌드한 여러 파일과 런타임 의존성 8개로 되어 있어 `npx`가 의존 패키지도 함께 설치합니다. 번들에 들어간 라이브러리 각각의 라이선스 전문은 `THIRD_PARTY_LICENSES`에, 이름·버전·라이선스 목록은 CycloneDX SBOM(`dist/sbom.cdx.json`)에 있습니다.
 
 ```bash
 # npm 패키지로 (MCP 클라이언트 설정에 command: npx, args: [-y, simple-hackathon-ops-mcp@0.2.0])
@@ -304,7 +304,7 @@ node scripts/bundle.mjs --compare   # minify 방식별 번들 크기(raw, gzip) 
 src/
   config/     event.yaml · app-policy.yaml 스키마와 로딩
   roster/     시트/CSV 읽기, 명단 결합과 문제 점검
-  github/     GhApi 인터페이스와 Octokit 구현
+  github/     GhApi 인터페이스와 fetch 구현
   plans/      plan → apply 엔진과 팀·repo·마감·공개·리뷰어·종료 plan
   event/      v2 설정과 판정 엔진(core)을 쓰는 event_get, event_plan(plan_apply로 적용)
   apps/       앱 정책 판정, 설치 요청 메일 파싱

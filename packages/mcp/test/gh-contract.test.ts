@@ -2,8 +2,8 @@
 // client must pass this suite whatever library it is built on; the plan tests run on the in-memory FakeGh instead.
 import { describe, expect, it } from "vitest";
 import { errorMessage, isStatus, type GhApi } from "../src/github/api.js";
-import { Octokit } from "@octokit/rest";
-import { OctokitGh } from "../src/github/octokit.js";
+import { appAuth, appJwt, FetchGh, GhHttp } from "../src/github/client.js";
+import { generateKeyPairSync, createVerify } from "node:crypto";
 
 interface Seen {
   method: string;
@@ -44,8 +44,7 @@ function fakeFetch(routes: Record<string, Reply | Reply[] | Route>) {
 
 /** The client under test, in token mode on org "acme". */
 function client(fetch: typeof globalThis.fetch): GhApi {
-  const kit = new Octokit({ auth: "test-token", request: { fetch } });
-  return new OctokitGh(kit as never, "acme", "token", null);
+  return new FetchGh(new GhHttp(async () => "test-token", { fetch, sleep: async () => {} }), "acme", "token", null);
 }
 
 const API = "https://api.github.com";
@@ -311,5 +310,105 @@ describe("GhApi contract", () => {
     const gh = client(fetch);
     expect(await gh.listInstallations()).toEqual([{ id: 1, app_slug: "ci", app_id: 2, repository_selection: "all", permissions: { contents: "read" }, events: ["push"], created_at: "c", updated_at: "u", suspended_at: null }]);
     expect(await gh.getApp("ci")).toEqual({ slug: "ci", name: "CI", owner_login: "o", owner_type: "Organization", html_url: "h", permissions: { contents: "read" }, events: [] });
+  });
+});
+
+describe("GitHub HTTP client", () => {
+  const clock = () => {
+    let t = Date.parse("2026-12-01T00:00:00Z");
+    const waits: number[] = [];
+    return { now: () => t, sleep: async (ms: number) => void (waits.push(ms), (t += ms)), waits, tick: (ms: number) => (t += ms) };
+  };
+
+  it("signs an RS256 app JWT that GitHub can verify", () => {
+    const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const jwt = appJwt("123", privateKey.export({ type: "pkcs1", format: "pem" }).toString(), Date.parse("2026-12-01T00:00:00Z"));
+    const [h, p, sig] = jwt.split(".");
+    expect(JSON.parse(Buffer.from(h!, "base64url").toString())).toEqual({ alg: "RS256", typ: "JWT" });
+    const claims = JSON.parse(Buffer.from(p!, "base64url").toString());
+    expect(claims.iss).toBe("123");
+    expect(claims.exp - claims.iat).toBeLessThanOrEqual(600);
+    expect(claims.iat).toBeLessThan(Date.parse("2026-12-01T00:00:00Z") / 1000);
+    expect(createVerify("RSA-SHA256").update(`${h}.${p}`).verify(publicKey, sig!, "base64url")).toBe(true);
+  });
+
+  it("finds the installation, then reuses its token until shortly before it expires", async () => {
+    const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const c = clock();
+    let issued = 0;
+    const { fetch, seen } = fakeFetch({
+      "GET /orgs/acme/installation": { body: { id: 77, permissions: { members: "write" } } },
+      "POST /app/installations/77/access_tokens": () => ({ status: 201, body: { token: `tok-${++issued}`, expires_at: new Date(c.now() + 3600_000).toISOString() } }),
+      "GET /orgs/acme": { body: { id: 1, login: "acme" } },
+    });
+    const { auth, permissions } = await appAuth("acme", "123", privateKey.export({ type: "pkcs1", format: "pem" }).toString(), { fetch, now: c.now, sleep: c.sleep });
+    expect(permissions).toEqual({ members: "write" });
+    const gh = new FetchGh(new GhHttp(auth, { fetch, now: c.now, sleep: c.sleep }), "acme", "app", permissions);
+    await gh.getOrg();
+    await gh.getOrg();
+    c.tick(56 * 60_000);
+    await gh.getOrg();
+    const orgCalls = seen.filter((s) => s.path === "/orgs/acme");
+    expect(orgCalls.map((s) => s.headers.authorization)).toEqual(["Bearer tok-1", "Bearer tok-1", "Bearer tok-2"]);
+    expect(seen[0]!.headers.authorization).toMatch(/^Bearer ey/);
+    expect(await gh.ownInstallationPermissions()).toEqual({ members: "write" });
+  });
+
+  it("says the app is not installed when GitHub has no installation", async () => {
+    const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const { fetch } = fakeFetch({});
+    await expect(appAuth("acme", "123", privateKey.export({ type: "pkcs1", format: "pem" }).toString(), { fetch })).rejects.toThrow(/not installed on "acme"/);
+  });
+
+  it("keeps at least a second between writes and sends one request at a time", async () => {
+    const c = clock();
+    let inFlight = 0;
+    let most = 0;
+    const base = fakeFetch({ "PUT /repos/acme/r/topics": { body: {} }, "GET /repos/acme/r/topics": { body: { names: [] } } });
+    const fetch = (async (...a: Parameters<typeof globalThis.fetch>) => {
+      most = Math.max(most, ++inFlight);
+      await Promise.resolve();
+      try {
+        return await base.fetch(...a);
+      } finally {
+        inFlight--;
+      }
+    }) as typeof globalThis.fetch;
+    const gh = new FetchGh(new GhHttp(async () => "t", { fetch, now: c.now, sleep: c.sleep }), "acme", "token", null);
+    await Promise.all([gh.setTopics("r", ["a"]), gh.getTopics("r"), gh.setTopics("r", ["b"])]);
+    expect(most).toBe(1);
+    expect(c.waits.filter((w) => w > 0)).toEqual([1000]);
+  });
+
+  it("waits out a rate limit, then gives up after two retries", async () => {
+    const c = clock();
+    const limited = { status: 403, body: { message: "API rate limit exceeded" }, headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(c.now() / 1000 + 10) } };
+    const once = fakeFetch({ "GET /orgs/acme": [limited, { body: { id: 1, login: "acme" } }] });
+    const gh = new FetchGh(new GhHttp(async () => "t", { fetch: once.fetch, now: c.now, sleep: c.sleep }), "acme", "token", null);
+    expect((await gh.getOrg()).login).toBe("acme");
+    expect(c.waits).toEqual([11_000]);
+
+    const secondary = fakeFetch({ "GET /orgs/acme": { status: 429, body: { message: "secondary rate limit" }, headers: { "retry-after": "5" } } });
+    const gh2 = new FetchGh(new GhHttp(async () => "t", { fetch: secondary.fetch, now: c.now, sleep: c.sleep }), "acme", "token", null);
+    const err = await gh2.getOrg().catch((e: unknown) => e);
+    expect(isStatus(err, 429)).toBe(true);
+    expect(secondary.seen).toHaveLength(3);
+  });
+
+  it("does not wait for a rate limit that resets more than a minute later", async () => {
+    const c = clock();
+    const { fetch, seen } = fakeFetch({ "GET /orgs/acme": { status: 403, body: { message: "API rate limit exceeded" }, headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(c.now() / 1000 + 3600) } } });
+    const gh = new FetchGh(new GhHttp(async () => "t", { fetch, now: c.now, sleep: c.sleep }), "acme", "token", null);
+    expect(isStatus(await gh.getOrg().catch((e: unknown) => e), 403)).toBe(true);
+    expect(seen).toHaveLength(1);
+  });
+
+  it("retries server errors except on POST", async () => {
+    const c = clock();
+    const { fetch, seen } = fakeFetch({ "GET /orgs/acme": [{ status: 502 }, { body: { id: 1, login: "acme" } }], "POST /orgs/acme/repos": { status: 502 } });
+    const gh = new FetchGh(new GhHttp(async () => "t", { fetch, now: c.now, sleep: c.sleep }), "acme", "token", null);
+    expect((await gh.getOrg()).login).toBe("acme");
+    expect(isStatus(await gh.createRepo("r", true, "").catch((e: unknown) => e), 502)).toBe(true);
+    expect(seen.map((s) => s.method)).toEqual(["GET", "GET", "POST"]);
   });
 });

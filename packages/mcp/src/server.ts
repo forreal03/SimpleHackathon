@@ -3,7 +3,7 @@ import os from "node:os";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { EVENT_ID_RE, eventDir, loadEvent } from "./config/load.js";
-import { githubFor } from "./github/octokit.js";
+import { githubFor } from "./github/client.js";
 import { errorMessage, type GhApi } from "./github/api.js";
 import { openState } from "./state/db.js";
 import { UserError } from "./lib/util.js";

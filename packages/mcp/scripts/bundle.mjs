@@ -26,7 +26,7 @@ const PRESETS_TO = path.join(pkgDir, "dist", "presets");
 // One package, one version (SPEC 18.2): the kit version core writes into event.json is this package's.
 const VERSION = JSON.parse(readFileSync(path.join(pkgDir, "package.json"), "utf8")).version;
 
-// ESM has no `require`, but the CommonJS libraries in the bundle (ajv, google-auth-library, ...) call it
+// ESM has no `require`, but the CommonJS libraries in the bundle (ajv, yaml, ...) call it
 // for Node built-ins. The alias keeps clear of a `createRequire` that bundled code imports itself.
 const BANNER = [
   'import { createRequire as __bundleCreateRequire } from "node:module";',

@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomInt } from "node:crypto";
+import { createHash, createSign, randomBytes, randomInt } from "node:crypto";
 
 export const sleep = (ms: number) =>
   ms > 0 ? new Promise<void>((resolve) => setTimeout(resolve, ms)) : Promise.resolve();
@@ -76,6 +76,13 @@ export function stableStringify(value: unknown): string {
 
 export function sha256(value: unknown): string {
   return createHash("sha256").update(stableStringify(value)).digest("hex");
+}
+
+/** A JWT signed with RS256 (GitHub App auth, Google service accounts). */
+export function signJwt(claims: Record<string, unknown>, pem: string): string {
+  const part = (v: unknown) => Buffer.from(JSON.stringify(v)).toString("base64url");
+  const unsigned = `${part({ alg: "RS256", typ: "JWT" })}.${part(claims)}`;
+  return `${unsigned}.${createSign("RSA-SHA256").update(unsigned).sign(pem, "base64url")}`;
 }
 
 export function newId(prefix: string): string {

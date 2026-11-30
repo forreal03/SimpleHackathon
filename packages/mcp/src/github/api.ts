@@ -1,6 +1,6 @@
 /**
  * Everything the server does on GitHub goes through this interface.
- * The Octokit implementation lives in octokit.ts; tests use an in-memory fake.
+ * The fetch implementation lives in client.ts; tests use an in-memory fake.
  */
 
 export type RepoPermission = "pull" | "triage" | "push" | "maintain" | "admin";
