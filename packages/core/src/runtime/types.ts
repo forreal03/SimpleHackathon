@@ -60,28 +60,88 @@ export interface CompiledFormula {
 /** Variable values for one evaluation, e.g. `{ judge: 80, "crit.idea": 21.5, votes: 27 }`. */
 export type FormulaVars = Readonly<Record<string, number>>;
 
-/** Result of evaluateAst. Non-finite values were replaced by 0 and reported in `warnings` (Korean). */
+/** A numeric fault of evaluate (design doc 2.6): the operation gave 0 instead. */
+export type FormulaWarningCode = "DIV0" | "SQRT_NEG" | "NONFINITE";
+
+/** One fault, with the AST path of the operation, e.g. `$.b.a[1]`. */
+export interface FormulaWarning {
+  code: FormulaWarningCode;
+  path: string;
+}
+
+/** Result of evaluate: the value, and each (code, path) fault once, in the order they happened. */
 export interface Evaluation {
   value: number;
-  warnings: string[];
+  warnings: FormulaWarning[];
 }
+
+export type AstIssueCode =
+  | "A_NOT_NODE"
+  | "A_KEYS"
+  | "A_KIND"
+  | "A_NUMBER"
+  | "A_NAME"
+  | "A_VAR_NOT_ALLOWED"
+  | "A_OP"
+  | "A_EXPONENT"
+  | "A_FUNC"
+  | "A_ARGS"
+  | "A_ARITY"
+  | "A_ROUND_DIGITS"
+  | "A_NODE_LIMIT"
+  | "A_DEPTH_LIMIT";
 
 /** A problem validateAst found. `path` points into the AST, e.g. `$.a[1].b`; `message` is Korean. */
 export interface AstIssue {
   path: string;
+  code: AstIssueCode;
   message: string;
 }
 
 /** validateAst result: the input typed as an Ast, or every problem found. */
 export type AstCheck = { ok: true; ast: Ast } | { ok: false; errors: AstIssue[] };
 
-/** A compile problem. `pos` is a 0-based index into the source; `message` (Korean) already says where. */
+export type CompileErrorCode =
+  | "F_EMPTY"
+  | "F_TOO_LONG"
+  | "F_CHAR"
+  | "F_NUMBER"
+  | "F_NUMBER_LIMIT"
+  | "F_NAME_CASE"
+  | "F_NAME_SEGMENTS"
+  | "F_FORBIDDEN_NAME"
+  | "F_RESERVED"
+  | "F_UNKNOWN_FUNCTION"
+  | "F_UNKNOWN_NAME"
+  | "F_ADDON_OFF"
+  | "F_ARITY"
+  | "F_ARG_LIMIT"
+  | "F_ROUND_DIGITS"
+  | "F_EXPONENT"
+  | "F_POW_CHAIN"
+  | "F_NEG_POW"
+  | "F_CMP_CHAIN"
+  | "F_NOT_PLACEMENT"
+  | "F_PAREN"
+  | "F_COMMA"
+  | "F_EXPECTED_VALUE"
+  | "F_EXPECTED_OPERATOR"
+  | "F_NODE_LIMIT"
+  | "F_DEPTH_LIMIT"
+  | "F_INTERNAL";
+
+/**
+ * A compile problem (design doc 2.8). `pos` is a 0-based index into the source; `message` (Korean)
+ * already says where ("12번째 글자 근처: ..."); `suggestion` is a close name when there is one.
+ */
 export interface CompileError {
   pos: number;
+  code: CompileErrorCode;
   message: string;
+  suggestion?: string;
 }
 
-/** compileFormula result (design doc 2.5). */
+/** compileFormula result. */
 export type CompileResult = { ok: true; ast: Ast } | { ok: false; errors: CompileError[] };
 
 // ── scoring & ranking ────────────────────────────────────────────────────────────────────────

@@ -1,6 +1,6 @@
-// Size budgets (SPEC 13.4, core contract 12, [D64]) as a ratchet: each group may not grow past the code lines
-// it has today. Where today is over the SPEC budget the ceiling is today's count, and M2 lowers it to the SPEC
-// value when it rewrites the engines (formula engine 400, division runtime 200, site core JS 1,200).
+// Size budgets (SPEC 13.4, core contract 12, [D64]) as a ratchet: each group may not grow past its ceiling.
+// Where today is over the SPEC budget the ceiling is today's count, and M2 lowers it to the SPEC value when it
+// rewrites the engine (the formula engine is there; division runtime 200 and site core JS 1,200 are not yet).
 // A code line (contract 0.2) is a line that is not empty after trimming and does not start with //, /* or *.
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -26,9 +26,20 @@ interface Group {
 const GROUPS: Group[] = [
   {
     name: "수식 엔진 (SPEC 13.4)",
-    files: ["packages/core/src/formula/parse.ts", "packages/core/src/runtime/formula/ast.ts", "packages/core/src/runtime/formula/evaluate.ts"],
-    ceiling: 517,
+    files: [
+      "packages/core/src/formula/parse.ts",
+      "packages/core/src/runtime/formula/ast.ts",
+      "packages/core/src/runtime/formula/validate.ts",
+      "packages/core/src/runtime/formula/evaluate.ts",
+    ],
+    ceiling: 400,
     spec: 400,
+  },
+  {
+    name: "수식 보조 도구 (core contract 12)",
+    files: ["packages/core/src/formula/diagnose.ts"],
+    ceiling: 450,
+    spec: 450,
   },
   {
     name: "부문 판정 runtime (SPEC 13.4)",

@@ -1,329 +1,275 @@
-// Formula source → AST (design doc 2.2, 2.5): a tokenizer and a Pratt parser. Node-side only; the
-// server receives the AST and never parses source.
-import type { Ast, BinaryOp, CompileError, CompileResult, FuncName } from "../runtime/types.js";
-import {
-  DEPTH_LIMIT_MESSAGE,
-  FUNCTIONS,
-  LIMITS,
-  NODE_LIMIT_MESSAGE,
-  NUMBER_LIMIT_MESSAGE,
-  ROUND_DIGITS_MESSAGE,
-  arityMessage,
-  isFuncName,
-  isReserved,
-  isRoundDigits,
-  unknownFunctionMessage,
-} from "../runtime/formula/ast.js";
-import { validateAst } from "../runtime/formula/evaluate.js";
-import { POPULAR_VARS } from "../runtime/scoring.js";
+// Formula source → AST (design doc 2.1–2.3, 2.8): a tokenizer and a recursive-descent parser that
+// follows the grammar rule by rule. Node-side only; the server receives the AST and never parses.
+// Name resolution and suggestions live in diagnose.ts.
+import { COMPARISONS, FUNCTIONS, LIMITS, RESERVED_WORDS, arityText, isForbiddenPart, isFuncName, isSmallInt } from "../runtime/formula/ast.js";
+import { validateAst } from "../runtime/formula/validate.js";
+import { FORMULA_ERRORS, FORMULA_HINTS } from "../runtime/messages.js";
+import type { Ast, BinaryOp, CompileError, CompileErrorCode, CompileResult, FuncName } from "../runtime/types.js";
+import { fmt } from "../runtime/util.js";
+import { nameCase, unknownFunction, unknownName, type NameProblem } from "./diagnose.js";
+
+type Args = Record<string, string | number>;
+type MessageKey = keyof typeof FORMULA_ERRORS;
 
 /**
- * Parses a formula and checks every variable against `allowedVars` (see scoringVariables).
- * Problems carry a 0-based `pos`, and their Korean messages say where ("12번째 글자 근처: ...").
- * Syntax errors stop at the first one; unknown functions, argument counts and variables are all
- * reported.
+ * Parses a formula and checks every variable against `allowed` (see scoringVariables). Problems carry a
+ * 0-based `pos` and a code, and their Korean messages say where ("12번째 글자 근처: ..."). Grammar,
+ * token and limit errors stop at the first one; unknown names, unknown functions and argument counts
+ * are all reported, in source order.
  */
-export function compileFormula(source: string, allowedVars: readonly string[]): CompileResult {
-  if (source.length > LIMITS.length) {
-    return { ok: false, errors: [{ pos: LIMITS.length, message: `식이 너무 깁니다. ${LIMITS.length}자까지 쓸 수 있습니다(지금 ${source.length}자).` }] };
-  }
-  if (source.trim() === "") return { ok: false, errors: [{ pos: 0, message: "식이 비어 있습니다." }] };
-
-  const errors: CompileError[] = [];
+export function compileFormula(source: string, allowed: readonly string[]): CompileResult {
+  if (source.length > LIMITS.length) return { ok: false, errors: [{ pos: LIMITS.length, code: "F_TOO_LONG", message: fmt(FORMULA_ERRORS.F_TOO_LONG, { n: source.length }) }] };
+  if (/^[ \t\n\r]*$/.test(source)) return { ok: false, errors: [{ pos: 0, code: "F_EMPTY", message: FORMULA_ERRORS.F_EMPTY }] };
+  const parser = new Parser(source, allowed);
   let ast: Ast | null = null;
   try {
-    ast = new Parser(tokenize(source, errors), allowedVars, errors).parse();
+    ast = parser.parse();
   } catch (e) {
-    if (!(e instanceof SyntaxFail)) throw e;
-    errors.push(located(e.pos, e.message));
+    if (!(e instanceof Stop)) throw e;
+    parser.errors.push(e.error);
   }
-  if (errors.length > 0 || !ast) return { ok: false, errors: errors.sort((a, b) => a.pos - b.pos) };
-
+  if (parser.errors.length > 0 || !ast) return { ok: false, errors: parser.errors.sort((a, b) => a.pos - b.pos) };
   // The runtime re-checks every AST; a parser result it would reject is a bug, never a valid formula.
-  const check = validateAst(ast, allowedVars);
-  if (!check.ok) return { ok: false, errors: check.errors.map((e) => ({ pos: 0, message: `${e.path}: ${e.message}` })) };
+  if (!validateAst(ast, allowed).ok) return { ok: false, errors: [{ pos: 0, code: "F_INTERNAL", message: FORMULA_ERRORS.F_INTERNAL }] };
   return { ok: true, ast };
 }
 
-function located(pos: number, detail: string): CompileError {
-  return { pos, message: `${pos + 1}번째 글자 근처: ${detail}` };
+function located(pos: number, code: CompileErrorCode, message: string, suggestion?: string): CompileError {
+  return { pos, code, message: `${pos + 1}번째 글자 근처: ${message}`, ...(suggestion ? { suggestion } : {}) };
 }
 
-/** Thrown inside the parser for problems after which parsing cannot go on. */
-class SyntaxFail extends Error {
-  constructor(
-    readonly pos: number,
-    message: string,
-  ) {
-    super(message);
+/** Thrown for problems after which parsing cannot go on. */
+class Stop extends Error {
+  constructor(readonly error: CompileError) {
+    super(error.message);
   }
 }
 
-// ── tokens ───────────────────────────────────────────────────────────────────────────────────
-
-type TokenType = "num" | "name" | "keyword" | "op" | "(" | ")" | "," | "end";
+const stop = (pos: number, code: CompileErrorCode, key: MessageKey = code as MessageKey, args: Args = {}) => new Stop(located(pos, code, fmt(FORMULA_ERRORS[key], args)));
+const stopWith = (pos: number, p: NameProblem) => new Stop(located(pos, p.code, p.message, p.suggestion));
 
 interface Token {
-  type: TokenType;
-  text: string;
+  t: "num" | "name" | "kw" | "op" | "(" | ")" | "," | "end";
+  s: string;
   pos: number;
-  /** Numeric value of a "num" token. */
-  value: number;
 }
 
 /** Longest first, so "<=" wins over "<". */
-const OPERATORS = ["<=", ">=", "==", "!=", "+", "-", "*", "/", "^", "<", ">"];
-
-/** What people often type from other languages. */
-const CHAR_HINTS: Record<string, string> = {
-  "=": "같은지 비교할 때는 ==를 씁니다.",
-  "!": "부정은 not, 다른지 비교할 때는 !=를 씁니다.",
-  "&": "그리고는 and를 씁니다.",
-  "|": "또는은 or를 씁니다.",
-};
-
+const OPERATORS = ["<=", ">=", "==", "!=", "<", ">", "+", "-", "*", "/", "^"];
+const HINTED = ["=", "!", "&", "|", "%"] as const;
 const isDigit = (ch: string | undefined) => ch !== undefined && ch >= "0" && ch <= "9";
-const isIdentStart = (ch: string | undefined) => ch !== undefined && /[A-Za-z_]/.test(ch);
-const isIdentPart = (ch: string | undefined) => ch !== undefined && /[A-Za-z0-9_]/.test(ch);
+const PART_RE = /^[a-z_][a-z0-9_]*$/;
 
-function tokenize(src: string, errors: CompileError[]): Token[] {
+function tokenize(src: string, allowed: readonly string[]): Token[] {
   const tokens: Token[] = [];
-  const push = (type: TokenType, start: number, end: number, value = 0) => tokens.push({ type, text: src.slice(start, end), pos: start, value });
   let i = 0;
+  const push = (t: Token["t"], start: number) => tokens.push({ t, s: src.slice(start, i), pos: start });
   while (i < src.length) {
     const ch = src[i]!;
     const start = i;
-    if (/\s/.test(ch)) {
-      i++;
-    } else if (isDigit(ch)) {
+    if (" \t\n\r".indexOf(ch) >= 0) i++;
+    else if (isDigit(ch)) {
       while (isDigit(src[i])) i++;
       if (src[i] === ".") {
-        if (!isDigit(src[i + 1])) throw new SyntaxFail(i, "소수점 뒤에 숫자가 있어야 합니다.");
-        i++;
-        while (isDigit(src[i])) i++;
+        if (!isDigit(src[i + 1])) throw stop(i, "F_NUMBER", "F_NUMBER", { detail: FORMULA_HINTS.dot });
+        for (i++; isDigit(src[i]); ) i++;
       }
-      const value = Number(src.slice(start, i));
-      if (value > LIMITS.number) errors.push(located(start, NUMBER_LIMIT_MESSAGE));
-      push("num", start, i, value);
-    } else if (isIdentStart(ch)) {
-      while (isIdentPart(src[i])) i++;
-      if (src[i] === ".") {
-        if (!isIdentStart(src[i + 1])) throw new SyntaxFail(i, "점(.) 뒤에는 이름이 와야 합니다.");
-        i++;
-        while (isIdentPart(src[i])) i++;
-        if (src[i] === ".") throw new SyntaxFail(i, "이름에는 점(.)을 한 번만 쓸 수 있습니다.");
-      }
-      push(isReserved(src.slice(start, i)) ? "keyword" : "name", start, i);
+      if (/[A-Za-z_.]/.test(src[i] ?? "")) throw stop(i, "F_NUMBER", "F_NUMBER", { detail: src[i] === "." ? FORMULA_HINTS.twice : FORMULA_HINTS.glued });
+      if (Number(src.slice(start, i)) > LIMITS.number) throw stop(start, "F_NUMBER_LIMIT");
+      push("num", start);
+    } else if (/[A-Za-z_]/.test(ch)) {
+      while (/[A-Za-z0-9_.]/.test(src[i] ?? "")) i++;
+      const run = src.slice(start, i);
+      const parts = run.split(".");
+      if (/[A-Z]/.test(run)) throw stopWith(start, nameCase(run, allowed));
+      if (parts.length > 3 || run.length > LIMITS.name || !parts.every((p) => PART_RE.test(p))) throw stop(start, "F_NAME_SEGMENTS", "F_NAME_SEGMENTS", { run });
+      const forbidden = parts.find(isForbiddenPart);
+      if (forbidden !== undefined) throw stop(start, "F_FORBIDDEN_NAME", "F_FORBIDDEN_NAME", { seg: forbidden });
+      const reserved = parts.find((p) => RESERVED_WORDS.indexOf(p) >= 0);
+      if (reserved !== undefined && parts.length > 1) throw stop(start, "F_RESERVED", "F_RESERVED", { word: reserved });
+      push(reserved !== undefined ? "kw" : "name", start);
     } else if (ch === "(" || ch === ")" || ch === ",") {
       i++;
-      push(ch, start, i);
+      push(ch, start);
+    } else if (ch === "." && isDigit(src[i + 1])) {
+      throw stop(i, "F_NUMBER", "F_NUMBER", { detail: FORMULA_HINTS.lead });
     } else {
       const op = OPERATORS.find((o) => src.startsWith(o, i));
       if (!op) {
-        const shown = String.fromCodePoint(src.codePointAt(i) ?? 0);
-        throw new SyntaxFail(i, `쓸 수 없는 문자 "${shown}"입니다.${Object.hasOwn(CHAR_HINTS, ch) ? ` ${CHAR_HINTS[ch]}` : ""}`);
+        const hint = HINTED.indexOf(ch as (typeof HINTED)[number]) >= 0 ? FORMULA_HINTS[ch as (typeof HINTED)[number]] : "";
+        throw stop(i, "F_CHAR", "F_CHAR", { ch: String.fromCodePoint(src.codePointAt(i) ?? 0), hint });
       }
       i += op.length;
-      push("op", start, i);
+      push("op", start);
     }
   }
-  tokens.push({ type: "end", text: "", pos: src.length, value: 0 });
+  tokens.push({ t: "end", s: "", pos: src.length });
   return tokens;
 }
 
-// ── Pratt parser ─────────────────────────────────────────────────────────────────────────────
-
-/** Binding powers, loosest first. `not` and unary `-` are prefix; their operands bind at NOT / UNARY. */
-const BP = { or: 10, and: 20, not: 30, cmp: 40, add: 50, mul: 60, unary: 70, pow: 80 } as const;
-
-interface Infix {
-  op: BinaryOp;
-  /** How strongly the operator binds to its left. */
-  lbp: number;
-  /** Binding power its right operand is parsed with: lbp for left-assoc, below it for right-assoc. */
-  rbp: number;
-}
-
-function infixOf(tok: Token): Infix | null {
-  if (tok.type === "keyword") {
-    if (tok.text === "or") return { op: "or", lbp: BP.or, rbp: BP.or };
-    if (tok.text === "and") return { op: "and", lbp: BP.and, rbp: BP.and };
-    return null;
-  }
-  if (tok.type !== "op") return null;
-  const op = tok.text as BinaryOp;
-  switch (op) {
-    case "<":
-    case "<=":
-    case ">":
-    case ">=":
-    case "==":
-    case "!=":
-      return { op, lbp: BP.cmp, rbp: BP.cmp };
-    case "+":
-    case "-":
-      return { op, lbp: BP.add, rbp: BP.add };
-    case "*":
-    case "/":
-      return { op, lbp: BP.mul, rbp: BP.mul };
-    case "^":
-      // pow := primary ( "^" unary )?  — the right side is a unary, which makes ^ right-associative.
-      return { op, lbp: BP.pow, rbp: BP.unary };
-    default:
-      return null;
-  }
-}
-
-function childrenOf(node: Ast): Ast[] {
-  switch (node.k) {
-    case "u":
-      return [node.a];
-    case "b":
-      return [node.a, node.b];
-    case "c":
-      return node.a;
-    default:
-      return [];
-  }
-}
-
+/** The grammar of design doc 2.1, one method per rule. */
 class Parser {
+  readonly errors: CompileError[] = [];
+  private tokens: Token[] = [];
   private at = 0;
-  private nodeCount = 0;
+  /** Nesting of brackets, calls and prefix operators, checked before going down (design doc 2.3 ①). */
+  private level = 0;
+  private nodes = 0;
   private readonly depthOf = new Map<Ast, number>();
   private readonly posOf = new Map<Ast, number>();
 
   constructor(
-    private readonly tokens: Token[],
-    private readonly allowedVars: readonly string[],
-    private readonly errors: CompileError[],
+    private readonly source: string,
+    private readonly allowed: readonly string[],
   ) {}
 
   parse(): Ast {
-    const ast = this.expr(0);
-    const tok = this.peek();
-    if (tok.type !== "end") this.failAfterValue(tok);
+    this.tokens = tokenize(this.source, this.allowed);
+    const ast = this.or();
+    if (this.peek().t !== "end") this.afterValue(this.peek());
     return ast;
   }
 
-  private peek(): Token {
-    return this.tokens[this.at]!;
+  private peek = (): Token => this.tokens[this.at]!;
+  private take = (): Token => this.tokens[this.peek().t === "end" ? this.at : this.at++]!;
+  private isOp = (s: string): boolean => this.peek().t === "op" && this.peek().s === s;
+  private isKw = (s: string): boolean => this.peek().t === "kw" && this.peek().s === s;
+  private enter = (pos: number): void => {
+    if (++this.level > LIMITS.depth) throw stop(pos, "F_DEPTH_LIMIT");
+  };
+
+  /** Left-associative chain: sub ( op sub )*. */
+  private chain(sub: () => Ast, match: () => boolean): Ast {
+    let a = sub();
+    while (match()) {
+      const op = this.take();
+      a = this.node({ k: "b", o: op.s as BinaryOp, a, b: sub() }, op.pos);
+    }
+    return a;
   }
 
-  private next(): Token {
-    const tok = this.tokens[this.at]!;
-    if (tok.type !== "end") this.at++;
-    return tok;
+  private or = (): Ast => this.chain(this.and, () => this.isKw("or"));
+  private and = (): Ast => this.chain(this.not, () => this.isKw("and"));
+  private add = (): Ast => this.chain(this.mul, () => this.isOp("+") || this.isOp("-"));
+  private mul = (): Ast => this.chain(this.unary, () => this.isOp("*") || this.isOp("/"));
+
+  private not = (): Ast => {
+    if (!this.isKw("not")) return this.cmp();
+    const tok = this.take();
+    this.enter(tok.pos);
+    const a = this.not();
+    this.level--;
+    return this.node({ k: "u", o: "not", a }, tok.pos);
+  };
+
+  /** cmp := add ( CMP add )?, so comparisons do not chain. */
+  private cmp(): Ast {
+    const isCmp = () => this.peek().t === "op" && COMPARISONS.indexOf(this.peek().s) >= 0;
+    const a = this.add();
+    if (!isCmp()) return a;
+    const op = this.take();
+    const node = this.node({ k: "b", o: op.s as BinaryOp, a, b: this.add() }, op.pos);
+    if (isCmp()) throw stop(this.peek().pos, "F_CMP_CHAIN");
+    return node;
   }
 
-  private expr(rbp: number): Ast {
-    let left = this.prefix(rbp);
-    for (;;) {
-      const tok = this.peek();
-      const infix = infixOf(tok);
-      if (!infix || infix.lbp <= rbp) return left;
-      this.next();
-      const right = this.expr(infix.rbp);
-      left = this.node({ k: "b", o: infix.op, a: left, b: right }, tok.pos);
-      // cmp := add ( op add )? — comparisons do not chain.
-      if (infix.lbp === BP.cmp && infixOf(this.peek())?.lbp === BP.cmp) {
-        throw new SyntaxFail(this.peek().pos, "비교 연산자는 한 번에 하나만 쓸 수 있습니다. 괄호로 묶어 주세요.");
-      }
+  /** unary := "-" unary | pow, where the operand of "-" may not be a bare a^b. */
+  private unary = (): Ast => {
+    if (!this.isOp("-")) return this.pow().node;
+    const minus = this.take();
+    this.enter(minus.pos);
+    let a: Ast;
+    if (this.isOp("-")) a = this.unary();
+    else {
+      const p = this.pow();
+      if (p.powered) throw stop(minus.pos, "F_NEG_POW");
+      a = p.node;
     }
+    this.level--;
+    return this.node({ k: "u", o: "-", a }, minus.pos);
+  };
+
+  /** pow := primary ( "^" EXP )?, where EXP is the literal 0–4 and another "^" may not follow. */
+  private pow(): { node: Ast; powered: boolean } {
+    const a = this.primary();
+    if (!this.isOp("^")) return { node: a, powered: false };
+    const caret = this.take();
+    const e = this.take();
+    if (e.t !== "num" || !/^[0-4]$/.test(e.s)) throw stop(e.pos, "F_EXPONENT");
+    const node = this.node({ k: "b", o: "^", a, b: this.node({ k: "n", v: Number(e.s) }, e.pos) }, caret.pos);
+    if (this.isOp("^")) throw stop(this.peek().pos, "F_POW_CHAIN");
+    return { node, powered: true };
   }
 
-  private prefix(rbp: number): Ast {
-    const tok = this.next();
-    switch (tok.type) {
-      case "num":
-        return this.node({ k: "n", v: tok.value }, tok.pos);
-      case "name":
-        return this.peek().type === "(" ? this.call(tok) : this.variable(tok);
-      case "(": {
-        const inner = this.expr(0);
-        const close = this.peek();
-        if (close.type === "end") throw new SyntaxFail(tok.pos, "괄호가 닫히지 않았습니다.");
-        if (close.type !== ")") this.failAfterValue(close);
-        this.next();
-        return inner;
-      }
-      case "op":
-        if (tok.text === "-") return this.node({ k: "u", o: "-", a: this.expr(BP.unary) }, tok.pos);
-        break;
-      case "keyword":
-        if (tok.text === "not") {
-          // not := "not" not | cmp — so `not` cannot stand right after +, *, <, - and the like.
-          if (rbp > BP.not) throw new SyntaxFail(tok.pos, '"not"은 이 자리에 바로 쓸 수 없습니다. (not ...)처럼 괄호로 묶어 주세요.');
-          return this.node({ k: "u", o: "not", a: this.expr(BP.not) }, tok.pos);
-        }
-        break;
-      case "end":
-        throw new SyntaxFail(tok.pos, "식이 끝나기 전에 값(숫자, 변수, 함수, 괄호)이 하나 더 와야 합니다.");
+  private primary(): Ast {
+    const tok = this.take();
+    if (tok.t === "num") return this.node({ k: "n", v: Number(tok.s) }, tok.pos);
+    if (tok.t === "name") return this.peek().t === "(" ? this.call(tok) : this.variable(tok);
+    if (tok.t === "(") {
+      this.enter(tok.pos);
+      const inner = this.or();
+      if (this.peek().t === "end") throw stop(tok.pos, "F_PAREN");
+      if (this.take().t !== ")") this.afterValue(this.tokens[this.at - 1]!);
+      this.level--;
+      return inner;
     }
-    if (tok.type === "keyword") {
-      throw new SyntaxFail(tok.pos, `"${tok.text}" 앞에 값이 와야 합니다. and, or, not은 예약어라 변수 이름으로 쓸 수 없습니다.`);
-    }
-    throw new SyntaxFail(tok.pos, `"${tok.text}" 앞에 값(숫자, 변수, 함수, 괄호)이 와야 합니다.`);
+    if (tok.t === "kw") throw tok.s === "not" ? stop(tok.pos, "F_NOT_PLACEMENT") : stop(tok.pos, "F_RESERVED", "F_RESERVED", { word: tok.s });
+    if (tok.t === "end") throw stop(tok.pos, "F_EXPECTED_VALUE");
+    const prev = this.tokens[this.at - 2];
+    const hint = tok.s === "*" && prev?.s === "*" ? FORMULA_HINTS.pow : "";
+    throw stop(tok.pos, "F_EXPECTED_VALUE", "F_EXPECTED_VALUE_TOK", { tok: tok.s, hint });
   }
 
   private call(name: Token): Ast {
-    const open = this.next();
+    const open = this.take();
+    this.enter(open.pos);
     const args: Ast[] = [];
-    if (this.peek().type === ")") this.next();
+    if (this.peek().t === ")") this.take();
     else {
       for (;;) {
-        args.push(this.expr(0));
-        const tok = this.next();
-        if (tok.type === ")") break;
-        if (tok.type === ",") continue;
-        if (tok.type === "end") throw new SyntaxFail(open.pos, "괄호가 닫히지 않았습니다.");
-        throw new SyntaxFail(tok.pos, `"${tok.text}" 앞에 쉼표(,)나 연산자가 빠졌습니다.`);
+        if (args.length === LIMITS.args) throw stop(this.peek().pos, "F_ARG_LIMIT");
+        args.push(this.or());
+        const tok = this.take();
+        if (tok.t === ")") break;
+        if (tok.t === ",") continue;
+        if (tok.t === "end") throw stop(open.pos, "F_PAREN");
+        throw stop(tok.pos, "F_COMMA", "F_COMMA_MISSING", { tok: tok.s });
       }
     }
-    this.checkCall(name, args);
-    return this.node({ k: "c", f: name.text as FuncName, a: args }, name.pos);
-  }
-
-  private checkCall(name: Token, args: Ast[]): void {
-    const f = name.text;
-    if (!isFuncName(f)) {
-      this.errors.push(located(name.pos, unknownFunctionMessage(`"${f}"`)));
-      return;
+    this.level--;
+    const f = name.s;
+    if (!isFuncName(f)) this.report(name.pos, unknownFunction(f));
+    else if (args.length < FUNCTIONS[f].min || args.length > FUNCTIONS[f].max) {
+      this.report(name.pos, { code: "F_ARITY", message: fmt(FORMULA_ERRORS.F_ARITY, { f, want: arityText(f), n: args.length }) });
+    } else if (f === "round" && args.length === 2 && !isSmallInt(args[1], LIMITS.roundDigits)) {
+      this.report(this.posOf.get(args[1]!) ?? name.pos, { code: "F_ROUND_DIGITS", message: FORMULA_ERRORS.F_ROUND_DIGITS });
     }
-    const { min, max } = FUNCTIONS[f];
-    if (args.length < min || args.length > max) this.errors.push(located(name.pos, arityMessage(f, args.length)));
-    else if (f === "round" && args.length === 2 && !isRoundDigits(args[1])) {
-      this.errors.push(located(this.posOf.get(args[1]!) ?? name.pos, ROUND_DIGITS_MESSAGE));
-    }
+    return this.node({ k: "c", f: f as FuncName, a: args }, name.pos);
   }
 
   private variable(tok: Token): Ast {
-    if (this.allowedVars.indexOf(tok.text) < 0) this.errors.push(located(tok.pos, unknownVariableMessage(tok.text, this.allowedVars)));
-    return this.node({ k: "v", n: tok.text }, tok.pos);
+    if (this.allowed.indexOf(tok.s) < 0) this.report(tok.pos, unknownName(tok.s, this.allowed));
+    return this.node({ k: "v", n: tok.s }, tok.pos);
   }
+
+  private report = (pos: number, p: NameProblem): number => this.errors.push(located(pos, p.code, p.message, p.suggestion));
 
   /** Something other than an operator right after a complete value. */
-  private failAfterValue(tok: Token): never {
-    if (tok.type === ")") throw new SyntaxFail(tok.pos, "여는 괄호 없이 닫는 괄호가 나왔습니다.");
-    if (tok.type === ",") throw new SyntaxFail(tok.pos, "쉼표(,)는 함수 인자 사이에만 쓸 수 있습니다.");
-    throw new SyntaxFail(tok.pos, `"${tok.text}" 앞에 연산자(+, -, *, /, and, or 등)가 빠졌습니다.`);
+  private afterValue(tok: Token): never {
+    if (tok.t === ")") throw stop(tok.pos, "F_PAREN", "F_PAREN_CLOSE");
+    if (tok.t === ",") throw stop(tok.pos, "F_COMMA");
+    throw stop(tok.pos, "F_EXPECTED_OPERATOR", "F_EXPECTED_OPERATOR", { tok: tok.s });
   }
 
-  /** Registers a new node, enforcing the node and depth limits at the token that made it. */
+  /** Registers a new node, enforcing the node limit and the AST depth (design doc 2.3 ②) at the token that made it. */
   private node<T extends Ast>(node: T, pos: number): T {
+    const children: Ast[] = node.k === "u" ? [node.a] : node.k === "b" ? [node.a, node.b] : node.k === "c" ? node.a : [];
     let depth = 1;
-    for (const child of childrenOf(node)) depth = Math.max(depth, 1 + (this.depthOf.get(child) ?? 1));
-    this.nodeCount += 1;
-    if (this.nodeCount > LIMITS.nodes) throw new SyntaxFail(pos, NODE_LIMIT_MESSAGE);
-    if (depth > LIMITS.depth) throw new SyntaxFail(pos, DEPTH_LIMIT_MESSAGE);
+    for (const child of children) depth = Math.max(depth, 1 + (this.depthOf.get(child) ?? 1));
+    if (++this.nodes > LIMITS.nodes) throw stop(pos, "F_NODE_LIMIT");
+    if (depth > LIMITS.depth) throw stop(pos, "F_DEPTH_LIMIT");
     this.depthOf.set(node, depth);
     this.posOf.set(node, pos);
     return node;
   }
-}
-
-function unknownVariableMessage(name: string, allowedVars: readonly string[]): string {
-  const head = `"${name}"는 쓸 수 없는 변수입니다.`;
-  if ((POPULAR_VARS as readonly string[]).includes(name)) return `${head} 인기투표 add-on이 꺼져 있습니다.`;
-  return allowedVars.length > 0 ? `${head} 쓸 수 있는 변수: ${allowedVars.join(", ")}` : head;
 }

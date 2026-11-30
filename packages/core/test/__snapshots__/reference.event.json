@@ -3,7 +3,7 @@
   "kit": {
     "version": "0.1.0"
   },
-  "config_hash": "528146e96a9a8c28",
+  "config_hash": "02796d24a84621ea",
   "event": {
     "id": "example-2027",
     "name": "Example Hackathon 2027",
@@ -255,7 +255,7 @@
       "method": "share_of_max"
     },
     "formula": {
-      "source": "0.85 * judge + 15 * sqrt(min(1, votes / (2 * avg_votes)))",
+      "source": "0.85 * judge + if(avg_votes > 0, 15 * sqrt(min(1, votes / (2 * avg_votes))), 0)",
       "ast": {
         "k": "b",
         "o": "+",
@@ -272,48 +272,70 @@
           }
         },
         "b": {
-          "k": "b",
-          "o": "*",
-          "a": {
-            "k": "n",
-            "v": 15
-          },
-          "b": {
-            "k": "c",
-            "f": "sqrt",
-            "a": [
-              {
+          "k": "c",
+          "f": "if",
+          "a": [
+            {
+              "k": "b",
+              "o": ">",
+              "a": {
+                "k": "v",
+                "n": "avg_votes"
+              },
+              "b": {
+                "k": "n",
+                "v": 0
+              }
+            },
+            {
+              "k": "b",
+              "o": "*",
+              "a": {
+                "k": "n",
+                "v": 15
+              },
+              "b": {
                 "k": "c",
-                "f": "min",
+                "f": "sqrt",
                 "a": [
                   {
-                    "k": "n",
-                    "v": 1
-                  },
-                  {
-                    "k": "b",
-                    "o": "/",
-                    "a": {
-                      "k": "v",
-                      "n": "votes"
-                    },
-                    "b": {
-                      "k": "b",
-                      "o": "*",
-                      "a": {
+                    "k": "c",
+                    "f": "min",
+                    "a": [
+                      {
                         "k": "n",
-                        "v": 2
+                        "v": 1
                       },
-                      "b": {
-                        "k": "v",
-                        "n": "avg_votes"
+                      {
+                        "k": "b",
+                        "o": "/",
+                        "a": {
+                          "k": "v",
+                          "n": "votes"
+                        },
+                        "b": {
+                          "k": "b",
+                          "o": "*",
+                          "a": {
+                            "k": "n",
+                            "v": 2
+                          },
+                          "b": {
+                            "k": "v",
+                            "n": "avg_votes"
+                          }
+                        }
                       }
-                    }
+                    ]
                   }
                 ]
               }
-            ]
-          }
+            },
+            {
+              "k": "n",
+              "v": 0
+            }
+          ]
         }
       }
     },

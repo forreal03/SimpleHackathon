@@ -6,21 +6,22 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { buildRuntime } from "../scripts/build-runtime.mjs";
 import { compileFormula } from "../src/formula/parse.js";
 import { matchesProblem } from "../src/runtime/eligibility.js";
-import { evaluateAst, validateAst } from "../src/runtime/formula/evaluate.js";
+import { evaluate } from "../src/runtime/formula/evaluate.js";
+import { validateAst } from "../src/runtime/formula/validate.js";
 
 const pkgDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const pkg = JSON.parse(readFileSync(path.join(pkgDir, "package.json"), "utf8")) as { name: string; version: string };
 
 /** Formulas with the values to evaluate them on: arithmetic, every function, laziness, warnings. */
 const CASES: { source: string; vars: Record<string, number> }[] = [
-  { source: "0.85 * judge + 15 * sqrt(min(1, votes / (2 * avg_votes)))", vars: { judge: 80, votes: 27, avg_votes: 18 } },
+  { source: "0.85 * judge + if(avg_votes > 0, 15 * sqrt(min(1, votes / (2 * avg_votes))), 0)", vars: { judge: 80, votes: 27, avg_votes: 18 } },
   { source: "0.85 * judge + 15 * sqrt(min(1, votes / (2 * avg_votes)))", vars: { judge: 70, votes: 3, avg_votes: 0 } },
-  { source: "2^3^2 - -2^2 + 7 / 0", vars: {} },
+  { source: "(2^3)^2 - -(2^2) + 7 / 0 + x^4", vars: { x: 1.1 } },
   { source: "max(a, 1) + sum(a, 2, 3) + avg(a, 4) + abs(-a) + floor(a / 3) + ceil(a / 3) + clamp(a, 0, 5)", vars: { a: 7 } },
   { source: "round(2.675, 2) + round(-2.5) + sqrt(-1)", vars: {} },
   { source: "if(a > 1 and not b, 10, missing) + (b or a == 7)", vars: { a: 7, b: 0, missing: 0 } },
-  { source: "if(a, (-8) ^ 0.5, 1)", vars: { a: 1 } },
-  { source: "1000000000 ^ 20 * 1000000000 ^ 20", vars: {} },
+  { source: "if(a, sqrt(-8), 1) + round(0.03 * 7.5, 2)", vars: { a: 1 } },
+  { source: "((1000000000 ^ 4) ^ 4) ^ 3 + x * x", vars: { x: 1e200 } },
 ];
 
 describe("runtime bundle (dist/runtime.gs.js)", () => {
@@ -57,7 +58,7 @@ describe("runtime bundle (dist/runtime.gs.js)", () => {
         "assignPrizes",
         "checkApplicantEligibility",
         "computeTeamScores",
-        "evaluateAst",
+        "evaluate",
         "evaluateCondition",
         "matchesProblem",
         "maxTotal",
@@ -65,7 +66,7 @@ describe("runtime bundle (dist/runtime.gs.js)", () => {
         "prizesByTrack",
         "rankTeams",
         "resolveTeamDivision",
-        "roundTo",
+        "roundHalfAway",
         "scoringVariables",
         "trackDivisionSpec",
         "validateAst",
@@ -87,7 +88,7 @@ describe("runtime bundle (dist/runtime.gs.js)", () => {
       const compiled = compileFormula(source, Object.keys(vars));
       expect(compiled.ok, source).toBe(true);
       if (!compiled.ok) continue;
-      expect(inBundle("SHK.evaluateAst(input.ast, input.vars)", { ast: compiled.ast, vars })).toEqual(evaluateAst(compiled.ast, vars));
+      expect(inBundle("SHK.evaluate(input.ast, input.vars)", { ast: compiled.ast, vars })).toEqual(evaluate(compiled.ast, vars));
     }
   });
 
@@ -96,7 +97,7 @@ describe("runtime bundle (dist/runtime.gs.js)", () => {
     for (const ast of tampered) {
       expect(inBundle("SHK.validateAst(input.ast, ['judge'])", { ast })).toEqual(validateAst(ast, ["judge"]));
     }
-    expect(() => vm.runInContext("SHK.evaluateAst({ k: 'x' }, {})", ctx)).toThrow("수식 AST가 올바르지 않아 계산하지 않았습니다.");
+    expect(() => vm.runInContext("SHK.evaluate({ k: 'x' }, {})", ctx)).toThrow("E_AST_INVALID: 수식 AST가 올바르지 않아 계산하지 않았습니다.");
   });
 });
 

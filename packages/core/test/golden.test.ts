@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { assignPrizes, prizesByTrack, rankTeams } from "../src/runtime/ranking.js";
 import { computeTeamScores } from "../src/runtime/scoring.js";
-import { roundTo } from "../src/runtime/util.js";
+import { roundHalfAway } from "../src/runtime/util.js";
 import { REFERENCE_VOTES, buildExample, referenceCase } from "./examples.js";
 
 const { config, diagnostics, eventJson } = buildExample("reference");
@@ -22,7 +22,7 @@ describe("reference case: config", () => {
     ]);
     expect(config.tracks.hackathon).toMatchObject({ id: "H", name: "해커톤", order: 1, teams: ["01-10"] });
     expect(config.intake.fields.map((f) => f.key)).toEqual(["성함", "연락처", "GitHub 아이디", "팀 보유 여부 및 팀원", "학번", "학년", "소속", "재학 상태", "희망 트랙"]);
-    expect(eventJson.scoring.formula?.source).toBe("0.85 * judge + 15 * sqrt(min(1, votes / (2 * avg_votes)))");
+    expect(eventJson.scoring.formula?.source).toBe("0.85 * judge + if(avg_votes > 0, 15 * sqrt(min(1, votes / (2 * avg_votes))), 0)");
     expect(eventJson.scoring.tieBreak.map((f) => f.source)).toEqual(["judge", "crit.arch"]);
   });
 });
@@ -35,7 +35,7 @@ describe("reference case: scores (design doc 3.4)", () => {
   });
 
   it("gives the popular part of the table", () => {
-    const popularPart = scores.slice(0, 10).map((s) => roundTo(s.rawScore - 0.85 * s.judge, 2));
+    const popularPart = scores.slice(0, 10).map((s) => roundHalfAway(s.rawScore - 0.85 * s.judge, 2));
     expect(REFERENCE_VOTES.slice(0, 7)).toEqual([80, 36, 27, 18, 9, 3, 0]);
     expect(popularPart.slice(0, 7)).toEqual([15, 15, 12.99, 10.61, 7.5, 4.33, 0]);
   });

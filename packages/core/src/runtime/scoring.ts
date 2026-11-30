@@ -1,5 +1,7 @@
 // Criteria tree, judge aggregation, components and the final score (design doc 3).
-import { RESULT_WARNING, evaluateAst, validateAst } from "./formula/evaluate.js";
+import { evaluate } from "./formula/evaluate.js";
+import { validateAst } from "./formula/validate.js";
+import { FORMULA_WARNINGS } from "./messages.js";
 import { rankGroupKey } from "./ranking.js";
 import type {
   CompiledFormula,
@@ -15,7 +17,7 @@ import type {
   TeamScore,
   TeamVotes,
 } from "./types.js";
-import { hasOwn, roundTo } from "./util.js";
+import { hasOwn, roundHalfAway } from "./util.js";
 
 /** Formula variables that always exist (design doc 3.3). */
 export const BASE_VARS = ["judge", "judges", "max_total"] as const;
@@ -120,18 +122,22 @@ function scoreTeam(settings: Settings, team: TeamRef, sheets: readonly JudgeShee
   const vars = formulaVars(criteria, judge, counted.length, critEntries, popular);
   const allowed = scoringVariables(criteria, popular !== null);
   const warnings: string[] = [];
-  const evaluate = (f: CompiledFormula): number => {
+  /** Evaluates one formula; a fault becomes a warning naming the formula ("최종 점수 식") and the AST path. */
+  const run = (f: CompiledFormula, slot: string): number => {
     const check = validateAst(f.ast, allowed);
     if (!check.ok) {
       const detail = check.errors.map((e) => `${e.path}: ${e.message}`).join(" / ");
       throw new Error(`팀 ${team.id}의 점수 설정과 맞지 않는 수식이라 계산하지 않았습니다("${f.source}"). ${detail}`);
     }
-    const result = evaluateAst(check.ast, vars);
-    for (const w of result.warnings) if (warnings.indexOf(w) < 0) warnings.push(w);
+    const result = evaluate(check.ast, vars);
+    for (const w of result.warnings) {
+      const text = `${w.code}: ${slot}에서 ${FORMULA_WARNINGS[w.code]}(${w.path}).`;
+      if (warnings.indexOf(text) < 0) warnings.push(text);
+    }
     return result.value;
   };
 
-  const rawScore = settings.formula ? evaluate(settings.formula) : weightedSum(settings.components, judge, popular, warnings);
+  const rawScore = settings.formula ? run(settings.formula, "최종 점수 식") : weightedSum(settings.components, judge, popular, warnings);
   return {
     id: team.id,
     track: team.track,
@@ -142,8 +148,8 @@ function scoreTeam(settings: Settings, team: TeamRef, sheets: readonly JudgeShee
     crit: Object.fromEntries(critEntries),
     popularVote: popular,
     rawScore,
-    score: roundTo(rawScore, settings.precision),
-    tieBreak: settings.tieBreak.map((f) => roundTo(evaluate(f), settings.precision)),
+    score: roundHalfAway(rawScore, settings.precision),
+    tieBreak: settings.tieBreak.map((f, i) => roundHalfAway(run(f, `tie_break ${i + 1}번째 식`), settings.precision)),
     warnings,
   };
 }
@@ -194,19 +200,12 @@ function enteredValue(sheet: JudgeSheet, leaf: Criterion, step: number): number 
 }
 
 /**
- * x rounded to a multiple of `step`, halves away from zero. The quotient is cleaned to 9 digits
- * first, so 21.555 with step 0.01 counts as 2155.5 steps and becomes 21.56.
+ * x rounded to a multiple of `step`, halves away from zero. roundHalfAway cleans the quotient to 15
+ * significant digits first, so 21.555 with step 0.01 counts as 2155.5 steps and becomes 21.56.
  */
 function toStep(x: number, step: number): number {
   if (!(step > 0)) return x;
-  return roundTo(roundTo(roundTo(x / step, 9)) * step, stepDigits(step));
-}
-
-/** Decimal places of a step: 0.01 → 2, 0.5 → 1, 1 → 0, 1e-7 → 7. */
-function stepDigits(step: number): number {
-  const [mantissa = "", exponent = "0"] = String(step).split("e");
-  const decimals = (mantissa.split(".")[1] ?? "").length - Number(exponent);
-  return Math.min(Math.max(decimals, 0), 15);
+  return Number((roundHalfAway(x / step, 0) * step).toPrecision(15));
 }
 
 /** Judge totals (or one criterion's points) of the counted judges → one value (design doc 3.2). */
@@ -280,7 +279,7 @@ function weightedSum(components: Components, judge: number, popular: PopularValu
     total += components.popular * popular.popular;
   }
   if (Number.isFinite(total)) return total;
-  if (warnings.indexOf(RESULT_WARNING) < 0) warnings.push(RESULT_WARNING);
+  warnings.push(`NONFINITE: 가중합에서 ${FORMULA_WARNINGS.NONFINITE}.`);
   return 0;
 }
 

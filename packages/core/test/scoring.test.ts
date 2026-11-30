@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { rankTeams } from "../src/runtime/ranking.js";
 import { computeTeamScores, overrideApplies } from "../src/runtime/scoring.js";
-import { roundTo } from "../src/runtime/util.js";
+import { roundHalfAway } from "../src/runtime/util.js";
 import type { JudgeAggregate, ScoringConfig, TeamRef } from "../src/runtime/types.js";
 import { REFERENCE_VOTES } from "./examples.js";
 import {
@@ -198,12 +198,15 @@ describe("computeTeamScores: formulas, tie_break and overrides", () => {
     expect(s.tieBreak).toEqual([1.429]);
   });
 
-  it("reports a non-finite result as 0 with a warning", () => {
-    const s = one(scoringConfig({ formula: formula("1000000000 ^ 40", []) }), [{ a: 1 }]);
+  it("reports numeric faults as warnings with their code, formula and AST path", () => {
+    const s = one(scoringConfig({ formula: formula("((1000000000 ^ 4) ^ 4) ^ 3", []), tieBreak: [formula("judge / 0", [])] }), [{ a: 1 }]);
     expect(s.score).toBe(0);
-    expect(s.warnings).toEqual(["거듭제곱(^) 결과가 유한한 수가 아니어서 0으로 바꿨습니다."]);
+    expect(s.warnings).toEqual([
+      "NONFINITE: 최종 점수 식에서 값이 너무 커지거나 정의되지 않아 0으로 처리했습니다($).",
+      "DIV0: tie_break 1번째 식에서 0으로 나누는 계산이 있어 0으로 처리했습니다($).",
+    ]);
     const weighted = one(scoringConfig({ criteria: [leaf("a", Number.MAX_VALUE)], components: { judge: 2 } }), [{ a: Number.MAX_VALUE }]);
-    expect(weighted).toMatchObject({ rawScore: 0, score: 0, warnings: ["계산 결과가 유한한 수가 아니어서 0으로 바꿨습니다."] });
+    expect(weighted).toMatchObject({ rawScore: 0, score: 0, warnings: ["NONFINITE: 가중합에서 값이 너무 커지거나 정의되지 않아 0으로 처리했습니다."] });
   });
 
   it("applies matching overrides in order, later ones winning; formula null means the weighted sum", () => {
@@ -248,6 +251,6 @@ describe("computeTeamScores: formulas, tie_break and overrides", () => {
   });
 
   it("matches the reference rounding of S", () => {
-    expect(roundTo(0.85 * 70 + 15 * Math.sqrt(3 / 36), 2)).toBe(63.83);
+    expect(roundHalfAway(0.85 * 70 + 15 * Math.sqrt(3 / 36), 2)).toBe(63.83);
   });
 });

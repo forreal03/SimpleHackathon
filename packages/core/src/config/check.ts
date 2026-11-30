@@ -3,10 +3,11 @@ import YAML from "yaml";
 import { addonEnabled, findAddon, listAddons } from "../addons/registry.js";
 import { compileScoring, toCriteria } from "../build/event-json.js";
 import { compileFormula } from "../formula/parse.js";
+import { isName } from "../runtime/formula/ast.js";
 import { matchesProblem } from "../runtime/eligibility.js";
 import { maxTotal, overrideApplies, scoringVariables } from "../runtime/scoring.js";
 import type { Cond } from "../runtime/types.js";
-import { roundTo } from "../runtime/util.js";
+import { roundHalfAway } from "../runtime/util.js";
 import { displayPath, loadConfig, type LoadOptions, type SourceFile } from "./load.js";
 import { checkLockedKeys, type ConfigLayer } from "./locked.js";
 import { KOREAN_ERRORS, formatPath, type CriterionConfig, type ResolvedConfig } from "./schema.js";
@@ -252,8 +253,8 @@ function checkVoteWindows(c: ResolvedConfig): Diagnostic[] {
 
 // ── V3, V4: scoring ──────────────────────────────────────────────────────────────────────────
 
-/** A criterion key is read in formulas as crit.<key>, so it must be a NAME part (design doc 2.2). */
-const CRITERION_KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+/** A criterion key is read in formulas as crit.<key>, so it must be one NAME part of at most 32 characters (design doc 2.2, V3). */
+const isCriterionKey = (key: string) => key.length <= 32 && isName(key) && !key.includes(".");
 
 /** V3: unique keys, max > 0, weight > 0, every leaf has max; reports max_total as info. */
 function checkCriteria(c: ResolvedConfig): Diagnostic[] {
@@ -271,7 +272,15 @@ function checkTree(criteria: readonly CriterionConfig[], path: string, out: Diag
   const walk = (list: readonly CriterionConfig[], at: string): void => {
     list.forEach((node, i) => {
       const here = `${at}[${i}]`;
-      if (!CRITERION_KEY_RE.test(node.key)) out.push(error("V3", `${here}.key`, `기준 key "${node.key}"는 영문자, 숫자, _로 적어야 합니다. 수식에서 crit.<key>로 읽습니다.`));
+      if (!isCriterionKey(node.key)) {
+        out.push(
+          error(
+            "V3",
+            `${here}.key`,
+            `기준 key "${node.key}"는 쓸 수 없습니다. 영문 소문자나 _로 시작해 영문 소문자, 숫자, _로 32자까지 적어 주세요. and·or·not, constructor·prototype, __로 시작하는 이름은 쓸 수 없습니다. 수식에서 crit.${node.key}로 읽습니다.`,
+          ),
+        );
+      }
       if (seen.has(node.key)) out.push(error("V3", `${here}.key`, `기준 key "${node.key}"가 겹칩니다. key는 기준 트리 전체에서 하나여야 합니다.`));
       seen.add(node.key);
       if (node.weight !== undefined && !(node.weight > 0)) out.push(error("V3", `${here}.weight`, `기준 "${node.key}"의 weight는 0보다 커야 합니다.`));
@@ -283,7 +292,7 @@ function checkTree(criteria: readonly CriterionConfig[], path: string, out: Diag
   };
   walk(criteria, path);
   if (out.length === before) {
-    out.push({ id: "V3", severity: "info", path, message: `심사 총점의 만점(max_total)은 ${roundTo(maxTotal(toCriteria(criteria)), 6)}점입니다.` });
+    out.push({ id: "V3", severity: "info", path, message: `심사 총점의 만점(max_total)은 ${roundHalfAway(maxTotal(toCriteria(criteria)), 6)}점입니다.` });
   }
 }
 

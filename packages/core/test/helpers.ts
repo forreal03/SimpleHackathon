@@ -8,7 +8,8 @@ export const group = (key: string, children: Criterion[], weight = 1): Criterion
 
 /** Four 25-point criteria, weight omitted: the reference case (design doc 3.4). */
 export const REFERENCE_CRITERIA: Criterion[] = ["idea", "done", "ux", "arch"].map((k) => leaf(k, 25));
-export const REFERENCE_FORMULA = "0.85 * judge + 15 * sqrt(min(1, votes / (2 * avg_votes)))";
+/** The formula of SPEC appendix C, guarded for a group without votes. */
+export const REFERENCE_FORMULA = "0.85 * judge + if(avg_votes > 0, 15 * sqrt(min(1, votes / (2 * avg_votes))), 0)";
 
 /** Compiles `source` with the variables of `criteria`; throws on a compile error. */
 export function formula(source: string, criteria: readonly Criterion[], popular = false): CompiledFormula {

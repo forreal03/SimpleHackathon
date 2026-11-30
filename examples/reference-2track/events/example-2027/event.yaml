@@ -53,8 +53,9 @@ addons:
   github_ops: { enabled: true }
 
 # 심사 85 : 인기투표 15. 인기투표는 트랙 평균 득표의 2배 이상이면 15점입니다(design doc 3.4).
+# 투표가 하나도 없는 트랙은 평균 득표가 0이라 if로 0 분모를 가드합니다(SPEC 부록 C).
 scoring:
-  formula: "0.85 * judge + 15 * sqrt(min(1, votes / (2 * avg_votes)))"
+  formula: "0.85 * judge + if(avg_votes > 0, 15 * sqrt(min(1, votes / (2 * avg_votes))), 0)"
   tie_break: [judge, crit.arch]
 
 submit:

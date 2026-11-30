@@ -179,7 +179,7 @@ describe("V4: formulas", () => {
   });
 
   it("allows popular-vote variables and the popular component only with popular_vote on", () => {
-    expect(only("V4", run({ scoring: { formula: "judge + votes" } }))).toEqual([["error", "scoring.formula", '9번째 글자 근처: "votes"는 쓸 수 없는 변수입니다. 인기투표 add-on이 꺼져 있습니다.']]);
+    expect(only("V4", run({ scoring: { formula: "judge + votes" } }))).toEqual([["error", "scoring.formula", '9번째 글자 근처: "votes"는 인기투표 add-on(popular_vote)이 켜져 있을 때만 쓸 수 있습니다.']]);
     expect(only("V4", run({ scoring: { components: { judge: 0.85, popular: 0.15 } } }))).toEqual([
       ["error", "scoring.components.popular", "popular component는 인기투표 add-on(popular_vote)이 켜져 있을 때만 쓸 수 있습니다."],
     ]);
@@ -196,7 +196,7 @@ describe("V4: formulas", () => {
       },
     };
     expect(only("V4", run(over))).toEqual([
-      ["error", "scoring.formula", '1번째 글자 근처: "crit.x"는 쓸 수 없는 변수입니다. 쓸 수 있는 변수: judge, judges, max_total, crit.y, critmax.y (트랙 a · 부문 s에 적용될 때)'],
+      ["error", "scoring.formula", '1번째 글자 근처: "crit.x"는 쓸 수 없는 변수입니다. "crit.y"을(를) 쓰려고 했나요? (트랙 a · 부문 s에 적용될 때)'],
       ["error", "scoring.overrides[1].tie_break[0]", expect.stringMatching(/"crit\.y"는 쓸 수 없는 변수입니다\..* \(트랙 b에 적용될 때\)$/)],
     ]);
   });

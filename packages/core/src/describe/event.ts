@@ -5,7 +5,7 @@ import { buildEventJson, KIT_VERSION, toCriteria } from "../build/event-json.js"
 import type { ResolvedConfig } from "../config/schema.js";
 import { maxTotal, overrideApplies } from "../runtime/scoring.js";
 import type { Cond, Criterion } from "../runtime/types.js";
-import { roundTo } from "../runtime/util.js";
+import { roundHalfAway } from "../runtime/util.js";
 
 type Scoring = ResolvedConfig["scoring"];
 
@@ -163,7 +163,7 @@ export function leafWeights(criteria: readonly Criterion[], total: number): Leaf
       }
       const max = c.max ?? 0;
       const points = w * max;
-      out.push({ key: c.key, name: c.name, path: [...path, c.key], weight: w, max, max_points: points, share: total > 0 ? roundTo((points / total) * 100, 1) : 0 });
+      out.push({ key: c.key, name: c.name, path: [...path, c.key], weight: w, max, max_points: points, share: total > 0 ? roundHalfAway((points / total) * 100, 1) : 0 });
     }
   };
   walk(criteria, [], 1);

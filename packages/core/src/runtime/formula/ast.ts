@@ -1,94 +1,66 @@
-// Tables of the formula language (design doc 2.2–2.4): operators, functions with their arity, and
-// limits. The node shapes themselves are in ../types.ts. Membership checks go through arrays, never
-// through `key in object`, so names like "constructor" or "__proto__" never match.
+// Tables of the formula language (design doc 2.1–2.4): operators, functions with their arity, limits
+// and the name rule. Node shapes are in ../types.ts. Membership checks go through arrays, never
+// `key in object`, so names like "constructor" or "__proto__" never match.
 import type { BinaryOp, FuncName, UnaryOp } from "../types.js";
 
 export const UNARY_OPS: readonly UnaryOp[] = ["-", "not"];
-
 export const BINARY_OPS: readonly BinaryOp[] = ["+", "-", "*", "/", "^", "<", "<=", ">", ">=", "==", "!=", "and", "or"];
-
-/** Keywords; they cannot be variable or function names. */
+export const COMPARISONS: readonly string[] = ["<", "<=", ">", ">=", "==", "!="];
+/** Keywords; they cannot be names or parts of names. */
 export const RESERVED_WORDS: readonly string[] = ["and", "or", "not"];
 
-/** How many arguments a function takes. `max` is Infinity for the variadic ones. */
+/** How many arguments a function takes. `max` is Infinity for the variadic ones (still at most LIMITS.args). */
 export interface Arity {
   min: number;
   max: number;
 }
 
+const VARIADIC: Arity = { min: 1, max: Infinity };
+const ONE: Arity = { min: 1, max: 1 };
+const THREE: Arity = { min: 3, max: 3 };
+
 /** Functions with their arity, in the order error messages list them. */
 export const FUNCTIONS: Readonly<Record<FuncName, Arity>> = {
-  min: { min: 1, max: Infinity },
-  max: { min: 1, max: Infinity },
-  sum: { min: 1, max: Infinity },
-  avg: { min: 1, max: Infinity },
-  abs: { min: 1, max: 1 },
-  sqrt: { min: 1, max: 1 },
-  round: { min: 1, max: 2 },
-  floor: { min: 1, max: 1 },
-  ceil: { min: 1, max: 1 },
-  clamp: { min: 3, max: 3 },
-  if: { min: 3, max: 3 },
+  min: VARIADIC, max: VARIADIC, sum: VARIADIC, avg: VARIADIC, abs: ONE, sqrt: ONE,
+  round: { min: 1, max: 2 }, floor: ONE, ceil: ONE, clamp: THREE, if: THREE,
 };
-
 export const FUNCTION_NAMES = Object.keys(FUNCTIONS) as FuncName[];
 
-export const LIMITS = {
-  /** Characters of source. */
-  length: 500,
-  /** AST nodes. */
-  nodes: 200,
-  /** AST depth; a lone literal has depth 1. */
-  depth: 32,
-  /** Largest absolute value of a number literal. */
-  number: 1e9,
-  /** round(x, d): d must be an integer literal from 0 to this. */
-  roundDigits: 6,
-} as const;
+/**
+ * length: UTF-16 code units of source; nodes: AST nodes; depth: AST depth (a lone literal has depth 1)
+ * and, while parsing, nesting of brackets, calls and prefix operators; args: arguments of one call;
+ * number: largest absolute value of a number; name: characters of a NAME; roundDigits: the largest d
+ * of round(x, d); exponent: the largest e of a ^ e. Both d and e are integer literals.
+ */
+export const LIMITS = { length: 500, nodes: 200, depth: 32, args: 16, number: 1e9, name: 100, roundDigits: 6, exponent: 4 } as const;
 
-/** NAME of design doc 2.2: an identifier with at most one ".part", e.g. `judge`, `crit.idea`. */
-export const NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?$/;
+/** NAME of design doc 2.2: one to three lower-case ASCII parts joined by ".", e.g. `crit.idea`. */
+export const NAME_RE = /^[a-z_][a-z0-9_]*(?:\.[a-z_][a-z0-9_]*){0,2}$/;
 
-export function isUnaryOp(value: unknown): value is UnaryOp {
-  return typeof value === "string" && UNARY_OPS.indexOf(value as UnaryOp) >= 0;
+/** A name part no formula may use (design doc D3): `__…`, constructor, prototype. */
+export function isForbiddenPart(part: string): boolean {
+  return part.slice(0, 2) === "__" || part === "constructor" || part === "prototype";
 }
 
-export function isBinaryOp(value: unknown): value is BinaryOp {
-  return typeof value === "string" && BINARY_OPS.indexOf(value as BinaryOp) >= 0;
+/** A valid NAME: the pattern, the length, no reserved or forbidden part. */
+export function isName(name: unknown): name is string {
+  if (typeof name !== "string" || name.length > LIMITS.name || !NAME_RE.test(name)) return false;
+  return name.split(".").every((part) => RESERVED_WORDS.indexOf(part) < 0 && !isForbiddenPart(part));
 }
 
 export function isFuncName(value: unknown): value is FuncName {
   return typeof value === "string" && FUNCTION_NAMES.indexOf(value as FuncName) >= 0;
 }
 
-export function isReserved(name: string): boolean {
-  return RESERVED_WORDS.indexOf(name) >= 0;
-}
-
-/** The second argument of round(): an integer number literal from 0 to LIMITS.roundDigits. */
-export function isRoundDigits(node: unknown): boolean {
+/** A number node holding an integer from 0 to `max`: the exponent of ^ and the digits of round(). */
+export function isSmallInt(node: unknown, max: number): boolean {
   if (typeof node !== "object" || node === null) return false;
   const { k, v } = node as { k?: unknown; v?: unknown };
-  return k === "n" && typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= LIMITS.roundDigits;
+  return k === "n" && typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= max;
 }
 
-// Messages the parser and the AST validator share, so a problem reads the same from both.
-
-/** `name` is shown as given, so callers quote it. */
-export function unknownFunctionMessage(name: string): string {
-  return `알 수 없는 함수 ${name}입니다. 쓸 수 있는 함수: ${FUNCTION_NAMES.join(", ")}`;
-}
-
-export function arityMessage(f: FuncName, got: number): string {
+/** "1개", "1개 이상", "1~2개" for arity messages. */
+export function arityText(f: FuncName): string {
   const { min, max } = FUNCTIONS[f];
-  const want = max === Infinity ? `${min}개 이상` : min === max ? `${min}개` : `${min}~${max}개`;
-  return `"${f}" 함수는 인자를 ${want} 받습니다(지금 ${got}개).`;
+  return max === Infinity ? `${min}개 이상` : min === max ? `${min}개` : `${min}~${max}개`;
 }
-
-export const ROUND_DIGITS_MESSAGE = `"round" 함수의 두 번째 인자(자릿수)는 0~${LIMITS.roundDigits} 사이의 정수로 적어야 합니다.`;
-
-export const NUMBER_LIMIT_MESSAGE = `숫자는 절댓값 ${LIMITS.number} 이하만 쓸 수 있습니다.`;
-
-export const NODE_LIMIT_MESSAGE = `식이 너무 복잡합니다. 노드는 ${LIMITS.nodes}개까지 쓸 수 있습니다.`;
-
-export const DEPTH_LIMIT_MESSAGE = `식이 너무 깊게 중첩되어 있습니다. ${LIMITS.depth}단계까지 쓸 수 있습니다.`;
