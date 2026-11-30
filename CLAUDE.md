@@ -22,7 +22,9 @@
 
 - 출판 전에 `npm run release:check`가 통과해야 합니다(SPEC 18.4, REL-5). npm audit 때문에 네트워크가 필요합니다. "아직 없음"과 "사람이 확인" 항목은 출력에 따로 나옵니다.
 - 출판 커밋에서 함께 바꿀 것은 `packages/mcp/package.json`의 version(`npm version X.Y.Z -w packages/mcp --no-git-tag-version`으로 바꾸면 `package-lock.json`도 함께 바뀝니다), 두 README의 `simple-hackathon-ops-mcp@버전`과 "아직 출판 전"·"예정" 문장(`packages/mcp/README.md`의 provenance 문장 포함), `CHANGELOG.md`의 그 버전 머리(날짜)와 "설정 영향"입니다. README의 고정 버전은 `check-package.mjs`가 package.json과 맞는지 봅니다.
-- 출판은 `vX.Y.Z` 태그 push로 `.github/workflows/release.yml`이 합니다. 태그 push와 출판은 소유자 승인이 필요하고 workflow는 GitHub environment `npm`의 승인을 다시 기다립니다. 이 승인은 environment `npm`이 Required reviewers와 함께 이미 있을 때만 걸립니다. 없으면 GitHub가 보호 규칙 없는 `npm` environment를 새로 만들고 승인 없이 출판하므로, 첫 태그 push 전에 소유자가 만들어 두었는지 확인합니다(SPEC Q5).
+- 출판은 `vX.Y.Z` 태그 push로 `.github/workflows/release.yml`이 합니다. 태그 push와 출판은 소유자 승인이 필요하고 workflow는 GitHub environment `npm`의 승인을 다시 기다립니다. environment `npm`은 2026-12-01에 만들어져 있고 Required reviewers는 소유자, 배포 허용은 `v*` 태그뿐입니다. 이 environment를 지우거나 이름을 바꾸면 다음 태그 push 때 GitHub가 보호 규칙 없는 `npm` environment를 새로 만들고 승인 없이 출판하므로 그대로 둡니다(SPEC Q5).
+- workflow는 태그가 가리키는 커밋이 main에 들어 있을 때만 출판합니다. 출판 커밋을 main에 push하고 CI가 통과한 뒤 그 커밋에 태그를 답니다.
+- release 경로는 출판 없이 시험할 수 있습니다. `gh workflow run release.yml --ref main`(또는 Actions 화면의 Run workflow)으로 돌리면 check job이 태그 때와 같이 돌고 dry-run job이 같은 tarball로 `npm publish --dry-run`을 합니다. publish job은 태그 push에서만 돌므로 건너뜁니다. 이미 npm에 있는 버전이면 tarball 복사본을 `X.Y.Z-dryrun.N` 버전으로 바꿔 시험합니다. dry-run 실행은 승인 대상이 아닙니다.
 
 ## 소유자 승인이 필요한 일
 
