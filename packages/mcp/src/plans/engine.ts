@@ -48,6 +48,8 @@ export interface PlanKind<I> {
 }
 
 export const PLAN_TTL_MS = 15 * 60 * 1000;
+/** Wrong confirm codes a plan takes before it is invalidated (SPEC 12.2). */
+export const MAX_WRONG_CODES = 5;
 const key = (c: Change) => `${c.op}|${c.target}`;
 const publicChange = (c: Change) => ({ op: c.op, target: c.target, summary: c.summary });
 
@@ -126,8 +128,19 @@ export async function applyPlan<I>(ctx: Ctx, kind: PlanKind<I>, planId: string, 
   const now = ctx.now?.() ?? new Date();
   if (now.toISOString() > plan.expires_at) throw new UserError(`Plan ${planId} expired at ${plan.expires_at}. Make a new plan.`);
   if (!ctx.approver) {
+    const approve = `${kind.kind}:approve`;
+    const invalidated = () => new UserError(`Plan ${planId} was invalidated after ${MAX_WRONG_CODES} wrong confirm codes. Make a new plan and ask the operator again.`);
+    if (ctx.db.countAudit(plan.id, approve, "invalidated") > 0) throw invalidated();
     if (!confirmCode) throw new UserError("confirm_code is required: this client cannot show the server's approval prompt. Ask the operator first.");
-    if (confirmCode.trim().toUpperCase() !== plan.confirm_code) throw new UserError("confirm_code does not match this plan.");
+    if (confirmCode.trim().toUpperCase() !== plan.confirm_code) {
+      ctx.db.audit({ actor: ctx.actor, tool: approve, plan_id: plan.id, target: null, result: "wrong_code", detail: { via: "confirm_code" } });
+      const wrong = ctx.db.countAudit(plan.id, approve, "wrong_code");
+      if (wrong >= MAX_WRONG_CODES) {
+        ctx.db.audit({ actor: ctx.actor, tool: approve, plan_id: plan.id, target: null, result: "invalidated", detail: { via: "confirm_code", wrong_codes: wrong } });
+        throw invalidated();
+      }
+      throw new UserError(`confirm_code does not match this plan (${MAX_WRONG_CODES - wrong} attempt(s) left before the plan is invalidated).`);
+    }
   }
 
   // Re-plan and require the remaining work to be exactly what was approved.

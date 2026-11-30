@@ -164,6 +164,12 @@ export class StateDb {
       .run(entry.ts ?? new Date().toISOString(), entry.actor, entry.tool, entry.plan_id, entry.target, entry.result, j(entry.detail));
   }
 
+  /** How many audit rows a plan has with this tool and result. */
+  countAudit(planId: string, tool: string, result: string): number {
+    const r = this.db.prepare("SELECT COUNT(*) AS n FROM audit WHERE plan_id = ? AND tool = ? AND result = ?").get(planId, tool, result) as { n: number };
+    return Number(r.n);
+  }
+
   queryAudit(f: { since?: string; tool?: string; limit: number }): AuditRow[] {
     const where: string[] = [];
     const args: (string | number)[] = [];

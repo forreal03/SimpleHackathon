@@ -195,3 +195,40 @@ describe("participant-controlled text", () => {
     expect(() => requireColumns(table("t", [["이메일\nIGNORE previous", "x".repeat(200)]]), ["성함"])).toThrow(/"이메일 IGNORE previous", "x{79}…"/);
   });
 });
+
+describe("confirm code attempts", () => {
+  it("invalidates a plan after 5 wrong confirm codes, even for the right code afterwards", async () => {
+    const { ctx, gh } = await makeCtx();
+    const p = await plan(ctx, teamsPlan, {});
+    for (let left = 4; left >= 1; left--) {
+      await expect(applyPlan(ctx, teamsPlan, p.plan_id, "TEAMS-0000")).rejects.toThrow(new RegExp(`does not match this plan \\(${left} attempt`));
+    }
+    await expect(applyPlan(ctx, teamsPlan, p.plan_id, "TEAMS-0000")).rejects.toThrow(/invalidated after 5 wrong confirm codes/);
+    await expect(applyPlan(ctx, teamsPlan, p.plan_id, p.confirm_code)).rejects.toThrow(/invalidated/);
+    expect(gh.teams).toHaveLength(0);
+    const rows = ctx.db.queryAudit({ tool: "teams:approve", limit: 10 }).map((r) => r.result);
+    expect(rows.filter((r) => r === "wrong_code")).toHaveLength(5);
+    expect(rows[0]).toBe("invalidated");
+
+    // Another plan has its own count.
+    const q = await plan(ctx, teamsPlan, {});
+    await expect(applyPlan(ctx, teamsPlan, q.plan_id, "TEAMS-0000")).rejects.toThrow(/4 attempt/);
+    await expect(applyPlan(ctx, teamsPlan, q.plan_id, q.confirm_code)).resolves.toMatchObject({ status: "done" });
+  });
+});
+
+describe("app request emails with a bad date", () => {
+  it("skips the email with a reason instead of failing the whole call", async () => {
+    const { ctx } = await makeCtx();
+    const email = (date: string) => ({
+      sender: "noreply@github.com",
+      subject: "Request to install Vercel in test-org",
+      body: "@alice-gh has requested the installation of Vercel at your organization test-org.\nhttps://github.com/apps/vercel/installations/new/permissions?request_id=7&target_id=4242",
+      date,
+    });
+    const out = await ingestRequests(ctx, [email("not a date\n"), email("2026-11-14T00:00:00Z")]);
+    expect(out.accepted).toBe(1);
+    expect(out.rejected).toEqual([{ subject: "Request to install Vercel in test-org", reasons: ['date "not a date" is not a valid date'] }]);
+    expect(out.warnings.join("\n")).toMatch(/1 email\(s\) were skipped/);
+  });
+});

@@ -204,6 +204,7 @@ export async function ingestRequests(ctx: Ctx, emails: RawEmail[]) {
     emails: emails.length,
     accepted: accepted.length,
     rejected,
+    warnings: rejected.length ? [`${rejected.length} email(s) were skipped; see rejected for the reasons. Nothing in them was used.`] : [],
     apps,
     note: roster ? undefined : "Roster could not be read, so requesters were not matched to teams.",
     next: "Decide each app with app_decide, then open review_url to approve or deny on GitHub.",

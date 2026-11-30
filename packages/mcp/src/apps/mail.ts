@@ -68,6 +68,9 @@ export function parseInstallRequestEmail(email: RawEmail): ParseResult {
   }
 
   // The subject is the sender's text: it goes back to the model only cleaned up and capped.
+  // A date that does not parse would make received_at throw; skip the email with a reason instead.
+  if (email.date !== undefined && email.date !== "" && Number.isNaN(new Date(email.date).getTime())) reasons.push(`date "${untrusted(email.date, 40)}" is not a valid date`);
+
   if (reasons.length || !s || !b || distinct.size !== 1) return { ok: false, subject: untrusted(subject, 120), reasons };
 
   const link = links[0]!;
