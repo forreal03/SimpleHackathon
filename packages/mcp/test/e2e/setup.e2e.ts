@@ -24,6 +24,14 @@ const listening = (host: string, port: number) =>
     });
     socket.on("error", () => resolve(false));
   });
+/** Whether the listener on 127.0.0.1:port is gone within two seconds (server.close() finishes asynchronously). */
+async function closed(port: number) {
+  for (let i = 0; i < 40; i++) {
+    if (!(await listening("127.0.0.1", port))) return true;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  return false;
+}
 const get = (url: string, headers: Record<string, string> = {}) =>
   new Promise<{ status: number; type: string; body: string }>((resolve, reject) => {
     request(url, { headers }, (res) => {
@@ -129,7 +137,7 @@ describe("setup_wizard action github", () => {
       expect(await done.text()).not.toMatch(/PRIVATE KEY/);
 
       // Used once: the page is gone.
-      expect(await listening("127.0.0.1", port)).toBe(false);
+      expect(await closed(port)).toBe(true);
       expect(JSON.parse(readFileSync(path.join(server.home, "config.json"), "utf8"))).toEqual({ github: { app_id: "12345" } });
       expect(statSync(path.join(server.home, "secrets.env")).mode & 0o777).toBe(0o600);
       const status = await server.call("setup_status");
@@ -153,7 +161,7 @@ describe("setup_wizard action github", () => {
       expect(done.body).toContain("https://github.com/apps/hackathon-ops-example-org/installations/new");
       expect(done.body).not.toMatch(/PRIVATE KEY/);
       expect(conversions).toEqual(["POST /app-manifests/abc/conversions"]);
-      expect(await listening("127.0.0.1", Number(url.port))).toBe(false);
+      expect(await closed(Number(url.port))).toBe(true);
       expect(JSON.parse(readFileSync(path.join(server.home, "config.json"), "utf8")).github).toEqual({ app_id: "9001", slug: "hackathon-ops-example-org", client_id: "Iv1.e2e" });
       expect(existsSync(path.join(server.home, "secrets.env"))).toBe(true);
     } finally {
@@ -174,7 +182,7 @@ describe("setup_wizard action github", () => {
 
       // The 15-minute timer runs on the moved clock and closes the listener; the key form no longer reaches it.
       await time.set(15 * 60_000 + 5_000);
-      expect(await listening("127.0.0.1", Number(url.port))).toBe(false);
+      expect(await closed(Number(url.port))).toBe(true);
       const post = await fetch(`${url.href}key`, { method: "POST", body: new URLSearchParams({ state, app_id: "12345", pem: key }) }).catch(() => null);
       expect(post).toBeNull();
       expect(existsSync(path.join(server.home, "config.json"))).toBe(false);
