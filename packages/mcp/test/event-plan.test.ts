@@ -157,7 +157,7 @@ describe("event_plan and plan_apply", () => {
       }
       const right = await call("plan_apply", { event: EVENT, plan_id: plan.json.plan_id, confirm_code: plan.json.confirm_code });
       expect(right.text).toMatch(/invalidated after 5 wrong confirm codes/);
-      const audit = await call("audit_query", { event: EVENT, tool: "event:approve" });
+      const audit = await call("status", { event: EVENT, section: "audit", tool: "event:approve" });
       expect(audit.json.map((r: { result: string }) => r.result)).toContain("invalidated");
     } finally {
       restore();
@@ -187,13 +187,13 @@ describe("event_plan and plan_apply", () => {
     }
   });
 
-  it("sends plans of the 0.2.0 tools back to their own apply tools", async () => {
+  it("applies plans of every kind and refuses unknown kinds", async () => {
     const { call, restore } = await connectTo(home);
     try {
       const db = await openState(path.join(home, "events", EVENT));
       db.insertPlan({
         id: "pln_old",
-        kind: "teams",
+        kind: "nonsense",
         input: {},
         changes: [],
         changes_hash: "x",
@@ -205,7 +205,7 @@ describe("event_plan and plan_apply", () => {
       });
       const res = await call("plan_apply", { event: EVENT, plan_id: "pln_old", confirm_code: "TEAMS-1234" });
       expect(res.isError).toBe(true);
-      expect(res.text).toMatch(/teams plan\. Apply it with teams_apply/);
+      expect(res.text).toMatch(/has an unknown kind "nonsense"/);
     } finally {
       restore();
     }

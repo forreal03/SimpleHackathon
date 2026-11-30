@@ -35,7 +35,7 @@ export const reviewersPlan: PlanKind<ReviewersInput, ReviewersOp> = {
   async compute(ctx, input) {
     const { gh, ev, db } = ctx;
     const rows = db.reviewers();
-    if (rows.length === 0) throw new UserError("No mentors or judges are registered. Add them with reviewer_set first.");
+    if (rows.length === 0) throw new UserError("No mentors or judges are registered. Add them with repos_plan action reviewer_set first.");
     const repos = await discoverRepos(ctx);
     const members = new Set((await gh.listOrgMembers()).map((m) => m.toLowerCase()));
     const managed = new Set(rows.map((r) => r.login.toLowerCase()));
@@ -44,7 +44,7 @@ export const reviewersPlan: PlanKind<ReviewersInput, ReviewersOp> = {
     // A registered reviewer who has since joined a team must not keep cross-team access.
     const active = (input.action === "sync" ? rows.filter((r) => r.active) : []).filter((r) => {
       const conflict = participantConflict(r, playing.get(r.login.toLowerCase()));
-      if (conflict) warnings.push(`Skipped: ${conflict} Fix it with reviewer_set or reviewer_remove.`);
+      if (conflict) warnings.push(`Skipped: ${conflict} Fix it with repos_plan action reviewer_set or reviewer_remove.`);
       return !conflict;
     });
 
@@ -161,7 +161,7 @@ export async function reviewerSet(
   return {
     saved: row,
     sees: scope === "all" ? "every private event repo (read only)" : `private repos of team(s) ${teams.join(", ")} (read only)`,
-    next: "Nothing changed on GitHub yet. Run reviewers_plan with action sync, then reviewers_apply.",
+    next: "Nothing changed on GitHub yet. Run repos_plan with action reviewers (mode sync), then plan_apply.",
   };
 }
 
@@ -171,7 +171,7 @@ export async function reviewerRemove(ctx: Ctx, a: { github_login: string }) {
   if (!row) throw new UserError(`@${a.github_login} is not registered.`);
   ctx.db.upsertReviewer({ ...row, active: false });
   ctx.db.audit({ actor: ctx.actor, tool: "reviewer_remove", plan_id: null, target: `user:${row.login}`, result: "ok", detail: null });
-  return { removed: row.login, next: "Run reviewers_plan with action sync to take their access away on GitHub." };
+  return { removed: row.login, next: "Run repos_plan with action reviewers (mode sync) to take their access away on GitHub." };
 }
 
 export function reviewersRegistry(ctx: Ctx) {

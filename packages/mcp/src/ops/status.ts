@@ -49,6 +49,8 @@ export interface NextStep {
   message: string;
   /** Tool to run, when there is one. */
   tool: string | null;
+  /** The tool's action, when it has several. */
+  action?: string;
   track?: string;
   deadline?: string | null;
   count?: number;
@@ -260,7 +262,7 @@ export async function statusReport(ctx: Ctx, input: { html?: boolean } = {}) {
       teams: nos,
       message: `@${login} is on teams ${nos.join(", ")}.`,
       why: "They can read and push to every one of those repos.",
-      fix: "Move them to one team with team_move_member and fix the sheet.",
+      fix: "Move them to one team with teams_plan action move_member and fix the sheet.",
     });
     for (const r of rows) if (nos.includes(r.team_no) && !r.issues.includes("in_several_teams")) r.issues.push("in_several_teams");
   }
@@ -308,8 +310,9 @@ export async function statusReport(ctx: Ctx, input: { html?: boolean } = {}) {
         track: t.track,
         deadline: t.deadline,
         count: t.repos - t.locked,
-        tool: "repos_freeze",
-        message: `${t.track}: deadline ${t.deadline} has passed but ${t.repos - t.locked} repo(s) are still writable. Run repos_freeze.`,
+        tool: "repos_plan",
+        action: "freeze",
+        message: `${t.track}: deadline ${t.deadline} has passed but ${t.repos - t.locked} repo(s) are still writable. Run repos_plan action freeze.`,
       });
     } else if (t.phase !== "after_deadline" && t.deadline && t.minutes_to_deadline !== null && t.minutes_to_deadline * 60_000 < SOON_MS) {
       next.push({
@@ -317,16 +320,17 @@ export async function statusReport(ctx: Ctx, input: { html?: boolean } = {}) {
         track: t.track,
         deadline: t.deadline,
         minutes_left: t.minutes_to_deadline,
-        tool: "repos_freeze",
-        message: `${t.track}: deadline ${t.deadline} is ${t.minutes_to_deadline} minutes away. Prepare repos_freeze (plan first).`,
+        tool: "repos_plan",
+        action: "freeze",
+        message: `${t.track}: deadline ${t.deadline} is ${t.minutes_to_deadline} minutes away. Prepare repos_plan action freeze (it only plans).`,
       });
     }
   }
   if (org.members_can_create_repositories) {
-    next.push({ kind: "members_create_repos", tool: "org_settings_plan", message: "Members can create repos in the org (public ones too). Turn it off with org_settings_plan." });
+    next.push({ kind: "members_create_repos", tool: "repos_plan", action: "org_settings", message: "Members can create repos in the org (public ones too). Turn it off with repos_plan action org_settings." });
   }
   if (undecided.length) {
-    next.push({ kind: "undecided_apps", apps: undecided, tool: "app_decide", message: `App requests without a recorded decision: ${undecided.join(", ")} (app_review, then app_decide).` });
+    next.push({ kind: "undecided_apps", apps: undecided, tool: "apps_review_plan", action: "decide", message: `App requests without a recorded decision: ${undecided.join(", ")} (apps_review_plan action review, then action decide).` });
   }
   if (writingApps.length) {
     next.push({
@@ -337,7 +341,7 @@ export async function statusReport(ctx: Ctx, input: { html?: boolean } = {}) {
     });
   }
   if (!reviewers.length) {
-    next.push({ kind: "no_reviewers", tool: "reviewer_set", deadline: cfg.reviewers.expires_at ?? null, message: "No mentors or judges registered. Add them with reviewer_set, then reviewers_plan." });
+    next.push({ kind: "no_reviewers", tool: "repos_plan", action: "reviewer_set", deadline: cfg.reviewers.expires_at ?? null, message: "No mentors or judges registered. Add them with repos_plan action reviewer_set, then action reviewers." });
   }
 
   const leadersOk = rows.filter((r) => r.team && r.maintainers.length === 1 && !r.issues.includes("leader_without_repo_access")).length;

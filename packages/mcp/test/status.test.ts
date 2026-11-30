@@ -97,7 +97,7 @@ describe("status_report", () => {
     const r = await statusReport(ctx);
     expect(r.teams.find((t) => t.team_no === "03")!.locked).toBe(true);
     expect(r.issues.some((i) => i.kind === "leader_without_repo_access")).toBe(false);
-    expect(r.next.find((n) => n.kind === "deadline_passed_unlocked")).toMatchObject({ track: "hackathon", count: 1, tool: "repos_freeze" });
+    expect(r.next.find((n) => n.kind === "deadline_passed_unlocked")).toMatchObject({ track: "hackathon", count: 1, tool: "repos_plan", action: "freeze" });
   });
 
   it("marks plans that ran out of time as expired", async () => {

@@ -1373,7 +1373,7 @@ Apple Human Interface Guidelines의 원칙 중 이 사이트에 맞는 것은 �
 - 적용은 단계별 체크포인트를 남겨 중간에 끊기면 이어서 할 수 있습니다. GitHub와 Apps Script 호출이 많으면 묶음으로 나눕니다(호스팅 환경의 도구 호출 한도 240초를 넘지 않게).
 - **사람 승인의 보장.** 확인 코드는 모델에게도 보이므로 보안 경계가 아닙니다. 실수 방지 장치입니다. 실제 사람 승인은 `plan_apply`에 `destructiveHint`와 `_meta['anthropic/requiresUserInteraction'] = true`를 붙여 클라이언트가 매번 권한 프롬프트를 띄우게 해서 보장합니다. 자동 승인 모드(dontAsk 등)에서는 이 보장이 약해진다고 문서에 경고합니다.
 - **서버가 직접 묻는 승인(2026-12-01, 0.2.0부터).** 권한 프롬프트는 클라이언트 설정("항상 허용", 자동 승인 모드)에 따라 사라지므로 서버가 사람에게 직접 묻는 길을 먼저 씁니다. 클라이언트가 form elicitation을 지원하면 계획 결과에 확인 코드를 싣지 않고, 적용 도구가 계획을 다시 계산해 남은 변경이 같은지 본 뒤 elicitation으로 바뀔 내용과 경고를 사람에게 보여 주고 승인을 받습니다. elicitation 창은 클라이언트가 사람에게 띄우고 모델은 답할 수 없으므로 이 경로에서는 승인이 보안 경계가 됩니다. 거절, 취소, 오류는 모두 적용하지 않음으로 다루고 "사람이 거절했거나 창이 표시되지 않았을 수 있음"이라고 돌려줍니다(MCP-11). 클라이언트가 elicitation을 지원하지 않으면 확인 코드를 계획 결과에 싣는 방식으로 돌아갑니다. 이때는 서버가 사람의 승인을 확인하지 못했다는 사실을 계획 결과, 적용 결과, 감사 기록에 남깁니다. 한 계획에 틀린 확인 코드가 5번 들어오면 그 계획은 무효가 되어 맞는 코드로도 적용할 수 없고 무효가 된 사실이 감사 기록에 남습니다. 운영자는 계획을 새로 만듭니다. 어느 쪽이든 적용 도구에는 `destructiveHint`와 `_meta['anthropic/requiresUserInteraction'] = true`를 함께 붙입니다.
-- **0.2.0의 도구 이름.** 계획과 적용이 한 도구인 0.1.0 도구(`repos_freeze`, `team_move_member`, `event_close`)는 `*_plan`·`*_apply`로 나누지 않고 같은 규칙을 따릅니다. 나누면 클라이언트 권한이 따로 걸리지만 승인은 이제 elicitation이 맡고, 도구가 셋 늘고 0.1.0 사용자의 도구 이름이 바뀌며, v0.5에서는 어차피 `plan_apply` 하나로 합치기 때문입니다(12.4). 마감을 끄거나 지우거나 앞당기는 `schedule_set`은 늦은 push 판정을 없애거나 public 전환 차단(15.1, GH-6)을 일찍 풀 수 있으므로 같은 계획 → 승인 → 적용을 거칩니다. 마감을 미루거나 새로 정하는 변경과 준비 기간, 시작 시각 변경은 지금처럼 바로 씁니다.
+- **0.2.0의 도구 이름.** 계획과 적용이 한 도구인 0.1.0 도구(`repos_freeze`, `team_move_member`, `event_close`)는 `*_plan`·`*_apply`로 나누지 않고 같은 규칙을 따릅니다. 나누면 클라이언트 권한이 따로 걸리지만 승인은 이제 elicitation이 맡고, 도구가 셋 늘고 0.1.0 사용자의 도구 이름이 바뀌며, v0.5에서는 어차피 `plan_apply` 하나로 합치기 때문입니다(12.4). 마감을 끄거나 지우거나 앞당기는 `schedule_set`은 늦은 push 판정을 없애거나 public 전환 차단(15.1, GH-6)을 일찍 풀 수 있으므로 같은 계획 → 승인 → 적용을 거칩니다. 마감을 미루거나 새로 정하는 변경과 준비 기간, 시작 시각 변경은 지금처럼 바로 씁니다. 0.3.0에서는 이 도구들도 계획만 만들고 적용은 `plan_apply`가 합니다(12.4).
 - add-on 켜기, 운영진 역할 변경, 권한이 늘어나는 백엔드 업그레이드, 결과 공개는 계획 안에서 **높은 영향 섹션**으로 따로 보입니다.
 
 ### 12.3 출력 규칙
@@ -1407,6 +1407,8 @@ Apple Human Interface Guidelines의 원칙 중 이 사이트에 맞는 것은 �
 | `status_report`(0.2.0에서 더함) | `status` |
 
 0.1.0 사용자를 위해 한 minor 버전 동안 옛 도구 이름을 새 도구로 안내합니다(REL-3). 옛 이름마다 안내 도구를 남기면 도구 수가 MCP-1과 설명 길이 한도(MCP-7)를 넘으므로 옛 이름 도구는 남기지 않고 옛 이름 → 새 이름 표를 서버 instructions, README, CHANGELOG에 둡니다. 모델은 instructions를 읽고 새 도구를 고릅니다(Q17, 2026-12-01).
+
+**0.3.0의 도구 12개(2026-12-01).** 0.3.0은 위 표의 이전 가운데 지금 기능으로 할 수 있는 만큼만 합니다. 도구는 `setup_wizard`, `doctor`, `status`, `event_get`, `event_plan`, `participants_plan`, `teams_plan`, `repos_plan`, `repo_activity`, `apps_review_plan`, `privacy_plan`, `plan_apply`입니다. 한 도구가 여러 일을 하면 계획·설정 도구는 `action`, 읽기 도구는 `section`으로 고르고 빼면 기본 일을 합니다. 각 호출은 고른 일의 0.2.0 입력 모양으로 다시 검사하고 그 일의 인자가 아닌 값은 오류로 돌려줍니다. 백엔드 시트가 생기기 전이라 명단 도구는 폐지하지 않고 M3까지 이렇게 둡니다. `event_init`과 `roster_source_set`은 `setup_wizard`의 action `init`(기본)과 `roster_source`, `roster_sources`는 `doctor`의 section `roster`, `roster_sync`는 `teams_plan`의 action `roster_sync`입니다. `reviewer_set`·`reviewer_remove`·`reviewers_plan`은 `judging_plan`이 생기기 전까지 `repos_plan`의 action으로 두고 `reviewers_plan`의 `action` 인자는 선택자와 겹치므로 `mode`로 바꿉니다. 계획과 적용이 한 도구였던 `repos_freeze`, `team_move_member`, `event_close`, `schedule_set`은 계획만 만들고 적용은 모두 `plan_apply`가 하므로 사람 승인 표시는 `plan_apply`에만 붙습니다. `apps_review_plan`과 `repo_activity`는 add-on 도구지만 서버 하나가 여러 대회를 다루므로 0.3.0에서는 늘 등록합니다.
 
 ---
 

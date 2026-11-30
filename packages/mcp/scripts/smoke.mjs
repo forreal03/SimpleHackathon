@@ -11,16 +11,12 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PACKAGE_VERSION = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).version;
-// The 0.1.0 tool surface plus status_report (SPEC 12.4) and the 0.3.0 scoring-engine tools added so far
-// (SPEC 17, M2). Change it together with the tools.
-const EXPECTED_TOOLS = 36;
+// The SPEC 12.4 tool surface (0.3.0): the 0.2.0 tools merged into these, picked by action or section.
+// Change it together with the tools.
+const EXPECTED_TOOLS = 12;
 const EXPECTED_TOOL_NAMES = [
-  "event_get", "event_plan", "plan_apply", "event_init", "org_check", "org_settings_plan", "org_settings_apply", "schedule_get", "schedule_set",
-  "roster_source_set", "roster_sources", "roster_sync", "github_handles_check", "teams_list", "teams_plan",
-  "teams_apply", "team_move_member", "repos_plan", "repos_apply", "repos_freeze", "repos_visibility_plan",
-  "repos_visibility_apply", "repos_activity", "reviewer_set", "reviewer_remove", "reviewers_list",
-  "reviewers_plan", "reviewers_apply", "apps_list", "app_review", "app_decide", "apps_drift",
-  "app_requests_ingest", "audit_query", "event_close", "status_report",
+  "setup_wizard", "doctor", "status", "event_get", "event_plan", "participants_plan", "teams_plan", "repos_plan",
+  "repo_activity", "apps_review_plan", "privacy_plan", "plan_apply",
 ];
 if (new Set(EXPECTED_TOOL_NAMES).size !== EXPECTED_TOOLS) throw new Error("EXPECTED_TOOL_NAMES does not hold EXPECTED_TOOLS names");
 // The isolated copy gets what npm publishes (scripts/check-package.mjs has the full list) and nothing else.
@@ -68,21 +64,21 @@ async function smoke(entry, { cwd, env = process.env, print = () => {} }) {
     const noSchema = tools.filter((t) => t.inputSchema?.type !== "object").map((t) => t.name);
     expect(noSchema.length === 0, `tools without an object inputSchema: ${noSchema.join(", ")}`);
 
-    const init = await call("event_init", { event_id: "smoke-test", org: "some-org" });
-    log(`event_init: ${init.isError ? "ERROR " + init.text : `${JSON.parse(init.text).status}, valid=${JSON.parse(init.text).valid}`}`);
-    expect(!init.isError && JSON.parse(init.text).status === "created", "event_init did not create the event");
+    const init = await call("setup_wizard", { event_id: "smoke-test", org: "some-org" });
+    log(`setup_wizard: ${init.isError ? "ERROR " + init.text : `${JSON.parse(init.text).status}, valid=${JSON.parse(init.text).valid}`}`);
+    expect(!init.isError && JSON.parse(init.text).status === "created", "setup_wizard did not create the event");
 
     // Fill the placeholder sheet link the way an operator would.
     const yamlFile = path.join(home, "events", "smoke-test", "event.yaml");
     writeFileSync(yamlFile, readFileSync(yamlFile, "utf8").replace("<id>", "1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789"));
 
-    const again = await call("event_init", { event_id: "smoke-test", org: "some-org" });
-    log(`event_init again: ${again.isError ? "ERROR " + again.text : `${JSON.parse(again.text).status}, valid=${JSON.parse(again.text).valid}`}`);
-    expect(!again.isError && JSON.parse(again.text).valid === true, "event_init again did not find a valid event.yaml");
+    const again = await call("setup_wizard", { event_id: "smoke-test", org: "some-org" });
+    log(`setup_wizard again: ${again.isError ? "ERROR " + again.text : `${JSON.parse(again.text).status}, valid=${JSON.parse(again.text).valid}`}`);
+    expect(!again.isError && JSON.parse(again.text).valid === true, "setup_wizard again did not find a valid event.yaml");
 
-    const audit = await call("audit_query", { event: "smoke-test" });
-    log(`audit_query: ${audit.isError ? "ERROR " + audit.text : `${JSON.parse(audit.text).length} rows`}`);
-    expect(!audit.isError && JSON.parse(audit.text).length === 0, "audit_query failed or returned rows for a new event");
+    const audit = await call("status", { event: "smoke-test", section: "audit" });
+    log(`status section audit: ${audit.isError ? "ERROR " + audit.text : `${JSON.parse(audit.text).length} rows`}`);
+    expect(!audit.isError && JSON.parse(audit.text).length === 0, "status section audit failed or returned rows for a new event");
 
     // core inside the bundle: the reference example (presets come from dist/presets, the profile from home).
     cpSync(path.join(root, "..", "..", "examples", "reference-2track"), home, { recursive: true });
@@ -109,13 +105,13 @@ async function smoke(entry, { cwd, env = process.env, print = () => {} }) {
     expect(!planned.isError && plan.plan_id && plan.info.target.revision === 1, "event_plan did not plan revision 1 of the reference example");
     expect(top?.id === "03" && top?.score === 80.99, "event_plan's trial did not give team 03 the golden score 80.99");
 
-    const badId = await call("audit_query", { event: "../etc" });
+    const badId = await call("status", { event: "../etc", section: "audit" });
     log(`path traversal refused: ${badId.isError}`);
-    expect(badId.isError, "audit_query accepted ../etc");
+    expect(badId.isError, "status section audit accepted ../etc");
 
-    const noCreds = await call("org_check", { event: "smoke-test" });
-    log(`org_check without credentials: ${noCreds.isError ? noCreds.text.split("\n")[0] : "unexpectedly ok"}`);
-    expect(noCreds.isError, "org_check ran without credentials");
+    const noCreds = await call("doctor", { event: "smoke-test" });
+    log(`doctor without credentials: ${noCreds.isError ? noCreds.text.split("\n")[0] : "unexpectedly ok"}`);
+    expect(noCreds.isError, "doctor ran without credentials");
     // Node 22 prints this warning when node:sqlite loads (Node 24.15+ and 26 do not). src/index.ts hides it by
     // loading node:sqlite only after its filter is set, so a bundle that hoisted the import would print it
     // here on Node 22. scripts/check-package.mjs checks the import itself on every Node version.

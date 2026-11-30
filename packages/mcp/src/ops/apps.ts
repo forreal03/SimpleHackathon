@@ -116,7 +116,7 @@ export async function decideApp(ctx: Ctx, args: { app_slug: string; verdict: "ap
             'Choose "Only select repositories", never "All repositories".',
             teams.length ? `Select only: ${teams.map((t) => t.repo).join(", ")}.` : "Select only the requesting team's repo.",
             "Check the permission list on that page matches this review.",
-            "Run apps_drift afterwards.",
+            "Run apps_review_plan action drift afterwards.",
           ]
         : ["Open the link and choose Deny (or just ignore the request).", "Tell the team why and suggest an alternative."],
   };
@@ -207,6 +207,6 @@ export async function ingestRequests(ctx: Ctx, emails: RawEmail[]) {
     warnings: rejected.length ? [`${rejected.length} email(s) were skipped; see rejected for the reasons. Nothing in them was used.`] : [],
     apps,
     note: roster ? undefined : "Roster could not be read, so requesters were not matched to teams.",
-    next: "Decide each app with app_decide, then open review_url to approve or deny on GitHub.",
+    next: "Decide each app with apps_review_plan action decide, then open review_url to approve or deny on GitHub.",
   };
 }

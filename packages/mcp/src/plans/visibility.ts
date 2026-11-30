@@ -69,7 +69,7 @@ export const visibilityPlan: PlanKind<VisibilityInput, VisibilityOp> = {
       if (running.length) {
         throw new UserError(
           `Track ${running.map(([k, d]) => `${k} (${d ? `deadline ${d}` : "no deadline set or deadline checks off, so it may still be running"})`).join(", ")} is still running; its teams could read these repos once public. ` +
-            "Wait for that deadline (set one with schedule_set if it has none), or pass allow_while_running if that is intended.",
+            "Wait for that deadline (set one with event_plan action schedule if it has none), or pass allow_while_running if that is intended.",
         );
       }
     }
@@ -126,7 +126,7 @@ export const visibilityPlan: PlanKind<VisibilityInput, VisibilityOp> = {
     if (notDue.length) {
       warnings.push(
         `${notDue.length} repo(s) left private because their deadline has not passed or is unknown: ${notDue.map((n) => `${n.repo} (${n.deadline ?? "no deadline: checks off or not set"})`).join(", ")}. ` +
-          "Set the deadline with schedule_set, or pass allow_while_running to switch them anyway.",
+          "Set the deadline with event_plan action schedule, or pass allow_while_running to switch them anyway.",
       );
     }
     if (input.visibility === "public") {

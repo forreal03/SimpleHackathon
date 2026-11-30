@@ -12,7 +12,7 @@ export async function strictRoster(ctx: Ctx): Promise<Roster> {
   const errors = roster.problems.filter((p) => p.severity === "error");
   if (errors.length) {
     throw new UserError(
-      "The roster has errors. Fix the sheet and run roster_sync until it reports none:\n" +
+      "The roster has errors. Fix the sheet and run teams_plan action roster_sync until it reports none:\n" +
         errors.map((e) => `  - [${e.kind}] ${e.message}${e.people?.length ? ` (${e.people.join(", ")})` : ""}`).join("\n"),
     );
   }

@@ -102,7 +102,7 @@ export const EventConfigSchema = z.object({
       readme_required_sections: [],
     }),
 
-  /** Mentors and judges are registered with reviewer_set; this only holds the policy around them. */
+  /** Mentors and judges are registered with repos_plan action reviewer_set; this only holds the policy around them. */
   reviewers: z
     .object({
       /** Reviewers only ever get read access. Anything else is rejected at load time. */

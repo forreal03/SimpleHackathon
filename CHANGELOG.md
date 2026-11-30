@@ -13,10 +13,9 @@ npm 패키지 [`simple-hackathon-ops-mcp`](https://www.npmjs.com/package/simple-
 - 판정 엔진(core: 설정 검사, 점수, 순위, 상 배분)이 MCP 번들에 들어갑니다(SPEC 17 M2). 패키지는 그대로 런타임 의존성이 없는 파일 하나이고 core의 preset 파일 네 개가 `dist/presets/`에 함께 나갑니다.
 - `event_get`을 더합니다. `events/<대회>/event.yaml`을 v2 설정(`schema: 2`)으로 읽어 검사 결과(규칙 ID, 경로, 문구)와 계산된 보기를 돌려줍니다. 보기에는 트랙·부문마다 리프 기준의 실효 비중과 만점, 최종 점수 식이나 가중합, 동점 규칙, 부문 규칙, 일정 타임라인, 켠 add-on이 있습니다. 읽기 전용이고 GitHub을 부르지 않습니다.
 - `event_plan`을 더합니다. 설정 파일을 새 revision으로 반영하는 계획을 만들고 반영본과의 차이를 JSON Patch로 보여 줍니다. 검사 오류가 있으면 계획을 만들지 않습니다. `sample`에 팀, 심사위원별 원점수, 득표를 주면 새 설정으로 팀별 점수·순위·상을 계산하고 반영본 설정과 비교해 달라진 팀을 보여 줍니다. 표본의 팀·심사위원은 id로만 받고 이메일은 받지 않습니다.
-- `plan_apply`를 더합니다. `event_plan`의 계획을 0.2.0과 같은 승인 흐름(elicitation, 확인 코드 5회 제한, 감사 기록, 15분 만료, 그사이 파일이나 반영본이 바뀌면 거절)으로 적용합니다. 대회 시트와 참가자 사이트가 생기기 전까지 반영본은 대회 폴더의 `applied/_config.json`과 `applied/event.json`이고 둘을 같은 revision으로 씁니다. 0.2.0 도구의 계획은 지금처럼 각자의 적용 도구로 적용합니다.
+- `plan_apply`를 더합니다. `event_plan`의 계획을 0.2.0과 같은 승인 흐름(elicitation, 확인 코드 5회 제한, 감사 기록, 15분 만료, 그사이 파일이나 반영본이 바뀌면 거절)으로 적용합니다. 대회 시트와 참가자 사이트가 생기기 전까지 반영본은 대회 폴더의 `applied/_config.json`과 `applied/event.json`이고 둘을 같은 revision으로 씁니다. 아래 도구 정리로 `plan_apply`는 모든 계획의 적용 도구가 됩니다.
 - 0.1.0 형식의 `event.yaml`은 0.2.0 GitHub 도구가 그대로 읽습니다. `event_get`·`event_plan`은 그 파일을 읽지 않고 형식이 다르다는 진단(`V010_FORMAT`) 하나만 돌려줍니다.
-- `audit_query`가 대회 폴더의 감사 기록만 읽어 v2 설정 대회에서도 동작합니다.
-- 도구가 36개가 됩니다. 0.2.0의 33개는 이름과 인자가 그대로입니다. 출판 전에 SPEC 12.4대로 기본 도구를 20개 이하로 합칩니다.
+- 감사 기록 조회(0.2.0의 `audit_query`, 이제 `status`의 section audit)가 대회 폴더의 감사 기록만 읽어 v2 설정 대회에서도 동작합니다.
 - 점수 식이 SPEC 7.3의 규칙을 따릅니다(SPEC 7.6 #1–#4). `^`는 지수로 0부터 4까지의 정수만 받고 `a^2^2`나 괄호 없는 `-a^2`는 오류이며, 이름은 영문 소문자로 세 마디(`screening.crit.idea`)까지 쓰고 함수 인자는 16개까지입니다. 기준 key도 영문 소문자로 시작해야 합니다(V3). 0으로 나누기와 음수의 제곱근은 지금처럼 0으로 계산하지만 이제 시뮬레이션의 팀 경고에 `DIV0: 최종 점수 식에서 …($.b.a[1])`처럼 코드와 식 안의 위치가 남습니다. 반올림은 부동소수 오차를 15자리로 정리한 뒤 하므로 `round(0.03 * 7.5, 2)`가 0.22가 아니라 0.23입니다. 식 오류에는 코드(`F_POW_CHAIN` 등)가 붙고 오타에는 가까운 이름을 제안합니다("jduge" → "judge").
 - 조건과 부문이 SPEC 7.1을 따릅니다(SPEC 7.6 #5–#7). 정규식 조건 `matches`는 없앴고 설정에 남아 있으면 V24 오류입니다. 질문의 `pattern`·`regex`도 V24 오류이고 형식 검사는 text 질문의 `format`(`digits`, `alnum`, `email`, `url`, `github_login`)으로 합니다. 조건은 true·false 값과 Google 계정 도메인 `hosted_domain`을 읽고 `domain_in`은 하위 도메인까지 맞습니다(`kim@cs.example.ac.kr`은 `example.ac.kr`에 맞음). 조건은 중첩 16단계, 조건 100개, 목록 200개, 글자 값 200자까지 적을 수 있습니다. 부문의 `team_rule`에 `no_member`, `{ at_least: k }`, `{ at_most: k }`, `{ ratio: x }`, `{ pick: { by, order } }`를 더하고 트랙에 `division_as_of`(기본 `team_lock`)와 `unit`(기본 `team`)을 더합니다. 팀원이 없는 팀은 어떤 규칙도 만족하지 않습니다. 공개 `event.json`의 부문 규칙 키는 `teamRule`에서 `team_rule`로 바뀝니다.
 - 검사 규칙 V16, V21, V23을 더합니다(SPEC 6.4). V16은 `pick`이 single·number·date가 아닌 질문을 읽으면 오류, 트랙의 마지막 부문이 모든 팀을 받지 않으면 경고, 부문을 팀 잠금 때 고정하는데 잠금 시각이 없으면 정보를 냅니다. V21은 주민등록번호를 받는 것으로 보이는 질문을 오류로, 여권번호 같은 다른 고유식별정보를 경고로 알립니다. V23은 공개 `event.json`에 이메일이나 비밀 모양 문자열이 있으면 오류를 냅니다(공개 문의처 `site.contact`는 예외). 조건에 메일 주소를 적은 것은 지금까지 V15 경고였고 이제 V23 오류입니다. 예제 `company-internal`은 마지막 부문(정직원)을 조건 없이 두고 부문을 첫 최종 제출 때 고정합니다.
@@ -34,8 +33,34 @@ npm 패키지 [`simple-hackathon-ops-mcp`](https://www.npmjs.com/package/simple-
 - `event_plan`의 `sample`이 팀의 지원 상(`teams[].opt_ins`)과 상 결정(`manual_award`, `vacate`)을 받습니다. 동점 순서 결정(`tie_order`)은 순위 묶음이나 상의 pool(`*`, `<트랙>`, `<트랙>/<부문>`)을 `pool`로 적고 그 등수의 팀을 모두 적어야 합니다.
 - 검사 규칙 V18과 V19를 더합니다(SPEC 6.4). V19는 상의 트랙·부문이 없거나 필요한 add-on이 꺼져 있거나 식 상에 `formula`가 없거나 운영진 지정상에 사다리를 적었거나 배타 묶음이 없는 상을 가리키거나 한 사다리에 성격이 다른 상이 섞이면 오류입니다. 사다리에서 등수가 거꾸로 가거나 트랙 상금표와 `prizes`를 함께 쓰거나 사다리 없이 성격이 같고 등수만 다른 상이 둘 이상이면(`PRIZE_LADDER_HINT`) 경고입니다. V18은 만점이 다른 루브릭의 팀을 함께 순위 매기는 상에 `max_total`을 쓰는 공통 척도식이 없으면 경고합니다. 식으로 주는 상의 식은 V4가 컴파일합니다.
 - 0.1.0 설정을 v2로 옮기는 변환이 생깁니다(SPEC CFG-8, 계약서 11.6). core CLI `simple-hackathon migrate <event.yaml> --from 0.1.0 --out <폴더>`는 `<폴더>/events/<id>/event.yaml`을 쓰고(이미 있으면 덮어쓰지 않음) `event_get`은 0.1.0 파일에 같은 변환본(`migration`)과 채워야 할 항목(`MIGRATE_TODO`)을 함께 돌려줍니다. 트랙 템플릿 저장소와 쓰기 간격은 `addons.github_ops`(`templates`, `write_delay_ms`, 1000 미만이면 1000으로 올림)로, 준비 기간과 늦은 push 점검은 `addons.integrity_check`(`prep`, `late_push`)로, 팀 인원은 트랙의 `team_size`로 갑니다. 대회 이름은 0.1.0에 없어 대회 id를 임시로 넣습니다. 이 add-on 옵션은 공개 `event.json`에 실리지 않습니다.
-- GitHub 도구가 v2 `event.yaml`도 읽습니다(MCP 설정 일원화). `addons.github_ops`가 켜져 있어야 하고 대회 시트가 생기는 M3(0.4.0)까지 `roster` 섹션을 v2 설정에 그대로 둡니다. 트랙 key는 v2 트랙 id이고 트랙 이름은 별칭으로도 맞춥니다. v2에서는 마감 전 공개 전환 막기를 끌 수 없어 GitHub 도구가 보는 마감은 늘 켜져 있습니다. `schedule_set`은 v2 파일이면 `schedule.main.start`, `schedule.main.submit_deadline`, `tracks.<id>.submit_deadline`, `addons.integrity_check`에 씁니다.
+- GitHub 도구가 v2 `event.yaml`도 읽습니다(MCP 설정 일원화). `addons.github_ops`가 켜져 있어야 하고 대회 시트가 생기는 M3(0.4.0)까지 `roster` 섹션을 v2 설정에 그대로 둡니다. 트랙 key는 v2 트랙 id이고 트랙 이름은 별칭으로도 맞춥니다. v2에서는 마감 전 공개 전환 막기를 끌 수 없어 GitHub 도구가 보는 마감은 늘 켜져 있습니다. 일정 변경(`event_plan`의 action schedule)은 v2 파일이면 `schedule.main.start`, `schedule.main.submit_deadline`, `tracks.<id>.submit_deadline`, `addons.integrity_check`에 씁니다.
 - add-on 목록이 계약서 9.2를 따릅니다(SPEC 7.6 #11). `team_board`는 `team_finder`(팀원 모집 게시판)로 바뀌고 `notices`(공지)와 심사위원 배정은 add-on이 아니라 기본 기능이며 `slide_preview`, `track_moves`, `mentor_queue`, `check_in`은 없어졌습니다. `upload`, `mail`, `integrity_check`, `apps_review`를 더하고 `rsvp_waitlist`, `checkin`, `gallery`는 beta로 켤 수 있으며 `ranked_judging`, `peer_vote`, `ai_score_input`, `certificates`, `guardian_consent`, `expo_tables`는 준비 중입니다. `integrity_check`와 `apps_review`는 `github_ops`가 켜져 있어야 합니다(V14). preset은 add-on을 켤 수 없습니다(V14, SPEC 7.6 #12). 예제 `company-internal`은 `notices` 대신 `award_show`를 켭니다.
+- 도구를 SPEC 12.4대로 12개로 합칩니다(MCP-1, 0.2.0의 33개와 개발 중에 더한 `event_get`, `event_plan`, `plan_apply`). 한 도구가 여러 일을 하면 `action`(계획·설정)이나 `section`(읽기)으로 고르고 빼면 기본 일을 합니다. 그 일의 인자가 아닌 값을 주면 어느 인자가 맞지 않는지 알려 주는 오류가 납니다. 적용은 모두 `plan_apply` 하나가 하므로 `*_apply` 도구가 없어지고 계획과 적용이 한 도구였던 `repos_freeze`, `team_move_member`, `event_close`, `schedule_set`은 계획만 만듭니다(`plan_id`·`confirm_code` 인자가 없어짐). 사람 승인 표시(`anthropic/requiresUserInteraction`)는 `plan_apply`에만 붙습니다. `reviewers_plan`의 `action`(sync, revoke_all)은 `repos_plan`(action reviewers)의 `mode`가 됩니다. `status`의 다음 할 일(`next`)은 도구 이름과 함께 `action`을 돌려줍니다. 옛 이름의 도구는 남기지 않으므로 0.2.0 이름으로 부르면 "도구 없음" 오류가 납니다(SPEC 19.4 Q17). 서버 instructions와 MCP README에도 같은 표가 있습니다.
+
+  | 0.2.0 | 0.3.0 |
+  | --- | --- |
+  | `event_init` | `setup_wizard`(action init, 기본) |
+  | `roster_source_set` | `setup_wizard`(action roster_source) |
+  | `org_check` | `doctor` |
+  | `roster_sources` | `doctor`(section roster) |
+  | `status_report` | `status` |
+  | `teams_list` | `status`(section teams) |
+  | `reviewers_list` | `status`(section github) |
+  | `audit_query` | `status`(section audit) |
+  | `schedule_get` | `event_get`(section schedule) |
+  | `schedule_set` | `event_plan`(action schedule) |
+  | `github_handles_check` | `participants_plan` |
+  | `roster_sync` | `teams_plan`(action roster_sync) |
+  | `team_move_member` | `teams_plan`(action move_member) |
+  | `org_settings_plan` | `repos_plan`(action org_settings) |
+  | `repos_freeze` | `repos_plan`(action freeze) |
+  | `repos_visibility_plan` | `repos_plan`(action visibility) |
+  | `reviewers_plan` | `repos_plan`(action reviewers, `action` 인자는 `mode`로) |
+  | `reviewer_set`, `reviewer_remove` | `repos_plan`(action reviewer_set, reviewer_remove) |
+  | `repos_activity` | `repo_activity` |
+  | `apps_list`, `app_review`, `app_decide`, `apps_drift`, `app_requests_ingest` | `apps_review_plan`(action list(기본), review, decide, drift, ingest) |
+  | `event_close` | `privacy_plan` |
+  | `org_settings_apply`, `teams_apply`, `repos_apply`, `repos_visibility_apply`, `reviewers_apply`, 두 단계 도구에 `plan_id`를 주던 두 번째 호출 | `plan_apply` |
 
 ## 0.2.0 (2026-12-01)
 

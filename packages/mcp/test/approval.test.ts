@@ -11,7 +11,7 @@ import { applyPlan, createPlan, type Approval } from "../src/plans/engine.js";
 import { teamsPlan } from "../src/plans/teams.js";
 import { liftedDeadlines } from "../src/ops/schedule.js";
 import { parseEventYaml } from "../src/config/load.js";
-import { createServer } from "../src/server.js";
+import { createServer, OLD_TOOL_NAMES } from "../src/server.js";
 import { EVENT_YAML, makeCtx } from "./helpers.js";
 
 type Planned = { plan_id: string; confirm_code?: string; approval: string; approval_note?: string; next: string };
@@ -135,21 +135,20 @@ describe("the server's tools", () => {
     return file;
   }
 
-  it("marks every tool that can apply as needing a person", async () => {
+  it("has one apply tool, and only it needs a person", async () => {
     const { client } = await connect(null);
     const { tools } = await client.listTools();
-    const marked = tools.filter((t) => t._meta?.["anthropic/requiresUserInteraction"] === true).map((t) => t.name).sort();
-    expect(marked).toEqual(
-      ["event_close", "org_settings_apply", "plan_apply", "repos_apply", "repos_freeze", "repos_visibility_apply", "reviewers_apply", "schedule_set", "team_move_member", "teams_apply"].sort(),
-    );
+    const marked = tools.filter((t) => t._meta?.["anthropic/requiresUserInteraction"] === true).map((t) => t.name);
+    expect(marked).toEqual(["plan_apply"]);
+    expect(tools.find((t) => t.name === "plan_apply")!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true });
   });
 
-  it("asks the person through elicitation in a two-phase tool", async () => {
+  it("asks the person through elicitation when plan_apply applies a privacy_plan", async () => {
     const { call, prompts } = await connect("approve");
     newEvent("approve-yes");
-    const plan = await call("event_close", { event: "approve-yes" });
+    const plan = await call("privacy_plan", { event: "approve-yes" });
     expect(plan.json.confirm_code).toBeUndefined();
-    const done = await call("event_close", { event: "approve-yes", plan_id: plan.json.plan_id });
+    const done = await call("plan_apply", { event: "approve-yes", plan_id: plan.json.plan_id });
     expect(done.json).toMatchObject({ status: "done", approval: "operator_prompt" });
     expect(prompts).toHaveLength(1);
     expect(prompts[0]).toContain("event_close");
@@ -158,8 +157,8 @@ describe("the server's tools", () => {
   it("does not apply when the person declines", async () => {
     const { call } = await connect("decline");
     newEvent("approve-no");
-    const plan = await call("event_close", { event: "approve-no" });
-    const res = await call("event_close", { event: "approve-no", plan_id: plan.json.plan_id });
+    const plan = await call("privacy_plan", { event: "approve-no" });
+    const res = await call("plan_apply", { event: "approve-no", plan_id: plan.json.plan_id });
     expect(res.isError).toBe(true);
     expect(res.text).toMatch(/Not applied/);
   });
@@ -167,25 +166,47 @@ describe("the server's tools", () => {
   it("falls back to the confirm code and says so", async () => {
     const { call } = await connect(null);
     newEvent("approve-code");
-    const plan = await call("event_close", { event: "approve-code" });
+    const plan = await call("privacy_plan", { event: "approve-code" });
     expect(plan.json).toMatchObject({ approval: "confirm_code_unverified" });
-    const done = await call("event_close", { event: "approve-code", plan_id: plan.json.plan_id, confirm_code: plan.json.confirm_code });
+    const done = await call("plan_apply", { event: "approve-code", plan_id: plan.json.plan_id, confirm_code: plan.json.confirm_code });
     expect(done.json).toMatchObject({ status: "done", approval: "confirm_code_unverified" });
   });
 
-  it("plans schedule_set when it turns a deadline off, and writes later deadlines right away", async () => {
+  it("plans event_plan action schedule when it turns a deadline off, and writes later deadlines right away", async () => {
     const { call } = await connect(null);
     const file = newEvent("approve-schedule");
-    const later = await call("schedule_set", { event: "approve-schedule", freeze_enabled: true, freeze_at: "2030-01-01 10:00" });
+    const later = await call("event_plan", { event: "approve-schedule", action: "schedule", freeze_enabled: true, freeze_at: "2030-01-01 10:00" });
     expect(later.json.changed).toContain("schedule.freeze_at = 2030-01-01T10:00:00+09:00");
 
-    const off = await call("schedule_set", { event: "approve-schedule", freeze_enabled: false });
+    const off = await call("event_plan", { event: "approve-schedule", action: "schedule", freeze_enabled: false });
     expect(off.json.plan_id).toMatch(/^pln_/);
     expect(off.json.warnings.join("\n")).toMatch(/going public is refused for those repos and for every other track/);
     expect(readFileSync(file, "utf8")).not.toMatch(/freeze_enabled: false/);
 
-    const applied = await call("schedule_set", { event: "approve-schedule", plan_id: off.json.plan_id, confirm_code: off.json.confirm_code });
+    const applied = await call("plan_apply", { event: "approve-schedule", plan_id: off.json.plan_id, confirm_code: off.json.confirm_code });
     expect(applied.json).toMatchObject({ status: "done" });
     expect(readFileSync(file, "utf8")).toMatch(/freeze_enabled: false/);
+  });
+
+  it("checks each call against the chosen action and names arguments that do not belong", async () => {
+    const { call } = await connect(null);
+    newEvent("surface-args");
+    const stray = await call("event_plan", { event: "surface-args", freeze_enabled: false });
+    expect(stray.isError).toBe(true);
+    expect(stray.text).toMatch(/freeze_enabled does not apply to event_plan without action/);
+    const missing = await call("teams_plan", { event: "surface-args", action: "move_member" });
+    expect(missing.isError).toBe(true);
+    expect(missing.text).toMatch(/login/);
+  });
+
+  it("lists every 0.2.0 tool name in the instructions", async () => {
+    const { client } = await connect(null);
+    const instructions = client.getInstructions() ?? "";
+    for (const old of Object.keys(OLD_TOOL_NAMES)) if (!old.endsWith("_apply")) expect(instructions, old).toContain(old);
+    expect(instructions).toContain("every *_apply");
+    expect(instructions.length).toBeLessThanOrEqual(4096);
+    const { tools } = await client.listTools();
+    expect(tools.length).toBeLessThanOrEqual(20);
+    for (const { tool } of Object.values(OLD_TOOL_NAMES)) expect(tools.map((t) => t.name)).toContain(tool);
   });
 });

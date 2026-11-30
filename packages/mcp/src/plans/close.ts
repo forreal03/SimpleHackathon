@@ -7,7 +7,7 @@ export const closePlan: PlanKind<Record<string, never>> = {
 
   async compute(ctx) {
     const counts = ctx.db.personalDataCounts();
-    const frozen = counts.freeze_snapshot_rows > 0 ? ["Saved pre-freeze permissions are deleted too, so repos still frozen cannot be unfrozen with repos_freeze afterwards."] : [];
+    const frozen = counts.freeze_snapshot_rows > 0 ? ["Saved pre-freeze permissions are deleted too, so repos still frozen cannot be unfrozen with repos_plan action freeze afterwards."] : [];
     return {
       changes: [
         {

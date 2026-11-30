@@ -80,7 +80,7 @@ export const reposPlan: PlanKind<{ team_nos?: string[] }, ReposOp> = {
       }
 
       if (!ghTeam) {
-        warnings.push(`GitHub team ${team.team_name} does not exist yet; its access to ${name} is not planned. Run teams_apply, then repos_plan again.`);
+        warnings.push(`GitHub team ${team.team_name} does not exist yet; its access to ${name} is not planned. Apply the teams_plan first, then run repos_plan again.`);
       } else {
         const current = repo ? await gh.getTeamRepoPermission(ghTeam.slug, name) : null;
         if (current !== cfg.repo.member_permission) {

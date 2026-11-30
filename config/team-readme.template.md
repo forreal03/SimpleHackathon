@@ -1,6 +1,6 @@
 <!--
   Put this README in each track's template repository.
-  Judges read it on the public repo after the deadline. repos_visibility_plan warns about empty sections.
+  Judges read it on the public repo after the deadline. repos_plan action visibility warns about empty sections.
 -->
 
 # 팀 이름 / 프로젝트 이름

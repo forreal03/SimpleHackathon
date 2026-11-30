@@ -117,9 +117,9 @@ export const freezePlan: PlanKind<FreezeInput, FreezeOp> = {
       // Base permission applies to every member on every repo; a freeze cannot lower it.
       const base = (await gh.getOrg()).default_repository_permission;
       if (base === "write" || base === "admin") {
-        warnings.push(`Org base permission is "${base}": every member can still push to every repo after this lock. Set it to "none" with org_settings_plan.`);
+        warnings.push(`Org base permission is "${base}": every member can still push to every repo after this lock. Set it to "none" with repos_plan action org_settings.`);
       } else if (base === "read") {
-        warnings.push('Org base permission is "read": every member can read every team\'s repo. Set it to "none" with org_settings_plan.');
+        warnings.push('Org base permission is "read": every member can read every team\'s repo. Set it to "none" with repos_plan action org_settings.');
       }
       if (!input.archive) {
         try {
@@ -131,7 +131,7 @@ export const freezePlan: PlanKind<FreezeInput, FreezeOp> = {
           if (writers.length) {
             warnings.push(
               `Installed apps can still write after this lock: ${writers.join("; ")}. Only archiving (archive=true) stops them; ` +
-                "or remove the team repos from those apps on GitHub. The submission tag and repos_activity show anything they push.",
+                "or remove the team repos from those apps on GitHub. The submission tag and repo_activity show anything they push.",
             );
           }
         } catch (e) {

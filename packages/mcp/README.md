@@ -67,7 +67,7 @@ GitHub → Settings → Developer settings → GitHub Apps → New GitHub App
   | 범위 | 권한 | 쓰는 곳 |
   | --- | --- | --- |
   | Organization → Members | Read and write | 팀 생성, 초대, 팀 배정 |
-  | Organization → Administration | Read-only (`org_settings_apply`를 쓰려면 Read and write) | 설치된 앱 목록, org 설정 |
+  | Organization → Administration | Read-only (org 설정 계획을 적용하려면 Read and write) | 설치된 앱 목록, org 설정 |
   | Repository → Administration | Read and write | repo 생성, 팀·협업자 권한, ruleset, 공개 전환, 보관 |
   | Repository → Contents | Read and write | 제출 태그, README·파일 목록·커밋 읽기 |
   | Repository → Metadata | Read-only | 기본 |
@@ -86,19 +86,19 @@ MCP 서버 자체는 org에 등록하지 않습니다. 서버는 운영진 PC에
 
 ### 3. 명단: 로컬 CSV 또는 구글 시트
 
-명단을 어디에 둘지는 대회마다 고릅니다. `event_init`에서 정하거나, 나중에 `roster_source_set`으로 바꿉니다.
+명단을 어디에 둘지는 대회마다 고릅니다. `setup_wizard`(action init)에서 정하거나, 나중에 `setup_wizard`(action roster_source)로 바꿉니다.
 
 | 방식 | 언제 | 준비 |
 | --- | --- | --- |
-| `local` | 명단을 파일로 받았거나 클라우드 설정 없이 쓰고 싶을 때 | `roster_source_set(local)`이 대회 폴더에 헤더가 들어간 `participants.csv`, `assignment.csv`를 만들어 줍니다. 채우기만 하면 됩니다. |
+| `local` | 명단을 파일로 받았거나 클라우드 설정 없이 쓰고 싶을 때 | `setup_wizard`(action roster_source, source local)가 대회 폴더에 헤더가 들어간 `participants.csv`, `assignment.csv`를 만들어 줍니다. 채우기만 하면 됩니다. |
 | `google_sheets` | [신청 폼](../forms)이 쓰는 시트를 바로 읽을 때 | 아래 Google 인증 |
 
 `event.yaml`의 `roster.spreadsheet`에 Drive나 브라우저에서 복사한 시트 링크를 그대로 넣습니다.
-`roster_sources` 툴이 그 시트의 탭과 열을 읽어 설정과 무엇이 다른지와 누구에게 공유해야 하는지 알려 줍니다.
+`doctor`(section roster)가 그 시트의 탭과 열을 읽어 설정과 무엇이 다른지와 누구에게 공유해야 하는지 알려 줍니다.
 
 서버가 시트를 읽는 방법은 둘 중 하나입니다(둘 다 읽기 전용 `spreadsheets.readonly`).
 
-- **서비스 계정(권장)**: Google Cloud 프로젝트에서 Google Sheets API를 켜고 서비스 계정 JSON 키를 받아 `GOOGLE_APPLICATION_CREDENTIALS`에 지정합니다. 시트를 그 서비스 계정 이메일(`roster_sources`가 알려 줌)에 뷰어로 공유합니다.
+- **서비스 계정(권장)**: Google Cloud 프로젝트에서 Google Sheets API를 켜고 서비스 계정 JSON 키를 받아 `GOOGLE_APPLICATION_CREDENTIALS`에 지정합니다. 시트를 그 서비스 계정 이메일(`doctor` section roster가 알려 줌)에 뷰어로 공유합니다.
 - **내 구글 계정**: gcloud CLI로 한 번 로그인하면 공유 없이 내가 열 수 있는 시트를 읽습니다.
 
   ```bash
@@ -146,7 +146,7 @@ claude mcp add simple-hackathon-ops --scope user \
 
 ## 대회 설정
 
-"새 대회 만들어줘: event_id `my-hack-2027`, org `MyHack2027`, 명단은 로컬로"라고 하면 `event_init`이
+"새 대회 만들어줘: event_id `my-hack-2027`, org `MyHack2027`, 명단은 로컬로"라고 하면 `setup_wizard`가
 [config/event.example.yaml](../../config/event.example.yaml)을 복사해 `<HACKATHON_OPS_HOME>/events/my-hack-2027/event.yaml`을 만듭니다.
 
 핵심 항목:
@@ -156,14 +156,14 @@ claude mcp add simple-hackathon-ops --scope user \
 | `github.org` | 대회용 org. 대회마다 새 org를 권합니다(새 org는 OAuth 앱 접근 제한이 기본으로 켜져 있음). |
 | `github.team_name` | `Team{team_no}` → Team01. 트랙끼리 번호가 겹치면 `Team{team_no}{track_id}` → Team01H |
 | `github.leader_team_role` | 조장의 팀 역할. 기본 `maintainer`(자기 팀에 org 멤버를 추가하고 팀 이름을 바꿀 수 있음), 또는 `member` |
-| `roster.source` | `local`(CSV 파일) 또는 `google_sheets`. `roster_source_set`으로 바꿉니다. |
+| `roster.source` | `local`(CSV 파일) 또는 `google_sheets`. `setup_wizard`(action roster_source)로 바꿉니다. |
 | `roster.*_tab`, `columns` | 시트 탭 이름과 열 이름 매핑. 열 이름이 다르면 여기만 고칩니다. |
 | `tracks` | 트랙 ID, 템플릿 repo, 시트에 적히는 별칭(`해커톤`, `구현과제`), 트랙에 속한 팀 번호(`teams: ["01-10"]`), 트랙별 마감(`freeze_at`) |
 | `repo` | 공개 범위, 팀·조장 권한, ruleset, topics, 공개 전 확인할 README 섹션 |
-| `reviewers` | 멘토·심사위원 권한 만료 시각(사람은 `reviewer_set` 툴로 등록) |
-| `schedule` | 시작 시각, 준비 기간(켜기/끄기 + 시작일), 마감(켜기/끄기 + 시각). 트랙마다 마감을 따로 켜고 끄거나 시각을 바꿀 수 있습니다. `schedule_set` 툴로 바꾸면 이 파일에 저장됩니다. |
+| `reviewers` | 멘토·심사위원 권한 만료 시각(사람은 `repos_plan`(action reviewer_set)으로 등록) |
+| `schedule` | 시작 시각, 준비 기간(켜기/끄기 + 시작일), 마감(켜기/끄기 + 시각). 트랙마다 마감을 따로 켜고 끄거나 시각을 바꿀 수 있습니다. `event_plan`(action schedule)으로 바꾸면 이 파일에 저장됩니다. |
 
-앱 정책은 모든 대회가 같이 쓰는 `<HACKATHON_OPS_HOME>/policies/app-policy.yaml`입니다(처음 `event_init` 때 [config/app-policy.yaml](../../config/app-policy.yaml)에서 복사).
+앱 정책은 모든 대회가 같이 쓰는 `<HACKATHON_OPS_HOME>/policies/app-policy.yaml`입니다(처음 `setup_wizard` 때 [config/app-policy.yaml](../../config/app-policy.yaml)에서 복사).
 
 ### 명단에 필요한 탭(파일)
 
@@ -184,40 +184,40 @@ claude mcp add simple-hackathon-ops --scope user \
 
 ## 판정 엔진
 
-0.3.0(아직 출판 전)에 들어갈 기능입니다. npm의 0.2.0에는 없고 저장소에서 빌드한 서버로 써 볼 수 있습니다. 이 도구들은 `events/<대회>/event.yaml`을 v2 설정(`schema: 2`, [`examples/reference-2track`](../../examples/reference-2track) 참고)으로 읽습니다. 프로필은 `<HACKATHON_OPS_HOME>/profiles/`에서, preset은 패키지 안에서 찾습니다. 위의 GitHub 도구는 아직 0.1.0 형식의 `event.yaml`을 읽으므로 한 대회 폴더에서 두 쪽을 함께 쓰는 일은 0.1.0 설정 변환이 들어간 뒤에 됩니다.
+0.3.0(아직 출판 전)에 들어갈 기능입니다. npm의 0.2.0에는 없고 저장소에서 빌드한 서버로 써 볼 수 있습니다. 이 도구들은 `events/<대회>/event.yaml`을 v2 설정(`schema: 2`, [`examples/reference-2track`](../../examples/reference-2track) 참고)으로 읽습니다. 프로필은 `<HACKATHON_OPS_HOME>/profiles/`에서, preset은 패키지 안에서 찾습니다. GitHub 도구도 v2 설정을 읽습니다. 이때는 `addons.github_ops`를 켜고 0.4.0까지는 MCP 전용 `roster` 섹션에 명단 위치를 적습니다. 0.1.0 형식의 `event.yaml`도 GitHub 도구는 그대로 읽고 `event_get`이 v2로 옮긴 결과를 보여 줍니다. 파일로 옮기려면 `simple-hackathon migrate <event.yaml> --from 0.1.0 --out <폴더>`를 씁니다.
 
 | 툴 | 하는 일 |
 | --- | --- |
 | `event_get` | 설정을 검사하고 트랙·부문별 기준의 실효 비중과 만점, 점수 식, 동점 규칙, 부문 규칙, 일정, 켠 add-on을 보여 줍니다. 읽기 전용입니다. |
 | `event_plan` | 설정 파일과 반영본의 차이(JSON Patch)로 계획을 만듭니다. `sample`에 팀, 심사위원별 원점수, 득표를 주면 새 설정으로 점수·순위·상을 계산하고 반영본 설정과 비교합니다. 아무것도 바꾸지 않습니다. |
-| `plan_apply` | `event_plan`의 계획을 위 "안전장치"의 승인 흐름으로 적용합니다. 대회 시트와 참가자 사이트가 생기기 전까지는 대회 폴더의 `applied/_config.json`과 `applied/event.json`을 같은 revision으로 씁니다. |
+| `plan_apply` | 모든 계획을 위 "안전장치"의 승인 흐름으로 적용합니다. `event_plan`의 계획은 대회 시트와 참가자 사이트가 생기기 전까지 대회 폴더의 `applied/_config.json`과 `applied/event.json`을 같은 revision으로 씁니다. |
 
-`sample`의 팀과 심사위원은 이름이나 이메일이 아니라 id(영문자, 숫자, `_`, `-`)로 적습니다. 채점된 심사위원이 없는 팀과 상 경계의 동점은 지금 엔진의 규칙대로 계산하고 결과의 `engine_notes`에 그 규칙을 적습니다.
+`sample`의 팀과 심사위원은 이름이나 이메일이 아니라 id(영문자, 숫자, `_`, `-`)로 적습니다. 미채점 팀, 제출하지 않은 팀, 상 경계의 동점은 SPEC 7.4의 규칙대로 다루고 결과의 `blocking`과 `publishable`이 공개를 막는 이유를 알려 줍니다. 동점 순서, 수동 상, 빈 상은 `sample.decisions`로 정해 볼 수 있습니다.
 
 ## 대회 흐름
 
 | 시점 | 말하기 예시 | 툴 |
 | --- | --- | --- |
-| 준비 | "org 설정 점검해줘" | `org_check` |
-| 준비 | "멤버 repo 생성 꺼줘", "2FA 강제하면 누가 빠져?" | `org_settings_plan` → `org_settings_apply` |
-| 준비 | "명단은 로컬 CSV로 할게" / "명단은 이 시트로: <링크>" | `roster_source_set` |
-| 준비 | "시트 연결 확인해줘" | `roster_sources` |
-| 준비 | "명단 확인해줘" | `roster_sync`(문제가 0이 될 때까지), `github_handles_check` |
-| 대회 전 | "팀 만들고 초대해줘" | `teams_plan` → 확인 → `teams_apply` |
-| 대회 전 | "팀별 repo 만들어줘" | `repos_plan` → `repos_apply` |
-| 대회 전 | "@mentor를 3팀 멘토로 등록해줘" | `reviewer_set`(담당 팀) → `reviewers_plan(sync)` → `reviewers_apply`, 사람별 repo 링크 반환 |
-| 언제나 | "멘토가 다른 팀도 보게 해줘", "심사위원이 repo 봐야 해" | `reviewer_set(scope: all)` → `reviewers_plan(sync)` (private repo에만 읽기 권한) |
-| 대회 중 | "앱 요청 확인해줘" | 메일 검색 → `app_requests_ingest` → `app_decide` → 메일 링크로 승인 |
-| 대회 중 | "앱 상태 점검" | `apps_list`, `apps_drift` |
-| 마감 | "전체 잠가줘" / "해커톤 트랙만 잠가줘" | `repos_freeze` / `repos_freeze(track)` → 확인 → 같은 툴에 plan_id |
-| 마감 | "마감 이후 push 있었는지 봐줘" | `repos_activity` |
-| 언제나 | "준비 기간 11/4부터 허용해줘", "해커톤 트랙 마감 11/14 11시로 미뤄줘", "구현과제는 마감 판정 꺼줘" | `schedule_set` (확인은 `schedule_get`) |
-| 마감 | "공개로 바꿔줘" | `repos_visibility_plan(public)` → `repos_visibility_apply` |
-| 심사 후 | "보관하고 멘토 권한 회수" | `repos_freeze(archive)`, `reviewers_plan(revoke_all)` |
-| 필요하면 | "잠금 풀어줘" | `repos_freeze(unfreeze)` — 저장해 둔 권한 그대로 복원 |
-| 종료 | "개인정보 정리" | `event_close` |
-| 언제나 | "기록 보여줘" | `audit_query`, `repos_activity`, `teams_list` |
-| 언제나 | "지금 상황 어때?", "조장 다 올라갔어?", "현황판 만들어줘" | `status_report` (읽기 전용, 명단 없이 동작). `html: true`면 대회 폴더에 `status.html` 현황판을 만듭니다 |
+| 준비 | "org 설정 점검해줘" | `doctor` |
+| 준비 | "멤버 repo 생성 꺼줘", "2FA 강제하면 누가 빠져?" | `repos_plan`(action org_settings) → `plan_apply` |
+| 준비 | "명단은 로컬 CSV로 할게" / "명단은 이 시트로: <링크>" | `setup_wizard`(action roster_source) |
+| 준비 | "시트 연결 확인해줘" | `doctor`(section roster) |
+| 준비 | "명단 확인해줘" | `teams_plan`(action roster_sync, 문제가 0이 될 때까지), `participants_plan` |
+| 대회 전 | "팀 만들고 초대해줘" | `teams_plan` → 확인 → `plan_apply` |
+| 대회 전 | "팀별 repo 만들어줘" | `repos_plan` → `plan_apply` |
+| 대회 전 | "@mentor를 3팀 멘토로 등록해줘" | `repos_plan`(action reviewer_set, 담당 팀) → `repos_plan`(action reviewers, mode sync) → `plan_apply`, 사람별 repo 링크 반환 |
+| 언제나 | "멘토가 다른 팀도 보게 해줘", "심사위원이 repo 봐야 해" | `repos_plan`(action reviewer_set, scope all) → `repos_plan`(action reviewers, mode sync) (private repo에만 읽기 권한) |
+| 대회 중 | "앱 요청 확인해줘" | 메일 검색 → `apps_review_plan`(action ingest) → `apps_review_plan`(action decide) → 메일 링크로 승인 |
+| 대회 중 | "앱 상태 점검" | `apps_review_plan`(action list, drift) |
+| 마감 | "전체 잠가줘" / "해커톤 트랙만 잠가줘" | `repos_plan`(action freeze) / `repos_plan`(action freeze, track) → 확인 → `plan_apply` |
+| 마감 | "마감 이후 push 있었는지 봐줘" | `repo_activity` |
+| 언제나 | "준비 기간 11/4부터 허용해줘", "해커톤 트랙 마감 11/14 11시로 미뤄줘", "구현과제는 마감 판정 꺼줘" | `event_plan`(action schedule) (확인은 `event_get`(section schedule)) |
+| 마감 | "공개로 바꿔줘" | `repos_plan`(action visibility, public) → `plan_apply` |
+| 심사 후 | "보관하고 멘토 권한 회수" | `repos_plan`(action freeze, archive), `repos_plan`(action reviewers, mode revoke_all) |
+| 필요하면 | "잠금 풀어줘" | `repos_plan`(action freeze, unfreeze) — 저장해 둔 권한 그대로 복원 |
+| 종료 | "개인정보 정리" | `privacy_plan` → `plan_apply` |
+| 언제나 | "기록 보여줘" | `status`(section audit, teams), `repo_activity` |
+| 언제나 | "지금 상황 어때?", "조장 다 올라갔어?", "현황판 만들어줘" | `status` (읽기 전용, 명단 없이 동작). `html: true`면 대회 폴더에 `status.html` 현황판을 만듭니다 |
 | 준비 (0.3.0 출판 전) | "심사 기준 비중이랑 일정 보여줘" | `event_get` (v2 설정) |
 | 준비·심사 전 (0.3.0 출판 전) | "점수 식을 이렇게 바꾸면 순위가 어떻게 돼? 지난번 점수표로 계산해 봐" | `event.yaml` 수정 → `event_plan(sample)` → 확인 → `plan_apply` |
 
@@ -232,7 +232,7 @@ GitHub에는 org에 들어온 앱 설치 요청을 읽는 API가 없습니다. �
 ```
 
 Gmail 커넥터가 연결된 클라이언트에서 "앱 요청 확인해줘"라고 하면 Claude가
-`from:noreply@github.com subject:"Request to install"` 메일을 찾아 원문을 `app_requests_ingest`에 넘깁니다.
+`from:noreply@github.com subject:"Request to install"` 메일을 찾아 원문을 `apps_review_plan`(action ingest)에 넘깁니다.
 서버에는 메일 권한이 없습니다. 메일함 전체 읽기 권한을 서버에 주지 않기 위해서입니다.
 
 판정 기준(가장 위험한 권한 하나로 결정):
@@ -246,14 +246,43 @@ Gmail 커넥터가 연결된 클라이언트에서 "앱 요청 확인해줘"라�
 
 `allow` 목록의 앱은 한 단계 낮게 봅니다(reject는 그대로). 승인할 때는 항상 "Only select repositories"에서 요청한 팀 repo만 고릅니다.
 
+## 0.2.0 도구 이름
+
+0.3.0(아직 출판 전)부터 도구는 12개입니다(SPEC 12.4). 0.2.0의 도구 33개를 일의 종류대로 묶었고 한 도구가 여러 일을 하면 `action`(계획·설정)이나 `section`(읽기)으로 고릅니다. 빼면 기본 일을 합니다. 계획과 적용이 한 도구였던 `repos_freeze`, `team_move_member`, `event_close`, `schedule_set`도 이제 계획만 만들고 적용은 모두 `plan_apply`가 합니다. 옛 이름의 도구는 남기지 않으므로 0.2.0 이름으로 부르면 "도구 없음" 오류가 납니다. 서버 instructions에도 같은 표가 있어 모델이 새 이름을 고릅니다.
+
+| 0.2.0 | 0.3.0 |
+| --- | --- |
+| `event_init` | `setup_wizard`(action init, 기본) |
+| `roster_source_set` | `setup_wizard`(action roster_source) |
+| `org_check` | `doctor` |
+| `roster_sources` | `doctor`(section roster) |
+| `status_report` | `status` |
+| `teams_list` | `status`(section teams) |
+| `reviewers_list` | `status`(section github) |
+| `audit_query` | `status`(section audit) |
+| `schedule_get` | `event_get`(section schedule) |
+| `schedule_set` | `event_plan`(action schedule) |
+| `github_handles_check` | `participants_plan` |
+| `roster_sync` | `teams_plan`(action roster_sync) |
+| `team_move_member` | `teams_plan`(action move_member) |
+| `org_settings_plan` | `repos_plan`(action org_settings) |
+| `repos_freeze` | `repos_plan`(action freeze) |
+| `repos_visibility_plan` | `repos_plan`(action visibility) |
+| `reviewers_plan` | `repos_plan`(action reviewers). 그 도구의 `action`(sync, revoke_all)은 `mode`가 됩니다 |
+| `reviewer_set`, `reviewer_remove` | `repos_plan`(action reviewer_set, reviewer_remove) |
+| `repos_activity` | `repo_activity` |
+| `apps_list`, `app_review`, `app_decide`, `apps_drift`, `app_requests_ingest` | `apps_review_plan`(action list(기본), review, decide, drift, ingest) |
+| `event_close` | `privacy_plan` |
+| `org_settings_apply`, `teams_apply`, `repos_apply`, `repos_visibility_apply`, `reviewers_apply`, 두 단계 도구에 `plan_id`를 주던 두 번째 호출 | `plan_apply` |
+
 ## 알아 둘 점
 
-- **2FA 강제**: GitHub API로는 켜고 끌 수 없어 사람이 설정 화면에서 바꿉니다. 켜는 순간 2FA가 없는 멤버와 협업자는 org에서 **빠집니다**. `org_settings_plan`에 `require_two_factor: true`를 주면 빠질 사람 목록과 설정 링크를 보여 줍니다. 참가자를 초대하기 전에 정하세요.
+- **2FA 강제**: GitHub API로는 켜고 끌 수 없어 사람이 설정 화면에서 바꿉니다. 켜는 순간 2FA가 없는 멤버와 협업자는 org에서 **빠집니다**. `repos_plan`(action org_settings)에 `require_two_factor: true`를 주면 빠질 사람 목록과 설정 링크를 보여 줍니다. 참가자를 초대하기 전에 정하세요.
 - **Rulesets**: 무료 org의 private repo에는 ruleset을 걸 수 없습니다. 이 경우 자동으로 건너뛰고 경고만 남깁니다.
 - **잠금의 한계**: org owner는 GitHub 규칙상 모든 repo에 admin이라 잠가도 push할 수 있고 설치된 앱도 push할 수 있습니다. 제출 태그가 마감 시점의 코드를 표시합니다. 완전히 막으려면 보관(archive)합니다.
 - **잠금 대상 찾기**: 잠금·공개·활동 점검·멘토 권한은 명단 없이 `repo.name_pattern`(예: `team{team_no}`)으로 GitHub에서 팀 repo를 찾고 트랙은 `tracks.<트랙>.teams` 범위로 정합니다.
-- **준비 기간과 마감 토글**: 준비 기간을 켜면 `prep_from`부터 시작 전까지의 커밋은 정상으로 보고 그보다 이른 커밋만 짚습니다(시작일 없이 켜면 시작 전 커밋 전부 허용). 마감을 끄면 그 트랙은 마감 이후 push를 판정하지 않지만 잠금은 그대로 할 수 있습니다. 마감 전에 잠그면 경고가 나옵니다. 마감이 꺼져 있거나 없는 트랙은 마감이 지났는지 알 수 없어 public 전환을 막고, 그런 트랙이 하나라도 있으면 다른 트랙의 public 전환도 막습니다. 그래도 공개하려면 `allow_while_running`을 줍니다. 마감을 끄거나 지우거나 앞당기는 `schedule_set`은 바로 쓰지 않고 계획을 돌려주며 사람이 승인한 뒤 `plan_id`로 다시 불러야 저장됩니다. 늦은 push 판정과 public 전환 시점이 바뀌는 변경이기 때문입니다.
-- **커밋 시각과 push 시각**: 커밋 시각은 커밋한 사람이 정할 수 있어 위조가 가능하지만 `repos_activity`의 push 기록은 GitHub 서버 시각입니다. 둘 다 판정이 아니라 심사위원이 볼 곳을 짚어 주는 참고 자료입니다.
+- **준비 기간과 마감 토글**: 준비 기간을 켜면 `prep_from`부터 시작 전까지의 커밋은 정상으로 보고 그보다 이른 커밋만 짚습니다(시작일 없이 켜면 시작 전 커밋 전부 허용). 마감을 끄면 그 트랙은 마감 이후 push를 판정하지 않지만 잠금은 그대로 할 수 있습니다. 마감 전에 잠그면 경고가 나옵니다. 마감이 꺼져 있거나 없는 트랙은 마감이 지났는지 알 수 없어 public 전환을 막고, 그런 트랙이 하나라도 있으면 다른 트랙의 public 전환도 막습니다. 그래도 공개하려면 `allow_while_running`을 줍니다. 마감을 끄거나 지우거나 앞당기는 `event_plan`(action schedule)은 바로 쓰지 않고 계획을 돌려주며 사람이 승인한 뒤 `plan_apply`로 적용해야 저장됩니다. 늦은 push 판정과 public 전환 시점이 바뀌는 변경이기 때문입니다.
+- **커밋 시각과 push 시각**: 커밋 시각은 커밋한 사람이 정할 수 있어 위조가 가능하지만 `repo_activity`의 push 기록은 GitHub 서버 시각입니다. 둘 다 판정이 아니라 심사위원이 볼 곳을 짚어 주는 참고 자료입니다.
 - **멘토·심사위원과 public repo**: public repo는 누구나 읽을 수 있어 권한을 추가하지 않고 이미 준 권한도 그대로 둡니다.
 - **public 전환**: 공개된 동안 누가 clone·fork한 것은 다시 private으로 바꿔도 회수되지 않습니다. 참가자에게 미리 알리세요.
 

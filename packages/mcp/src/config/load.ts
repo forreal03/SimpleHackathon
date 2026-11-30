@@ -132,7 +132,7 @@ export function loadEvent(eventId: string): LoadedEvent {
   const dir = eventDir(eventId);
   const file = path.join(dir, "event.yaml");
   if (!existsSync(file)) {
-    throw new UserError(`No config for event "${eventId}" (looked for ${file}). Run event_init first.`);
+    throw new UserError(`No config for event "${eventId}" (looked for ${file}). Run setup_wizard first.`);
   }
   const cfg = parseEventYaml(readFileSync(file, "utf8"), file);
   if (cfg.event_id !== eventId) {

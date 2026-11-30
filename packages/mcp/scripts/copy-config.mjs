@@ -1,5 +1,5 @@
 // Copies the shared files from the repo's config/ (and LICENSE) into this package,
-// so `event_init` and the npm tarball have them. The copies are build output.
+// so `setup_wizard` (action init) and the npm tarball have them. The copies are build output.
 import { copyFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

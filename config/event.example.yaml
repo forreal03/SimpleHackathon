@@ -1,5 +1,5 @@
 # hackathon-ops event config.
-# Copy with the event_init tool (it fills event_id and github.org), then edit.
+# Copy with the setup_wizard tool (0.2.0: event_init; it fills event_id and github.org), then edit.
 # Everything an event changes lives here; the server code never changes per event.
 
 event_id: example            # must match the folder name: events/<event_id>/
@@ -14,11 +14,11 @@ github:
   leader_team_role: maintainer  # leaders become team maintainers (can add org members to their own team); or member
 
 roster:
-  # Where the participant list lives — roster_source_set switches it:
+  # Where the participant list lives — setup_wizard action roster_source switches it:
   #   google_sheets  the sheet the application form (packages/forms) writes to, read-only
   #   local          CSV files in this folder (participants.csv, assignment.csv), never committed
   source: google_sheets
-  # The sheet's link, as copied from the browser or from Drive ("Copy link"). roster_sources checks it.
+  # The sheet's link, as copied from the browser or from Drive ("Copy link"). doctor section roster checks it.
   spreadsheet: "https://docs.google.com/spreadsheets/d/<id>/edit"
   participants_tab: 웹신청      # the tab the application form writes
   assignment_tab: 팀배정        # one row per person: team number, email, role, track
@@ -66,10 +66,10 @@ repo:
   topics: ["{event_id}"]
   readme_required_sections: [서비스 링크, 기술 스택, 구현한 기능, 못 한 것]
 
-reviewers:                   # mentors and judges are registered with reviewer_set (read-only, private repos only)
+reviewers:                   # mentors and judges are registered with repos_plan action reviewer_set (read-only, private repos only)
   expires_at: "2026-12-31T18:00:00+09:00"
 
-schedule:                    # schedule_get / schedule_set change these without editing by hand
+schedule:                    # event_get / event_plan with section/action schedule change these without editing by hand
   start_at: "2026-12-31T09:00:00+09:00"
   prep_enabled: false          # true: commits from prep_from until start_at are allowed (not flagged)
   # prep_from: "2026-12-20T00:00:00+09:00"

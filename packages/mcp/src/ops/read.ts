@@ -31,7 +31,7 @@ export function eventInit(args: { event_id: string; org: string; overwrite?: boo
   };
 
   if (existsSync(file) && !args.overwrite) {
-    return { status: "exists", file, ...validate(), next: "Edit event.yaml, then run org_check and roster_sources." };
+    return { status: "exists", file, ...validate(), next: "Edit event.yaml, then run doctor and doctor section roster." };
   }
 
   const doc = YAML.parseDocument(readFileSync(path.join(packageRoot(), "config", "event.example.yaml"), "utf8"));
@@ -53,7 +53,7 @@ export function eventInit(args: { event_id: string; org: string; overwrite?: boo
     roster = setRosterSource(args.event_id, args.roster_source, args.spreadsheet);
     if ("created" in roster) created.push(...roster.created);
   } else if (args.roster_source === "google_sheets") {
-    roster = { note: "Set the sheet later with roster_source_set (source google_sheets + its link)." };
+    roster = { note: "Set the sheet later with setup_wizard action roster_source (source google_sheets + its link)." };
   }
 
   return {
@@ -61,7 +61,7 @@ export function eventInit(args: { event_id: string; org: string; overwrite?: boo
     created,
     ...validate(),
     ...(roster ? { roster } : {}),
-    next: "Check tab/file names, the column mapping and track templates in event.yaml. Then org_check, and roster_sources (Google Sheets) or roster_sync (local files).",
+    next: "Check tab/file names, the column mapping and track templates in event.yaml. Then doctor, and doctor section roster (Google Sheets) or teams_plan action roster_sync (local files).",
   };
 }
 
@@ -103,7 +103,7 @@ export async function orgCheck(ctx: Ctx) {
     info.two_factor_requirement_enabled ?? null,
     { required: info.two_factor_requirement_enabled, members_without_2fa: without2fa },
     `Off or not visible. Turning it on REMOVES every member without 2FA from the org${without2fa ? ` (${without2fa} now)` : ""}. ` +
-      `Decide before inviting participants. org_settings_plan with require_two_factor shows exactly who: https://github.com/organizations/${org}/settings/security`,
+      `Decide before inviting participants. repos_plan action org_settings with require_two_factor shows exactly who: https://github.com/organizations/${org}/settings/security`,
   );
 
   const perms = await ctx.gh.ownInstallationPermissions();
@@ -128,7 +128,7 @@ export async function orgCheck(ctx: Ctx) {
 
   const manual = [
     `OAuth app access restrictions should be on (default for new orgs): https://github.com/organizations/${org}/settings/oauth_application_policy`,
-    `GitHub App installation requests arrive by email to owners; feed them to app_requests_ingest.`,
+    `GitHub App installation requests arrive by email to owners; feed them to apps_review_plan action ingest.`,
   ];
   return { org, ok: checks.every((c) => c.ok !== false), checks, manual };
 }
@@ -285,6 +285,6 @@ export async function reposActivity(ctx: Ctx, args: { track?: string; team_nos?:
     deadlines: Object.fromEntries([["event", deadlineOf(cfg, null)], ...Object.keys(cfg.tracks).map((k) => [k, deadlineOf(cfg, k)])]),
     repos: out,
     flagged: out.filter((r) => r.flags.length).map((r) => `${r.repo}: ${r.flags.join("; ")}`),
-    note: "Commit dates can be faked; server push times cannot. A deadline of null means deadline checks are off for that track (schedule_set). Flags point judges at something to look at, they are not a verdict.",
+    note: "Commit dates can be faked; server push times cannot. A deadline of null means deadline checks are off for that track (event_plan action schedule). Flags point judges at something to look at, they are not a verdict.",
   };
 }

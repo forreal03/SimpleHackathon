@@ -5,7 +5,7 @@ import { describeEvent, migrateV010 } from "@simple-hackathon/core";
 import { checkSummary, loadV2Event } from "./source.js";
 
 export const V010_NOTE =
-  "This event.yaml is in the MCP 0.1.0 format. The GitHub tools (schedule_get, teams_plan, ...) keep reading it, " +
+  "This event.yaml is in the MCP 0.1.0 format. The GitHub tools (event_get section schedule, teams_plan, ...) keep reading it, " +
   "but event_get, event_plan and the scoring engine need the v2 format. `migration` holds the same config converted to v2 " +
   "(SPEC CFG-8, the same as `simple-hackathon migrate`): show it to the operator, and with their approval save it as events/<event>/event.yaml " +
   "after filling in what MIGRATE_TODO lists. The GitHub tools read the v2 file too.";

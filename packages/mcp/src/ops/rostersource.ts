@@ -17,7 +17,7 @@ const csvLine = (cells: string[]) => cells.map((c) => (/[",\n]/.test(c) ? `"${c.
 export function setRosterSource(eventId: string, source: "local" | "google_sheets", spreadsheet?: string) {
   const dir = eventDir(eventId);
   const file = path.join(dir, "event.yaml");
-  if (!existsSync(file)) throw new UserError(`No config for event "${eventId}". Run event_init first.`);
+  if (!existsSync(file)) throw new UserError(`No config for event "${eventId}". Run setup_wizard first.`);
   const doc = YAML.parseDocument(readFileSync(file, "utf8"));
   const names = source === "local" ? LOCAL : SHEETS;
   const created: string[] = [];
@@ -69,7 +69,7 @@ export function setRosterSource(eventId: string, source: "local" | "google_sheet
     created,
     next:
       source === "local"
-        ? `Fill the CSV files in ${dir} (UTF-8; Excel "CSV UTF-8" or a Google Sheets download both work), then run roster_sync. They stay on this computer and are never committed.`
-        : "Give the server read access (service account shared as Viewer, or gcloud login), then run roster_sources and roster_sync.",
+        ? `Fill the CSV files in ${dir} (UTF-8; Excel "CSV UTF-8" or a Google Sheets download both work), then run teams_plan action roster_sync. They stay on this computer and are never committed.`
+        : "Give the server read access (service account shared as Viewer, or gcloud login), then run doctor section roster and teams_plan action roster_sync.",
   };
 }

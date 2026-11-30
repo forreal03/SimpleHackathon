@@ -1,5 +1,5 @@
 /**
- * Renders status_report as one self-contained HTML file (no scripts, no external requests),
+ * Renders the status tool (0.2.0 status_report) as one self-contained HTML file (no scripts, no external requests),
  * so operators can open or share a read-only dashboard without running a web server.
  * Every value that a participant can influence is escaped; only github.com URLs become links.
  */
@@ -163,7 +163,7 @@ function explainIssue(i: HtmlIssue, team: HtmlTeam | undefined): { title: string
         title: `${at(i.logins[0] ?? "")}이 여러 팀에 동시에 있어요`,
         what: `${(i.teams ?? []).map((n) => `${esc(n)}팀`).join(", ")}에 모두 들어가 있어요.`,
         why: "그 팀들의 repo를 모두 읽고 push할 수 있어요.",
-        fix: `${code("team_move_member")}로 한 팀에만 남기고 시트도 고치세요.`,
+        fix: `${code("teams_plan")}(action move_member)으로 한 팀에만 남기고 시트도 고치세요.`,
       };
     default:
       return { title: t, what: esc(i.message), why: "", fix: "" };
@@ -175,17 +175,17 @@ function explainNext(n: HtmlNext, tz: string): string {
     case "issues":
       return `<b>점검 결과 ${n.count ?? 0}건</b>을 확인하세요. 아래 '점검 결과'에 항목마다 고치는 방법이 있어요.`;
     case "deadline_passed_unlocked":
-      return `<b>${esc(n.track)}</b> 마감(${when(n.deadline, tz)})이 지났는데 repo <b>${n.count ?? 0}개</b>가 아직 쓰기 가능해요. ${code("repos_freeze")}로 잠그세요.`;
+      return `<b>${esc(n.track)}</b> 마감(${when(n.deadline, tz)})이 지났는데 repo <b>${n.count ?? 0}개</b>가 아직 쓰기 가능해요. ${code("repos_plan")}(action freeze)으로 잠그세요.`;
     case "deadline_soon":
-      return `<b>${esc(n.track)}</b> 마감(${when(n.deadline, tz)})까지 <b>${duration(n.minutes_left ?? 0)}</b> 남았어요. ${code("repos_freeze")} 계획을 미리 만들어 보세요(만들기만 하면 아무것도 안 바뀌어요).`;
+      return `<b>${esc(n.track)}</b> 마감(${when(n.deadline, tz)})까지 <b>${duration(n.minutes_left ?? 0)}</b> 남았어요. ${code("repos_plan")}(action freeze) 계획을 미리 만들어 보세요(만들기만 하면 아무것도 안 바뀌어요).`;
     case "members_create_repos":
-      return `참가자가 org에 repo(public 포함)를 만들 수 있어요. ${code("org_settings_plan")}으로 막으세요.`;
+      return `참가자가 org에 repo(public 포함)를 만들 수 있어요. ${code("repos_plan")}(action org_settings)으로 막으세요.`;
     case "undecided_apps":
-      return `설치 요청은 왔는데 운영진 결정 기록이 없는 앱: <b>${(n.apps ?? []).map(esc).join(", ")}</b>. ${code("app_review")}로 등급을 보고 ${code("app_decide")}로 기록하세요. 승인 자체는 GitHub 화면에서 해요.`;
+      return `설치 요청은 왔는데 운영진 결정 기록이 없는 앱: <b>${(n.apps ?? []).map(esc).join(", ")}</b>. ${code("apps_review_plan")}(action review)으로 등급을 보고 action decide로 기록하세요. 승인 자체는 GitHub 화면에서 해요.`;
     case "writing_apps":
       return `<b>${(n.apps ?? []).map(esc).join(", ")}</b>은(는) 마감 잠금 뒤에도 repo에 쓸 수 있어요. 마감 때 GitHub 설정에서 일시 정지(Suspend)하거나 팀 repo를 빼세요.`;
     case "no_reviewers":
-      return `멘토·심사위원이 아직 등록되지 않았어요. ${code("reviewer_set")} → ${code("reviewers_plan")}으로 읽기 권한을 주세요${n.deadline ? ` (권한은 ${when(n.deadline, tz)}에 끝나요)` : ""}.`;
+      return `멘토·심사위원이 아직 등록되지 않았어요. ${code("repos_plan")}(action reviewer_set → reviewers)으로 읽기 권한을 주세요${n.deadline ? ` (권한은 ${when(n.deadline, tz)}에 끝나요)` : ""}.`;
     default:
       return esc(n.message);
   }

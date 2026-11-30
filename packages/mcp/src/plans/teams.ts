@@ -180,7 +180,7 @@ export const moveMemberPlan: PlanKind<{ login: string; to_team: string }, Extrac
     }
 
     const teams = new Map((await ctx.gh.listTeams()).map((t) => [t.name.toLowerCase(), t]));
-    if (!teams.has(to.team_name.toLowerCase())) throw new UserError(`GitHub team ${to.team_name} does not exist yet. Run teams_apply first.`);
+    if (!teams.has(to.team_name.toLowerCase())) throw new UserError(`GitHub team ${to.team_name} does not exist yet. Apply the teams_plan first.`);
 
     const changes: Change<"add_membership" | "remove_membership">[] = [];
     for (const t of roster.teams) {

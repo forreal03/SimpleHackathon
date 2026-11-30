@@ -2,7 +2,7 @@ import type { PlanKind } from "./engine.js";
 import { editSchedule, liftedDeadlines, setSchedule, type ScheduleChange } from "../ops/schedule.js";
 
 /**
- * schedule_set changes that turn a deadline off, remove it or move it earlier. They re-open going public
+ * event_plan action schedule (0.2.0 schedule_set) changes that turn a deadline off, remove it or move it earlier. They re-open going public
  * (SPEC 15.1), so they go through plan -> approval -> apply like a GitHub change (SPEC 12.2).
  */
 export const schedulePlan: PlanKind<ScheduleChange> = {
