@@ -92,7 +92,7 @@ afterEach(() => {
 });
 
 describe("site in demo mode (config.js empty)", () => {
-  it("draws the ENDPoinT layout from config.js and the questions, locked until sign-in", async () => {
+  it("draws the reference case layout from config.js and the questions, locked until sign-in", async () => {
     await open();
     expect(document.title).toBe("참가 신청 · My Hackathon");
     expect($("#brand b").textContent).toBe("My Hackathon");

@@ -1,7 +1,7 @@
 /*
  * SimpleHackathon forms — 신청 페이지 스크립트.
  *
- * ENDPoinT 2026 사이트(2026endpoint.github.io)의 신청서를 그대로 옮기고, 대회마다 바뀌는 것만 떼어 냈다.
+ * reference case 사이트(SPEC 1)의 신청서를 그대로 옮기고, 대회마다 바뀌는 것만 떼어 냈다.
  *   - 화면 문구·브랜드는 config.js (window.SHO_CONFIG)
  *   - 질문과 모집 기간은 서버(apps-script/Config.gs)가 GET ?form=1 로 내려 준다
  *   - config.js 가 비어 있으면 demo-form.js 의 질문으로 데모 모드 (아무 데도 보내지 않는다)
@@ -675,7 +675,7 @@
   };
 
   /* ==============================================================
-     신청서 — ENDPoinT 신청서 그대로. 항목은 서버가 준 sections 에서 만든다.
+     신청서 — reference case 신청서 그대로. 항목은 서버가 준 sections 에서 만든다.
      ============================================================== */
   function startForm(form) {
     var af = $('af');

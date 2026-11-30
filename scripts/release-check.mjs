@@ -98,14 +98,17 @@ for (const file of trackedFiles()) {
 }
 record(4, 'secret scan', secretHits.length ? 'fail' : 'ok',
   secretHits.length ? secretHits.join('; ') : `추적 중인 파일 전부, 패턴 ${SECRET_PATTERNS.length + 1}종`);
-record(4, 'brand scan, 대회 값 lint', 'todo', 'LEAN-7과 18.3의 검사는 사이트·백엔드 코드가 생기는 M2–M3에 더합니다.');
+// 4b. Brand scan (18.3): the same script CI runs.
+const branded = run('brand scan', process.execPath, [path.join(root, 'scripts/brand-scan.mjs')]);
+record(4, 'brand scan', branded ? 'ok' : 'fail', branded ? '런타임 코드·설정 템플릿·예제의 이메일, Google ID, reference case 흔적' : 'brand-scan.mjs 출력 참고');
+record(4, '대회 값 lint(LEAN-7)', 'todo', '사이트와 백엔드를 다시 쓰는 M3에 그 코드와 함께 더합니다.');
 record(4, 'npm 번들 크기 예산, 런타임 의존성 0', 'ok', '1번의 smoke 안에서 check-package가 확인');
 const budgetTest = existsSync(path.join(root, 'packages/core/test/budget.test.ts'));
 record(4, '코드줄 예산(13.4)', budgetTest ? 'ok' : 'fail',
-  budgetTest ? '1번의 core 테스트(budget.test.ts)가 지금 값을 상한으로 막음. SPEC 값으로 내리는 일은 M2(수식 엔진 517/400, 부문 판정 336/200, 사이트 core JS 1,272/1,200)'
+  budgetTest ? '1번의 core 테스트(budget.test.ts)가 상한으로 막음. 수식 엔진과 부문 판정은 SPEC 값, 사이트 core JS 1,272/1,200은 사이트를 다시 쓰는 M3에서 내림'
     : 'packages/core/test/budget.test.ts가 없습니다');
 
-// 4b. Security advisories for the packages inside the bundle (REL-9).
+// 4c. Security advisories for the packages inside the bundle (REL-9).
 const audited = run('npm audit (번들에 든 패키지)', process.execPath, [path.join(root, 'packages/mcp/scripts/audit-bundle.mjs')]);
 record(4, '번들에 든 패키지의 보안 권고', audited ? 'ok' : 'fail', audited ? 'moderate 이상 없음' : 'audit-bundle.mjs 출력 참고');
 

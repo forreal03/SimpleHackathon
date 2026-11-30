@@ -44,6 +44,9 @@ jobs:
         run: npm test -w packages/core -w packages/mcp
       - run: npm run build
       - run: npm run smoke
+      # Organization traces in shipped code, config templates and examples (SPEC 18.3).
+      - if: matrix.node == 24
+        run: node scripts/brand-scan.mjs
       # Fails on a moderate or worse advisory for a library inside the bundle; warns about the rest (REL-9).
       - if: matrix.node == 24
         run: node packages/mcp/scripts/audit-bundle.mjs

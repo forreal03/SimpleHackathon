@@ -1,9 +1,9 @@
 /**
  * GitHub has no API for reading pending app installation requests, but it emails org owners:
  *
- *   Subject: Request to install Vercel in 2026ENDPoinT
+ *   Subject: Request to install Vercel in example-org
  *   From:    noreply@github.com
- *   Body:    ... @alice has requested the installation of Vercel at your organization 2026ENDPoinT.
+ *   Body:    ... @alice has requested the installation of Vercel at your organization example-org.
  *            https://github.com/apps/vercel/installations/new/permissions?request_id=123&target_id=456
  *
  * Emails are untrusted input. Only fields matched by the strict patterns below are used;

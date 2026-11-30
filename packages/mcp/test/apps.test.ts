@@ -41,20 +41,20 @@ describe("app policy", () => {
 const BODY = `Hello there!
 
 You’re receiving this email because @some-user has requested the
-installation of Vercel at your organization 2026ENDPoinT.
+installation of Vercel at your organization example-org.
 
 To review the request, please click or paste in your browser the following link:
 
-https://github.com/apps/vercel/installations/new/permissions?request_id=2939027&target_id=331351900
+https://github.com/apps/vercel/installations/new/permissions?request_id=1234567&target_id=123456789
 
 Thanks!`;
 
 describe("install request emails", () => {
-  const email = { sender: "GitHub <noreply@github.com>", subject: "Request to install Vercel in 2026ENDPoinT", body: BODY, date: "2026-11-08T10:39:54Z" };
+  const email = { sender: "GitHub <noreply@github.com>", subject: "Request to install Vercel in example-org", body: BODY, date: "2026-11-08T10:39:54Z" };
 
   it("parses GitHub's real format", () => {
     const r = parseInstallRequestEmail(email);
-    expect(r.ok && r.request).toMatchObject({ app_name: "Vercel", app_slug: "vercel", requester: "some-user", org: "2026ENDPoinT", request_id: "2939027", target_id: "331351900" });
+    expect(r.ok && r.request).toMatchObject({ app_name: "Vercel", app_slug: "vercel", requester: "some-user", org: "example-org", request_id: "1234567", target_id: "123456789" });
   });
 
   it("refuses other senders and lookalike links", () => {
@@ -70,8 +70,8 @@ describe("install request emails", () => {
   it("refuses requests for another org", () => {
     const r = parseInstallRequestEmail(email);
     if (!r.ok) throw new Error("parse failed");
-    expect(verifyInstallRequest(r.request, { login: "2026ENDPoinT", id: 331351900 })).toEqual([]);
-    expect(verifyInstallRequest(r.request, { login: "2026ENDPoinT", id: 1 })).toHaveLength(1);
-    expect(verifyInstallRequest(r.request, { login: "other", id: 331351900 })).toHaveLength(1);
+    expect(verifyInstallRequest(r.request, { login: "example-org", id: 123456789 })).toEqual([]);
+    expect(verifyInstallRequest(r.request, { login: "example-org", id: 1 })).toHaveLength(1);
+    expect(verifyInstallRequest(r.request, { login: "other", id: 123456789 })).toHaveLength(1);
   });
 });

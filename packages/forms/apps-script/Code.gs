@@ -1,7 +1,7 @@
 /**
  * SimpleHackathon forms — application backend (Google Apps Script web app).
  *
- * Adapted from the ENDPoinT 2026 site (2026ENDPoinT.github.io). The questions, the period and the
+ * Adapted from the reference case's site (SPEC 1). The questions, the period and the
  * sheet live in Config.gs; secrets live in Script properties. Deploy as a web app
  * (Execute as: Me, Who has access: Anyone). The site talks to it with plain fetch:
  *

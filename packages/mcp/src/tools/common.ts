@@ -50,7 +50,7 @@ export class Registry {
   }
 }
 
-export const eventArg = z.string().regex(EVENT_ID_RE).describe('Event id: the folder name under events/, e.g. "endpoint-2026".');
+export const eventArg = z.string().regex(EVENT_ID_RE).describe('Event id: the folder name under events/, e.g. "example-2027".');
 export const teamNosArg = z.array(z.string()).optional().describe('Team numbers, e.g. ["01", "07"]. Omit for all teams.');
 /** Team and judge ids of a scoring sample: the id rule of core (contract 0.2), so no emails or free text. */
 export const idArg = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/, "Ids are letters, digits, _ and -, up to 64 characters (no emails).");
