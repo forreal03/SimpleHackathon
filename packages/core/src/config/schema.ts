@@ -305,6 +305,8 @@ const TrackSchema = z.strictObject({
   vote: z.strictObject({ from: z.string(), until: z.string() }).optional(),
   prizes: z.union([z.array(PrizeSchema), z.record(z.string(), z.array(PrizeSchema))]).default([]),
   submit_deadline: z.string().optional(),
+  /** Team size bounds (0.1.0 teams.size, design doc 11.6). */
+  team_size: z.strictObject({ min: z.number().int().min(1), max: z.number().int().min(1) }).refine((s) => s.min <= s.max, "team_size의 min은 max 이하입니다.").optional(),
 });
 
 /** At most six decimal places, like rubric scales (D43). */

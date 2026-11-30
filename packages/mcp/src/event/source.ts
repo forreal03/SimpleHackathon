@@ -1,6 +1,6 @@
 // The event's v2 config (SPEC 6) as core reads it: <home>/events/<id>/event.yaml with its extends chain
-// (profiles under <home>/profiles, presets bundled). The 0.2.0 GitHub tools still read the same file in the
-// 0.1.0 format through config/load.ts; until the two are merged (SPEC 17, M2) a folder holds one or the other.
+// (profiles under <home>/profiles, presets bundled). The GitHub tools read the same file through
+// config/load.ts, in either format; a 0.1.0 file gets a V010_FORMAT diagnostic here and event_get shows it converted.
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { checkFile, type Diagnostic, type ResolvedConfig, type SourceFile } from "@simple-hackathon/core";

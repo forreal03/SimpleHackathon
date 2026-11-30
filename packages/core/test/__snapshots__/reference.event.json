@@ -3,7 +3,7 @@
   "kit": {
     "version": "0.1.0"
   },
-  "config_hash": "3662b748a5192c11",
+  "config_hash": "f5d5c53c38ae7201",
   "event": {
     "id": "example-2027",
     "name": "Example Hackathon 2027",
@@ -375,8 +375,7 @@
     "popular_vote": {
       "votes_per_voter": 3,
       "self_vote": false
-    },
-    "github_ops": {}
+    }
   },
   "privacy": {
     "purpose": "참가 신청 확인, 팀 편성, 심사와 시상 연락",

@@ -120,6 +120,7 @@ function enabledAddons(resolved: ResolvedConfig): Record<string, Record<string, 
     if (!addonEnabled(resolved, id)) continue;
     const def = findAddon(id);
     if (!def) throw new Error(`알 수 없는 add-on입니다: ${id}`);
+    if (def.staffOnly) continue;
     const { enabled: _enabled, ...options } = entry;
     out[id] = def.options.parse(options) as Record<string, unknown>;
   }

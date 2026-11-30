@@ -65,6 +65,9 @@ describe("event_get", () => {
     expect(res.json).toMatchObject({ format: "0.1.0", view: null, check: { errors: 1 } });
     expect(res.json.check.diagnostics).toEqual([expect.objectContaining({ code: "V010_FORMAT", path: "events/test-event/event.yaml" })]);
     expect(res.json.next).toMatch(/0\.1\.0 format/);
+    // The same config converted to v2 (CFG-8), with what the operator still has to fill in.
+    expect(res.json.migration.yaml).toMatch(/^schema: 2\nkind: event\n/);
+    expect(res.json.migration.diagnostics.map((d: { code: string }) => d.code)).toContain("MIGRATE_TODO");
   });
 
   it("is an input error for an event without a config", async () => {

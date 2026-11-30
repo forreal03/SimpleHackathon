@@ -8,7 +8,7 @@ npm 패키지 [`simple-hackathon-ops-mcp`](https://www.npmjs.com/package/simple-
 
 ## 0.3.0 (출판 전)
 
-설정 영향: 없음(지금까지 들어간 변경 기준입니다. 0.1.0 설정 변환(SPEC CFG-8)이 들어가면 다시 적습니다)
+설정 영향: 없음(0.2.0의 GitHub 도구는 0.1.0 형식 `event.yaml`을 그대로 읽습니다. 점수·결과 도구를 쓰려면 v2로 옮기고 `event_get`이 변환본을 보여 줍니다)
 
 - 판정 엔진(core: 설정 검사, 점수, 순위, 상 배분)이 MCP 번들에 들어갑니다(SPEC 17 M2). 패키지는 그대로 런타임 의존성이 없는 파일 하나이고 core의 preset 파일 네 개가 `dist/presets/`에 함께 나갑니다.
 - `event_get`을 더합니다. `events/<대회>/event.yaml`을 v2 설정(`schema: 2`)으로 읽어 검사 결과(규칙 ID, 경로, 문구)와 계산된 보기를 돌려줍니다. 보기에는 트랙·부문마다 리프 기준의 실효 비중과 만점, 최종 점수 식이나 가중합, 동점 규칙, 부문 규칙, 일정 타임라인, 켠 add-on이 있습니다. 읽기 전용이고 GitHub을 부르지 않습니다.
@@ -33,6 +33,8 @@ npm 패키지 [`simple-hackathon-ops-mcp`](https://www.npmjs.com/package/simple-
 - `results.public_level`(기본 `winners`, `ranks`, `scores`)로 공개 결과에 실을 범위를 정합니다(SPEC 7.4, Q14). `event_plan` 시뮬레이션은 이 값을 보여 주고 `ranks` 이상이면 "상을 받지 못한 팀의 등수도 공개되고 사이트 저장소에 남습니다"를 함께 알립니다.
 - `event_plan`의 `sample`이 팀의 지원 상(`teams[].opt_ins`)과 상 결정(`manual_award`, `vacate`)을 받습니다. 동점 순서 결정(`tie_order`)은 순위 묶음이나 상의 pool(`*`, `<트랙>`, `<트랙>/<부문>`)을 `pool`로 적고 그 등수의 팀을 모두 적어야 합니다.
 - 검사 규칙 V18과 V19를 더합니다(SPEC 6.4). V19는 상의 트랙·부문이 없거나 필요한 add-on이 꺼져 있거나 식 상에 `formula`가 없거나 운영진 지정상에 사다리를 적었거나 배타 묶음이 없는 상을 가리키거나 한 사다리에 성격이 다른 상이 섞이면 오류입니다. 사다리에서 등수가 거꾸로 가거나 트랙 상금표와 `prizes`를 함께 쓰거나 사다리 없이 성격이 같고 등수만 다른 상이 둘 이상이면(`PRIZE_LADDER_HINT`) 경고입니다. V18은 만점이 다른 루브릭의 팀을 함께 순위 매기는 상에 `max_total`을 쓰는 공통 척도식이 없으면 경고합니다. 식으로 주는 상의 식은 V4가 컴파일합니다.
+- 0.1.0 설정을 v2로 옮기는 변환이 생깁니다(SPEC CFG-8, 계약서 11.6). core CLI `simple-hackathon migrate <event.yaml> --from 0.1.0 --out <폴더>`는 `<폴더>/events/<id>/event.yaml`을 쓰고(이미 있으면 덮어쓰지 않음) `event_get`은 0.1.0 파일에 같은 변환본(`migration`)과 채워야 할 항목(`MIGRATE_TODO`)을 함께 돌려줍니다. 트랙 템플릿 저장소와 쓰기 간격은 `addons.github_ops`(`templates`, `write_delay_ms`, 1000 미만이면 1000으로 올림)로, 준비 기간과 늦은 push 점검은 `addons.integrity_check`(`prep`, `late_push`)로, 팀 인원은 트랙의 `team_size`로 갑니다. 대회 이름은 0.1.0에 없어 대회 id를 임시로 넣습니다. 이 add-on 옵션은 공개 `event.json`에 실리지 않습니다.
+- GitHub 도구가 v2 `event.yaml`도 읽습니다(MCP 설정 일원화). `addons.github_ops`가 켜져 있어야 하고 대회 시트가 생기는 M3(0.4.0)까지 `roster` 섹션을 v2 설정에 그대로 둡니다. 트랙 key는 v2 트랙 id이고 트랙 이름은 별칭으로도 맞춥니다. v2에서는 마감 전 공개 전환 막기를 끌 수 없어 GitHub 도구가 보는 마감은 늘 켜져 있습니다. `schedule_set`은 v2 파일이면 `schedule.main.start`, `schedule.main.submit_deadline`, `tracks.<id>.submit_deadline`, `addons.integrity_check`에 씁니다.
 - add-on 목록이 계약서 9.2를 따릅니다(SPEC 7.6 #11). `team_board`는 `team_finder`(팀원 모집 게시판)로 바뀌고 `notices`(공지)와 심사위원 배정은 add-on이 아니라 기본 기능이며 `slide_preview`, `track_moves`, `mentor_queue`, `check_in`은 없어졌습니다. `upload`, `mail`, `integrity_check`, `apps_review`를 더하고 `rsvp_waitlist`, `checkin`, `gallery`는 beta로 켤 수 있으며 `ranked_judging`, `peer_vote`, `ai_score_input`, `certificates`, `guardian_consent`, `expo_tables`는 준비 중입니다. `integrity_check`와 `apps_review`는 `github_ops`가 켜져 있어야 합니다(V14). preset은 add-on을 켤 수 없습니다(V14, SPEC 7.6 #12). 예제 `company-internal`은 `notices` 대신 `award_show`를 켭니다.
 
 ## 0.2.0 (2026-12-01)

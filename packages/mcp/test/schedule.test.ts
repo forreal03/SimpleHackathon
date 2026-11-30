@@ -2,7 +2,8 @@ import { afterAll, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { loadEvent } from "../src/config/load.js";
+import { migrateV010 } from "@simple-hackathon/core";
+import { loadEvent, parseEventYaml } from "../src/config/load.js";
 import { describeSchedule, setSchedule, toEventTime } from "../src/ops/schedule.js";
 import { reposActivity } from "../src/ops/read.js";
 import { freezePlan } from "../src/plans/freeze.js";
@@ -19,6 +20,49 @@ function eventOnDisk() {
   writeFileSync(path.join(dir, "event.yaml"), "# my comment\ntimezone: Asia/Seoul\n" + EVENT_YAML);
   return { file: path.join(dir, "event.yaml"), ev: loadEvent("test-event") };
 }
+
+describe("a v2 event.yaml for the GitHub tools (MCP config unification)", () => {
+  function v2OnDisk() {
+    process.env.HACKATHON_OPS_HOME = home;
+    const dir = path.join(home, "events", "test-event");
+    mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, "event.yaml");
+    writeFileSync(file, migrateV010("timezone: Asia/Seoul\n" + EVENT_YAML).yaml!);
+    return file;
+  }
+
+  it("reads the converted file as the 0.1.0 file was read", () => {
+    v2OnDisk();
+    const v2 = loadEvent("test-event").cfg;
+    const v1 = parseEventYaml("timezone: Asia/Seoul\n" + EVENT_YAML);
+    expect(v2.roster).toEqual(v1.roster);
+    expect(v2.github).toEqual(v1.github);
+    expect(v2.repo).toEqual(v1.repo);
+    expect(v2.tracks).toEqual(v1.tracks);
+    expect(v2.teams).toEqual(v1.teams);
+    expect(v2.schedule).toEqual(v1.schedule);
+    // write_delay_ms 0 became 1000: writes stay at least a second apart in v2.
+    expect([v1.write_delay_ms, v2.write_delay_ms]).toEqual([0, 1000]);
+  });
+
+  it("schedule_set writes the v2 places", () => {
+    const file = v2OnDisk();
+    setSchedule(loadEvent("test-event"), { track: "assignment", freeze_at: "2026-11-14 11:30" });
+    setSchedule(loadEvent("test-event"), { start_at: "2026-11-13 18:00", prep_enabled: true, prep_from: "2026-11-01 00:00" });
+    const text = readFileSync(file, "utf8");
+    expect(text).toMatch(/assignment:[\s\S]*submit_deadline: 2026-11-14T11:30:00\+09:00/);
+    expect(text).toMatch(/start: 2026-11-13T18:00:00\+09:00/);
+    const cfg = loadEvent("test-event").cfg;
+    expect(cfg.schedule).toMatchObject({ start_at: "2026-11-13T18:00:00+09:00", prep_enabled: true, prep_from: "2026-11-01T00:00:00+09:00" });
+    expect(cfg.tracks.assignment!.freeze_at).toBe("2026-11-14T11:30:00+09:00");
+  });
+
+  it("asks for addons.github_ops", () => {
+    const file = v2OnDisk();
+    writeFileSync(file, readFileSync(file, "utf8").replace(/github_ops:\n\s+enabled: true/, "github_ops:\n    enabled: false"));
+    expect(() => loadEvent("test-event")).toThrow(/addons\.github_ops/);
+  });
+});
 
 describe("schedule_set", () => {
   it("reads local times in the event time zone", () => {

@@ -74,13 +74,23 @@ export function editSchedule(ev: LoadedEvent, change: ScheduleChange) {
   };
   const time = (v: string | null | undefined) => (v === undefined || v === null ? v : toEventTime(v, tz));
 
+  // v2 files keep these in other places (design doc 11.6); late-push checks are add-on options there.
+  const v2 = doc.has("schema");
+  const late = ["addons", "integrity_check", "late_push"];
   if (change.track) {
     if (!Object.hasOwn(ev.cfg.tracks, change.track)) throw new UserError(`Unknown track "${change.track}". Tracks: ${Object.keys(ev.cfg.tracks).join(", ") || "(none)"}.`);
     if (change.start_at !== undefined || change.prep_enabled !== undefined || change.prep_from !== undefined) {
       throw new UserError("start_at and the preparation period are event-wide; call without track for them.");
     }
-    put(["tracks", change.track, "freeze_enabled"], change.freeze_enabled);
-    put(["tracks", change.track, "freeze_at"], time(change.freeze_at));
+    put(v2 ? [...late, "tracks", change.track] : ["tracks", change.track, "freeze_enabled"], change.freeze_enabled);
+    put(["tracks", change.track, v2 ? "submit_deadline" : "freeze_at"], time(change.freeze_at));
+  } else if (v2) {
+    put(["schedule", "main", "start"], time(change.start_at));
+    if (change.prep_enabled === false) put(["addons", "integrity_check", "prep"], null);
+    else if (change.prep_enabled === true && !doc.hasIn(["addons", "integrity_check", "prep"])) put(["addons", "integrity_check", "prep"], doc.createNode({ from: null }));
+    if (change.prep_from !== undefined) put(["addons", "integrity_check", "prep", "from"], time(change.prep_from) ?? null);
+    put([...late, "enabled"], change.freeze_enabled);
+    put(["schedule", "main", "submit_deadline"], time(change.freeze_at));
   } else {
     put(["schedule", "start_at"], time(change.start_at));
     put(["schedule", "prep_enabled"], change.prep_enabled);

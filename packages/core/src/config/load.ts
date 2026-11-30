@@ -17,6 +17,8 @@ export interface SourceFile {
 export interface LoadOptions {
   /** Folder holding `profiles/` (and `events/`). Default: inferred from `<home>/events/<id>/event.yaml`. */
   home?: string;
+  /** Text to use for the entry file instead of reading it (an edit not saved yet). */
+  entryText?: string;
 }
 
 export interface LoadResult {
@@ -65,7 +67,7 @@ export function displayPath(file: string): string {
  */
 export function loadConfig(file: string, options: LoadOptions = {}): LoadResult {
   const entry = path.resolve(file);
-  const loader: Loader = { home: options.home ? path.resolve(options.home) : inferHome(entry), files: [], diagnostics: [], reads: 0 };
+  const loader: Loader = { home: options.home ? path.resolve(options.home) : inferHome(entry), files: [], diagnostics: [], reads: 0, entry, entryText: options.entryText };
   const read = readLayers(loader, entry, [], null);
   if (!read) return { config: null, files: loader.files, diagnostics: loader.diagnostics };
 
@@ -125,6 +127,8 @@ interface Loader {
   diagnostics: Diagnostic[];
   /** Files read so far, see MAX_EXTENDS_FILES. */
   reads: number;
+  entry?: string;
+  entryText?: string | undefined;
 }
 
 /** Where a reference points, and the preset major it asks for. */
@@ -157,7 +161,7 @@ function readLayers(loader: Loader, file: string, chain: readonly string[], targ
 
   let text: string;
   try {
-    text = readFileSync(file, "utf8");
+    text = file === loader.entry && loader.entryText !== undefined ? loader.entryText : readFileSync(file, "utf8");
   } catch {
     return v13(loader, file, `파일을 찾을 수 없습니다: ${displayPath(file)}${from}`);
   }
@@ -176,7 +180,7 @@ function readLayers(loader: Loader, file: string, chain: readonly string[], targ
       code: "V010_FORMAT",
       severity: "error",
       path: displayPath(file),
-      message: "MCP 0.1.0 형식의 event.yaml입니다. v2 형식으로 옮겨야 합니다.",
+      message: "MCP 0.1.0 형식의 event.yaml입니다. v2 형식으로 옮겨야 합니다(simple-hackathon migrate <파일> --from 0.1.0 --out <폴더>).",
     });
     return null;
   }

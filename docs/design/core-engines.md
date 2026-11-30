@@ -2602,7 +2602,7 @@ export function planHash(plan: PlanFile): string;     // hashOf(plan)
 
 | 0.1.0 | v2 | 비고 |
 | --- | --- | --- |
-| `event_id` | `event.id` | `event.name`은 MIGRATE_TODO |
+| `event_id` | `event.id` | `event.name`은 MIGRATE_TODO. 층을 읽을 수 있게 `event.id`를 임시로 넣음 |
 | `timezone` | `event.timezone` | 원문에 있을 때만 |
 | `write_delay_ms` | `addons.github_ops.write_delay_ms` | 1000보다 작으면 1000으로 올리고 경고(SPEC 15.3 "쓰기 사이에 1초 이상") |
 | `github`, `repo`, `reviewers`, `app_policy` | 같은 경로 | 그대로(8.1의 0.1.0 MCP 섹션) |

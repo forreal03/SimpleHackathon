@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import YAML from "yaml";
+import { addonEnabled, findAddon, loadConfig, type ResolvedConfig } from "@simple-hackathon/core";
 import { AppPolicySchema, EventConfigSchema, type AppPolicy, type EventConfig } from "./schema.js";
 import { UserError } from "../lib/util.js";
 
@@ -41,8 +42,73 @@ export function spreadsheetIdFrom(value: string): string | null {
   return /^[A-Za-z0-9_-]{20,}$/.test(v) ? v : null;
 }
 
+/** Whether the text is a v2 config (it has `schema`); 0.1.0 files have `event_id` at the top instead. */
+export function isV2Text(text: string): boolean {
+  const data: unknown = YAML.parse(text);
+  return typeof data === "object" && data !== null && !Array.isArray(data) && Object.hasOwn(data, "schema");
+}
+
+/**
+ * The GitHub tools' view of a v2 config (MCP config unification, SPEC 17 M2 #10): the 0.1.0 shape they
+ * were written for, read from the v2 places migrateV010 moves things to (design doc 11.6). Track keys are
+ * the v2 track ids; the track name is an alias so the roster's track column still matches it.
+ * Deadlines are always on in v2 (going public waits for them, SPEC 15.1), so freeze_enabled stays true;
+ * addons.integrity_check.prep is the preparation period.
+ */
+export function fromV2(config: ResolvedConfig, file: string): unknown {
+  if (!addonEnabled(config, "github_ops")) throw new UserError(`${file}: the GitHub tools need addons.github_ops: { enabled: true } and a github section.`);
+  const options = (id: string): Record<string, unknown> => {
+    const { enabled: _on, ...rest } = (Object.hasOwn(config.addons, id) ? config.addons[id] : {}) as Record<string, unknown>;
+    return findAddon(id)!.options.parse(rest) as Record<string, unknown>;
+  };
+  const ops = options("github_ops") as { write_delay_ms: number; templates: Record<string, string> };
+  const integrity = (addonEnabled(config, "integrity_check") ? options("integrity_check") : { prep: null }) as { prep: { from: string | null } | null };
+  const sizes = Object.values(config.tracks).flatMap((t) => (t.team_size ? [t.team_size] : []));
+  return {
+    event_id: config.event.id,
+    timezone: config.event.timezone,
+    write_delay_ms: ops.write_delay_ms,
+    github: config.github,
+    roster: config.roster,
+    ...(sizes.length > 0 ? { teams: { size: [Math.min(...sizes.map((s) => s.min)), Math.max(...sizes.map((s) => s.max))] } } : {}),
+    tracks: Object.fromEntries(
+      Object.entries(config.tracks).map(([id, t]) => [
+        id,
+        {
+          id: t.id ?? id,
+          aliases: [...(t.name !== id ? [t.name] : []), ...t.aliases.filter((a) => a !== t.name)],
+          teams: t.teams,
+          ...(Object.hasOwn(ops.templates, id) ? { template: ops.templates[id] } : {}),
+          ...(t.submit_deadline ? { freeze_at: t.submit_deadline } : {}),
+        },
+      ]),
+    ),
+    ...(config.repo !== undefined ? { repo: config.repo } : {}),
+    ...(config.reviewers !== undefined ? { reviewers: config.reviewers } : {}),
+    schedule: {
+      ...(config.schedule.main?.start ? { start_at: config.schedule.main.start } : {}),
+      ...(config.schedule.main?.submit_deadline ? { freeze_at: config.schedule.main.submit_deadline } : {}),
+      prep_enabled: integrity.prep !== null,
+      ...(integrity.prep?.from ? { prep_from: integrity.prep.from } : {}),
+      freeze_enabled: true,
+    },
+    ...(config.app_policy !== undefined ? { app_policy: config.app_policy } : {}),
+  };
+}
+
+/** Loads a v2 event.yaml (with its extends chain) from `file`, using `text` for the file itself. */
+function v2Data(text: string, file: string): unknown {
+  const loaded = loadConfig(file, { home: homeDir(), entryText: text });
+  if (!loaded.config) {
+    const errors = loaded.diagnostics.filter((d) => d.severity === "error");
+    throw new UserError(`${file} is invalid:\n` + errors.map((d) => `  - [${d.id}] ${d.path}: ${d.message}`).join("\n"));
+  }
+  if (!loaded.config.roster) throw new UserError(`${file}: the GitHub tools need a roster section until the event sheet exists (SPEC M3).`);
+  return fromV2(loaded.config, file);
+}
+
 export function parseEventYaml(text: string, file = "event.yaml"): EventConfig {
-  const parsed = EventConfigSchema.safeParse(YAML.parse(text));
+  const parsed = EventConfigSchema.safeParse(isV2Text(text) ? v2Data(text, file) : YAML.parse(text));
   if (!parsed.success) throw new UserError(formatZodError(file, parsed.error.issues));
   const cfg = parsed.data;
   if (cfg.roster.source === "google_sheets") {

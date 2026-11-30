@@ -19,6 +19,8 @@ export interface AddonDef {
   status: AddonStatus;
   /** Option schema; parsing `{}` gives the defaults. */
   options: z.ZodType;
+  /** Options for staff tools only (private repo names, deadline checks): kept out of the public event.json. */
+  staffOnly: boolean;
 }
 
 interface Extra {
@@ -26,11 +28,12 @@ interface Extra {
   options?: z.ZodType;
   config?: string[];
   addons?: string[];
+  staffOnly?: boolean;
 }
 
 function addon(id: string, name: string, modules: ModuleId[], adds: string, extra: Extra = {}): AddonDef {
-  const { status = "stable", options = z.strictObject({}), config = [], addons = [] } = extra;
-  return { id, name, requires: { modules, config, addons }, adds, status, options };
+  const { status = "stable", options = z.strictObject({}), config = [], addons = [], staffOnly = false } = extra;
+  return { id, name, requires: { modules, config, addons }, adds, status, options, staffOnly };
 }
 
 const ADDONS: readonly AddonDef[] = [
@@ -47,9 +50,27 @@ const ADDONS: readonly AddonDef[] = [
   addon("mail", "메일 알림", [], "공지·안내 메일 발송, 메일 기록 탭(메일 발송 권한)"),
   addon("award_show", "시상 화면", ["judge"], "확정 결과를 보여 주는 발표용 화면"),
   addon("public_status", "공개 현황판", ["submit"], "제출·투표 인원만 보이는 현황"),
-  addon("github_ops", "GitHub org 운영", [], "MCP의 팀·repo·잠금 도구", { config: ["github"] }),
-  addon("integrity_check", "커밋 이력 점검", [], "팀 repo의 커밋 이력 점검 도구", { addons: ["github_ops"] }),
-  addon("apps_review", "GitHub 앱 설치 요청 심사", [], "GitHub 앱 설치 요청 심사 도구", { addons: ["github_ops"] }),
+  addon("github_ops", "GitHub org 운영", [], "MCP의 팀·repo·잠금 도구", {
+    config: ["github"],
+    staffOnly: true,
+    options: z.strictObject({
+      /** Pause between GitHub writes; at least one second (SPEC 15.3). */
+      write_delay_ms: z.number().int().min(1000).default(1000),
+      /** Template repo per track id, "owner/repo" (0.1.0 tracks.<key>.template). */
+      templates: z.record(z.string(), z.string().regex(/^[\w.-]+\/[\w.-]+$/, "템플릿 저장소는 owner/repo로 적습니다.")).default({}),
+    }),
+  }),
+  addon("integrity_check", "커밋 이력 점검", [], "팀 repo의 커밋 이력 점검 도구", {
+    addons: ["github_ops"],
+    staffOnly: true,
+    options: z.strictObject({
+      /** Late-push checks after the deadline, for the event and per track id (0.1.0 freeze_enabled). */
+      late_push: z.strictObject({ enabled: z.boolean().default(true), tracks: z.record(z.string(), z.boolean()).default({}) }).prefault({}),
+      /** Commits from `from` (or any time, when null) until the start count as preparation; null = no preparation period. */
+      prep: z.strictObject({ from: z.string().nullable().default(null) }).nullable().default(null),
+    }),
+  }),
+  addon("apps_review", "GitHub 앱 설치 요청 심사", [], "GitHub 앱 설치 요청 심사 도구", { addons: ["github_ops"], staffOnly: true }),
   addon("rsvp_waitlist", "참석 확정·대기자", ["apply"], "참석 확정 버튼, 대기자 탭", { status: "beta" }),
   addon("checkin", "QR 체크인", ["apply"], "체크인 페이지, 체크인 탭", { status: "beta" }),
   addon("gallery", "작품 갤러리", ["submit"], "작품 갤러리 페이지", { status: "beta" }),
