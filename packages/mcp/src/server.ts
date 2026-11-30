@@ -302,6 +302,7 @@ export function createServer(): McpServer {
             track: z.string().min(1).max(32),
             division: z.string().min(1).max(32).nullable().optional().describe("Division id, or omit for a track without divisions."),
             submitted: z.boolean().optional().describe("false = no final submission; with the submit module on the team is left out (NOT_SUBMITTED)."),
+            opt_ins: z.array(z.string().max(64)).max(50).optional().describe("Ids of the opt-in prizes the team applied for."),
           }),
         )
         .min(1)
@@ -322,12 +323,14 @@ export function createServer(): McpServer {
         .array(
           z.discriminatedUnion("kind", [
             z.object({ kind: z.literal("exclude"), team: teamIdArg, scope: z.enum(["all", "prizes"]), reason: z.string().min(1).max(200) }),
-            z.object({ kind: z.literal("tie_order"), group: z.string().min(1).max(80), teams: z.array(teamIdArg).min(2).max(50), reason: z.string().min(1).max(200) }),
+            z.object({ kind: z.literal("tie_order"), pool: z.string().min(1).max(80), teams: z.array(teamIdArg).min(2).max(50), reason: z.string().min(1).max(200) }),
+            z.object({ kind: z.literal("manual_award"), prize: z.string().min(1).max(64), teams: z.array(teamIdArg).min(1).max(50), reason: z.string().min(1).max(200) }),
+            z.object({ kind: z.literal("vacate"), prize: z.string().min(1).max(64), reason: z.string().min(1).max(200) }),
           ]),
         )
         .max(100)
         .optional()
-        .describe("Staff decisions to try: exclude a team (all, or prizes only) or order a tie inside a rank group, each with a reason."),
+        .describe("Staff decisions to try, each with a reason: exclude a team (all, or prizes only), order a tie inside a pool (\"*\", \"<track>\", \"<track>/<division>\"), name the teams of a manual prize, or leave a prize empty."),
     })
     .describe("Sample raw scores to try the scoring engine on: teams, one sheet per judge x team (per stage), votes, decisions. Ids, not names or emails.");
 
@@ -346,7 +349,7 @@ export function createServer(): McpServer {
     async (a, extra) => {
       const ctx = await eventCtxFor(a.event, approverFor(extra));
       const sample = a.sample && {
-        teams: a.sample.teams.map((t) => ({ id: t.id, track: t.track, division: t.division ?? null, ...(t.submitted !== undefined ? { submitted: t.submitted } : {}) })),
+        teams: a.sample.teams.map((t) => ({ id: t.id, track: t.track, division: t.division ?? null, ...(t.submitted !== undefined ? { submitted: t.submitted } : {}), ...(t.opt_ins ? { opt_ins: t.opt_ins } : {}) })),
         sheets: a.sample.scores,
         ...(a.sample.votes ? { votes: a.sample.votes } : {}),
         ...(a.sample.decisions ? { decisions: a.sample.decisions } : {}),

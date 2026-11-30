@@ -19,7 +19,7 @@ describe("simulateResults", () => {
     ]);
     expect(result.blocking.filter((b) => b.code === "UNSCORED")).toHaveLength(18);
     expect(result.publishable).toBe(false);
-    expect(result.prizes[0]).toEqual({ group: "hackathon", place: 1, amount: 500000, teams: ["03"], tieExpanded: false, status: "awarded" });
+    expect(result.prizes[0]).toMatchObject({ id: "hackathon_p1", pool: "hackathon", place: 1, amount: 500000, awards: [{ team: "03", place: 1, shared: false }], status: "awarded" });
   });
 
   it("follows a changed formula", () => {

@@ -65,6 +65,19 @@ describe("loadConfig: extends", () => {
     expect(appended.diagnostics).toEqual([]);
   });
 
+  it("V14: a preset cannot switch an add-on on (SPEC 7.6 #12)", () => {
+    const preset = path.join(PRESETS_DIR, "zz-test-addon.yaml");
+    writeFileSync(preset, "schema: 2\nkind: preset\nversion: 1\naddons: { award_show: { enabled: true } }\n");
+    try {
+      const { diagnostics } = loadConfig(eventFile("extends: preset:zz-test-addon@1\n"));
+      expect(diagnostics.filter((d) => d.id === "V14").map((d) => [d.severity, d.path, d.message])).toEqual([
+        ["error", "preset:zz-test-addon: addons.award_show.enabled", "preset은 add-on을 켤 수 없습니다(award_show). add-on은 profile이나 event에서 켭니다."],
+      ]);
+    } finally {
+      rmSync(preset);
+    }
+  });
+
   it("finds profiles from --home when the file is not under <home>/events/<id>/", () => {
     put("profiles/org.yaml", "schema: 2\nkind: profile\nsite: { title: 조직 }\n");
     const file = eventFile("extends: profile:org\n", "elsewhere/event.yaml");

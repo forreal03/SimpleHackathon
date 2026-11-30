@@ -426,22 +426,24 @@ describe("V12: locked keys", () => {
 
 describe("V14: modules and add-ons", () => {
   it("passes available add-ons with what they need and valid options", () => {
-    expect(problems({ github: { org: "o" }, intake: { identity: { github: { required: true } } }, addons: { popular_vote: { enabled: true, votes_per_voter: 2 }, github_ops: { enabled: true }, check_in: {} } })).toEqual([]);
+    expect(problems({ github: { org: "o" }, intake: { identity: { github: { required: true } } }, addons: { popular_vote: { enabled: true, votes_per_voter: 2 }, github_ops: { enabled: true }, checkin: {} } })).toEqual([]);
   });
 
   it("refuses unknown add-ons, planned ones switched on, missing modules or config and bad options", () => {
     const found = only(
       "V14",
-      run({ modules: { judge: false }, addons: { fancy: { enabled: true }, check_in: { enabled: true }, popular_vote: { enabled: true, votes_per_voter: 0 }, github_ops: { enabled: true } } }),
+      run({ modules: { judge: false }, addons: { fancy: { enabled: true }, peer_vote: { enabled: true }, popular_vote: { enabled: true, votes_per_voter: 0 }, github_ops: { enabled: true } } }),
     );
     expect(found).toEqual([
-      ["error", "addons.fancy", expect.stringMatching(/^알 수 없는 add-on입니다: fancy\. 있는 add-on: popular_vote, team_board, /)],
-      ["error", "addons.check_in", "현장 체크인(check_in)는 아직 준비 중이라 켤 수 없습니다."],
+      ["error", "addons.fancy", expect.stringMatching(/^알 수 없는 add-on입니다: fancy\. 있는 add-on: popular_vote, team_finder, /)],
+      ["error", "addons.peer_vote", "팀 상호 투표(peer_vote)는 아직 준비 중이라 켤 수 없습니다."],
+      ["error", "addons.peer_vote", "팀 상호 투표(peer_vote)를 켜려면 module judge이 켜져 있어야 합니다."],
       ["error", "addons.popular_vote.votes_per_voter", expect.stringMatching(/^인기투표 옵션: /)],
       ["error", "addons.popular_vote", "인기투표(popular_vote)를 켜려면 module judge이 켜져 있어야 합니다."],
       ["error", "addons.github_ops", "GitHub org 운영(github_ops)를 켜려면 github 설정이 있어야 합니다."],
     ]);
-    expect(only("V14", run({ addons: { notices: { enabled: false, colour: "red" } } }))).toEqual([["error", "addons.notices", expect.stringContaining('공지 옵션: 인식할 수 없는 키: "colour"')]]);
+    expect(only("V14", run({ addons: { team_finder: { enabled: false, colour: "red" } } }))).toEqual([["error", "addons.team_finder", expect.stringContaining('팀원 모집 게시판 옵션: 인식할 수 없는 키: "colour"')]]);
+    expect(only("V14", run({ addons: { integrity_check: { enabled: true } } }))).toEqual([["error", "addons.integrity_check", "커밋 이력 점검(integrity_check)를 켜려면 add-on github_ops이 켜져 있어야 합니다."]]);
   });
 });
 

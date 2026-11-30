@@ -1,19 +1,19 @@
-// Modules and add-ons with their dependencies (design doc 5).
+// Modules and add-ons with their dependencies (design doc 9.2).
 import { z } from "zod";
 import type { ResolvedConfig } from "../config/schema.js";
 
 /** Built-in parts, on by default. */
 export type ModuleId = "apply" | "submit" | "judge";
 
-/** `planned` add-ons are listed but cannot be enabled yet. */
-export type AddonStatus = "available" | "planned";
+/** `planned` add-ons are listed but cannot be enabled yet; `beta` ones can, with less testing behind them. */
+export type AddonStatus = "stable" | "beta" | "planned";
 
 export interface AddonDef {
   id: string;
   /** Korean display name, e.g. "인기투표". */
   name: string;
-  /** Modules that must be on, and top-level config sections that must exist (e.g. "github"). */
-  requires: { modules: ModuleId[]; config: string[] };
+  /** Modules that must be on, top-level config sections that must exist (e.g. "github"), and add-ons that must be on. */
+  requires: { modules: ModuleId[]; config: string[]; addons: string[] };
   /** What turning it on adds (Korean, for check output and the MCP plan). */
   adds: string;
   status: AddonStatus;
@@ -25,11 +25,12 @@ interface Extra {
   status?: AddonStatus;
   options?: z.ZodType;
   config?: string[];
+  addons?: string[];
 }
 
 function addon(id: string, name: string, modules: ModuleId[], adds: string, extra: Extra = {}): AddonDef {
-  const { status = "available", options = z.strictObject({}), config = [] } = extra;
-  return { id, name, requires: { modules, config }, adds, status, options };
+  const { status = "stable", options = z.strictObject({}), config = [], addons = [] } = extra;
+  return { id, name, requires: { modules, config, addons }, adds, status, options };
 }
 
 const ADDONS: readonly AddonDef[] = [
@@ -41,19 +42,26 @@ const ADDONS: readonly AddonDef[] = [
       self_vote: z.boolean().default(false),
     }),
   }),
-  addon("team_board", "팀 모집 게시판·지원", ["apply"], "게시판 페이지, 게시판·팀지원 탭, 알림 메일"),
-  addon("notices", "공지", [], "공지 영역, 공지 탭"),
+  addon("team_finder", "팀원 모집 게시판", ["apply"], "게시판 페이지, 게시판·요청 탭"),
+  addon("upload", "파일 업로드", ["submit"], "제출 칸의 파일 올리기, 업로드 탭(Drive 파일 권한)"),
+  addon("mail", "메일 알림", [], "공지·안내 메일 발송, 메일 기록 탭(메일 발송 권한)"),
+  addon("award_show", "시상 화면", ["judge"], "확정 결과를 보여 주는 발표용 화면"),
   addon("public_status", "공개 현황판", ["submit"], "제출·투표 인원만 보이는 현황"),
-  addon("award_show", "시상 화면", ["judge"], "발표용 전체 화면"),
-  addon("slide_preview", "발표 자료 보기용 PDF", ["submit"], "PPT → PDF 변환, 나란히 보기"),
-  addon("track_moves", "행사 중 트랙 이동", ["judge"], "팀의 트랙을 옮기는 운영진 기능"),
   addon("github_ops", "GitHub org 운영", [], "MCP의 팀·repo·잠금 도구", { config: ["github"] }),
-  addon("check_in", "현장 체크인", ["apply"], "QR 체크인", { status: "planned" }),
-  addon("mentor_queue", "멘토 질문 대기열", [], "질문 접수·배정", { status: "planned" }),
-  addon("judge_assignment", "심사위원-팀 배정", ["judge"], "심사위원별 담당 팀", { status: "planned" }),
+  addon("integrity_check", "커밋 이력 점검", [], "팀 repo의 커밋 이력 점검 도구", { addons: ["github_ops"] }),
+  addon("apps_review", "GitHub 앱 설치 요청 심사", [], "GitHub 앱 설치 요청 심사 도구", { addons: ["github_ops"] }),
+  addon("rsvp_waitlist", "참석 확정·대기자", ["apply"], "참석 확정 버튼, 대기자 탭", { status: "beta" }),
+  addon("checkin", "QR 체크인", ["apply"], "체크인 페이지, 체크인 탭", { status: "beta" }),
+  addon("gallery", "작품 갤러리", ["submit"], "작품 갤러리 페이지", { status: "beta" }),
+  addon("ranked_judging", "순위형 심사", ["judge"], "심사위원이 순위를 매기는 심사", { status: "planned" }),
+  addon("peer_vote", "팀 상호 투표", ["judge"], "팀끼리 투표, 식 변수 peer", { status: "planned" }),
+  addon("ai_score_input", "AI 평가 입력", ["judge"], "AI 평가 탭, 식 변수 ai.<key>", { status: "planned" }),
+  addon("certificates", "인증서", [], "참가·수상 인증서", { status: "planned" }),
+  addon("guardian_consent", "법정대리인 동의", ["apply"], "만 14세 미만 참가자의 법정대리인 동의", { status: "planned" }),
+  addon("expo_tables", "엑스포 테이블 배정", ["judge"], "엑스포 심사 테이블 배정", { status: "planned" }),
 ];
 
-/** Every add-on of design doc 5.2, in table order. */
+/** Every add-on of design doc 9.2, in table order. Notices and judge assignment are core features, not add-ons. */
 export function listAddons(): AddonDef[] {
   return ADDONS.slice();
 }

@@ -311,6 +311,29 @@ const TrackSchema = z.strictObject({
 const sixDecimals = (x: number) => Math.abs(x * 1e6 - Math.round(x * 1e6)) < 1e-6;
 
 /** Team quantifiers of design doc 7.4. `pick.kind` and `pick.rank` are filled in by build. */
+/** `prizes[]` (SPEC 7.4, design doc 6.4): one prize; list order is the allocation order. */
+const PrizeEntitySchema = z.strictObject({
+  id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/, "상 id는 영문자나 숫자로 시작하고 영문자, 숫자, _, -로 64자까지 적습니다."),
+  name: z.string().optional(),
+  scope: z.union([z.enum(["overall", "sponsor", "special"]), z.strictObject({ track: z.string(), division: z.string().optional() })]),
+  place: z.number().int().min(1).default(1),
+  count: z.number().int().min(1).default(1),
+  method: z.enum(["rank", "vote", "manual", "formula"]),
+  formula: z.string().optional(),
+  ladder: z.string().regex(/^[a-z_][a-z0-9_]{0,31}$/, "사다리 id는 영문 소문자나 _로 시작해 32자까지 적습니다.").optional(),
+  opt_in: z.boolean().default(false),
+  requires_addon: z.string().optional(),
+  eligible: z.strictObject({ when: CondSchema.default({}), team_rule: z.lazy(() => TeamRuleSchema).default("any_member") }).optional(),
+  amount: z.number().min(0).optional(),
+});
+
+/** `prize_policy` (design doc 6.5). */
+const PrizePolicySchema = z.strictObject({
+  max_per_team: z.number().int().min(1).nullable().default(null),
+  exclusive: z.array(z.array(z.string()).min(2)).default([]),
+  allow_vacant: z.boolean().default(true),
+});
+
 const TeamRuleSchema = z.union([
   z.enum(["all_members", "any_member", "no_member", "majority", "leader"]),
   z.strictObject({ at_least: z.number().int().min(1) }),
@@ -421,6 +444,9 @@ export const ResolvedConfigSchema = z
     schedule: ScheduleSchema.prefault({}),
     tracks: z.record(Id, TrackSchema).default({}),
     divisions: z.record(Id, DivisionSchema).default({}),
+    prizes: z.array(PrizeEntitySchema).default([]),
+    prize_policy: PrizePolicySchema.prefault({}),
+    results: z.strictObject({ public_level: z.enum(["winners", "ranks", "scores"]).default("winners") }).prefault({}),
     bonuses: z.record(z.string().regex(/^[a-z_][a-z0-9_]{0,31}$/, "가산점 id는 영문 소문자나 _로 시작해 32자까지 적습니다."), BonusSchema).default({}),
     intake: IntakeSchema.prefault({}),
     scoring: ScoringSchema.prefault({}),

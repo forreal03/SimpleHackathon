@@ -42,8 +42,9 @@ tracks:
         - { place: 1, teams: 1, label: 대상 }
         - { place: 2, teams: 1, label: 최우수상 }
 
+# 공지는 add-on이 아니라 기본 기능입니다. 사내 행사라 수상작 화면만 켭니다.
 addons:
-  notices: { enabled: true }
+  award_show: { enabled: true }
 
 # formula가 없으니 최종 점수는 가중합(components 기본값 judge: 1)입니다.
 # 심사위원이 셋 이상이면 가장 높은 점수와 가장 낮은 점수를 하나씩 빼고 평균합니다.

@@ -78,6 +78,15 @@ export function loadConfig(file: string, options: LoadOptions = {}): LoadResult 
       if (typeof site.logo === "string") assets.set("site.logo", { key: "site.logo", value: site.logo, file: layer.file });
       else assets.delete("site.logo");
     }
+    // A preset may set add-on options but not switch one on: that is the organizer's choice (SPEC 7.6 #12, ADD-2).
+    const addons = isRecord(layer.data) && isRecord(layer.data.addons) ? layer.data.addons : {};
+    if (path.dirname(layer.file) === path.resolve(PRESETS_DIR)) {
+      for (const [id, entry] of Object.entries(addons)) {
+        if (isRecord(entry) && entry.enabled === true) {
+          notes.push({ id: "V14", severity: "error", path: `${displayPath(layer.file)}: addons.${id}.enabled`, message: `preset은 add-on을 켤 수 없습니다(${id}). add-on은 profile이나 event에서 켭니다.` });
+        }
+      }
+    }
     const dropped = replacedEligibility(merged, layer.data);
     if (dropped > 0) {
       notes.push({

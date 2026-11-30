@@ -74,9 +74,9 @@ describe("computeResults: the staged form", () => {
       ["02", 1, 18, 14, 1],
       ["01", 2, 17.5, 14, 0],
     ]);
-    expect(result.prizes.map((p) => [p.place, p.teams, p.status])).toEqual([
-      [1, ["02"], "awarded"],
-      [2, ["01"], "awarded"],
+    expect(result.prizes.map((p) => [p.id, p.awards.map((a) => a.team), p.status])).toEqual([
+      ["a_p1", ["02"], "awarded"],
+      ["a_p2", ["01"], "awarded"],
     ]);
     expect(result.publishable).toBe(true);
   });
@@ -160,22 +160,23 @@ describe("computeResults: who is left out, and what blocks publishing (SPEC 7.4)
   it("holds a prize whose boundary tie is unresolved under manual, and shares it under share", () => {
     const input = { teams: [team("01"), team("02"), team("03")], sheets: [sheet("j1", "01", 5), sheet("j1", "02", 5), sheet("j1", "03", 3)] };
     const manual = computeResults(resolve({}, SHORT), input);
-    expect(manual.prizes.map((p) => [p.place, p.teams, p.status])).toEqual([
-      [1, ["01", "02"], "pending_tie"],
-      [2, [], "pending_upstream"],
+    expect(manual.prizes.map((p) => [p.place, p.awards.map((a) => a.team), p.status, p.blocked_by])).toEqual([
+      [1, [], "pending_tie", null],
+      [2, [], "pending_upstream", "a_p1"],
     ]);
+    expect(manual.unresolved).toEqual([{ pool: "a", prize: "a_p1", place: 1, rank: 1, teams: ["01", "02"], eligible: ["01", "02"], slots: 1 }]);
     expect(manual.blocking.map((b) => b.code)).toEqual(["UNRESOLVED_TIE"]);
     const share = computeResults(resolve({ scoring: { unresolved_tie: "share" } }, SHORT), input);
-    expect(share.prizes.map((p) => [p.teams, p.status])).toEqual([
-      [["01", "02"], "awarded"],
-      [["03"], "awarded"],
+    expect(share.prizes.map((p) => [p.awards.map((a) => a.team), p.status, p.tie_expanded])).toEqual([
+      [["01", "02"], "awarded", true],
+      [["03"], "awarded", false],
     ]);
     expect(share.publishable).toBe(true);
     // A tie_order decision settles it; one that no longer matches the ranking is reported as stale.
-    const ordered = computeResults(resolve({}, SHORT), { ...input, decisions: [{ kind: "tie_order", group: "a", teams: ["02", "01"], reason: "심사위원 협의" }] });
+    const ordered = computeResults(resolve({}, SHORT), { ...input, decisions: [{ kind: "tie_order", pool: "a", teams: ["02", "01"], reason: "심사위원 협의" }] });
     expect(ordered.final.map((t) => [t.id, t.rank])).toEqual([["02", 1], ["01", 2], ["03", 3]]);
     expect(ordered.publishable).toBe(true);
-    const stale = computeResults(resolve({}, SHORT), { ...input, decisions: [{ kind: "tie_order", group: "a", teams: ["01", "03"], reason: "협의" }] });
+    const stale = computeResults(resolve({}, SHORT), { ...input, decisions: [{ kind: "tie_order", pool: "a", teams: ["01", "03"], reason: "협의" }] });
     expect(stale.decisions.stale).toHaveLength(1);
     expect(stale.warnings.map((w) => w.code)).toContain("STALE_DECISION");
   });
@@ -222,6 +223,129 @@ describe("V17 and V20: stages", () => {
     expect(changed.map((d) => [d.id, d.path])).toEqual([["V20", "scoring.stages.pitch"]]);
     expect(diags({}, { locks: [{ stage: "gone", fingerprint }] }).map((d) => d.message)).toEqual([
       '심사가 시작되어 잠긴 단계 "gone"가 설정에서 사라졌습니다. 잠금을 풀려면 사유를 적고 잠금 해제 절차를 밟아 주세요.',
+    ]);
+  });
+});
+
+describe("prizes (SPEC 7.4, design doc 6.4–6.6)", () => {
+  /** Two tracks with different full marks, no track tables: prize entities only. */
+  const TWO = {
+    ...STAGED,
+    tracks: { a: { name: "A", teams: ["01-05"], order: 1 }, b: { name: "B", teams: ["06-09"], order: 2 } },
+    scoring: { criteria: [{ key: "x", name: "X", max: 10 }], overrides: [{ when: { track: "b" }, criteria: [{ key: "x", name: "X", max: 20 }] }], tie_break: [] },
+    bonuses: {},
+    addons: { popular_vote: { enabled: true } },
+  };
+  const s = (judge: string, t: string, x: number): ResultsSheet => ({ judge, team: t, scores: { x } });
+  const teams = [team("01"), team("02", { opt_ins: ["sp_1"] }), team("03", { members: [member("m03", "학생")] }), { ...team("06"), track: "b" }, { ...team("07"), track: "b", opt_ins: ["sp_2"] }];
+  const sheets = [s("j1", "01", 9), s("j1", "02", 8), s("j1", "03", 7), s("j1", "06", 18), s("j1", "07", 6)];
+  const run = (over: unknown, extra: Partial<Parameters<typeof computeResults>[1]> = {}) => computeResults(resolve(over, TWO), { teams, sheets, votes: { "01": 1, "03": 5 }, ...extra });
+  const awards = (r: ReturnType<typeof computeResults>) => r.prizes.map((p) => [p.id, p.status, p.awards.map((a) => a.team)]);
+
+  it("keeps one team from two places of one ladder, and lets other prizes go to the same team", () => {
+    const r = run({
+      prizes: [
+        { id: "a_1", scope: { track: "a" }, place: 1, method: "rank" },
+        { id: "a_2", scope: { track: "a" }, place: 2, method: "rank" },
+        { id: "best", scope: "special", method: "formula", formula: "judge / max_total * 100" },
+        { id: "popular", scope: { track: "a" }, method: "vote" },
+      ],
+    });
+    expect(awards(r)).toEqual([
+      ["a_1", "awarded", ["01"]],
+      ["a_2", "awarded", ["02"]],
+      // 06 has 18 of 20 = 90, ahead of 01's 9 of 10 = 90? Equal: both share under the default manual rule → pending.
+      ["best", "pending_tie", []],
+      ["popular", "awarded", ["03"]],
+    ]);
+    expect(r.unresolved).toEqual([{ pool: "formula:prize:best", prize: "best", place: 1, rank: 1, teams: ["01", "06"], eligible: ["01", "06"], slots: 1 }]);
+  });
+
+  it("applies max_per_team and exclusive, and says why a team was skipped", () => {
+    const prizes = [
+      { id: "a_1", scope: { track: "a" }, method: "rank" },
+      { id: "popular", scope: { track: "a" }, method: "vote" },
+      { id: "spirit", scope: "special", method: "rank" },
+    ];
+    const capped = run({ prizes, prize_policy: { max_per_team: 1 } });
+    expect(awards(capped)).toEqual([
+      ["a_1", "awarded", ["01"]],
+      ["popular", "awarded", ["03"]],
+      ["spirit", "awarded", ["06"]],
+    ]);
+    const exclusive = run({ prizes: [prizes[0], { ...prizes[1], scope: "overall" }], prize_policy: { exclusive: [["a_1", "popular"]] }, scoring: { unresolved_tie: "share" } }, { votes: { "01": 9, "03": 5 } });
+    expect(exclusive.prizes[1]!.skipped).toEqual([
+      { team: "02", reason: "NO_VOTES" },
+      { team: "06", reason: "NO_VOTES" },
+      { team: "07", reason: "NO_VOTES" },
+      { team: "01", reason: "EXCLUSIVE" },
+    ]);
+    expect(exclusive.prizes[1]!.awards.map((a) => a.team)).toEqual(["03"]);
+  });
+
+  it("gives opt-in prizes only to teams that applied, filters by eligibility, and waits for manual awards", () => {
+    const r = run(
+      {
+        prizes: [
+          { id: "sp_1", scope: "sponsor", method: "rank", opt_in: true },
+          { id: "student", scope: "overall", method: "rank", eligible: { when: { field: "소속", eq: "학생" } } },
+          { id: "jury", scope: "overall", method: "manual" },
+        ],
+      },
+      { decisions: [] },
+    );
+    expect(awards(r)).toEqual([
+      ["sp_1", "awarded", ["02"]],
+      ["student", "awarded", ["03"]],
+      ["jury", "pending_manual", []],
+    ]);
+    expect(r.prizes[0]!.filtered).toEqual({ not_opted_in: 4, not_eligible: 0 });
+    expect(r.blocking.map((b) => b.code)).toEqual(["MANUAL_PRIZE_PENDING"]);
+    const decided = run({ prizes: [{ id: "jury", scope: "overall", method: "manual" }] }, { decisions: [{ kind: "manual_award", prize: "jury", teams: ["07"], reason: "심사위원 추천" }] });
+    expect(awards(decided)).toEqual([["jury", "awarded", ["07"]]]);
+    expect(decided.publishable).toBe(true);
+  });
+
+  it("holds a vote prize without votes, and blocks an unfilled prize when vacancies are not allowed", () => {
+    const noVotes = computeResults(resolve({ prizes: [{ id: "popular", scope: "overall", method: "vote" }] }, TWO), { teams, sheets, votes: null });
+    expect(noVotes.blocking.map((b) => b.code)).toEqual(["VOTES_MISSING"]);
+    const strict = run({ prizes: [{ id: "a_1", scope: { track: "a" }, count: 5, method: "rank" }], prize_policy: { allow_vacant: false } });
+    expect(strict.prizes[0]!.status).toBe("partial");
+    expect(strict.blocking.map((b) => b.code)).toEqual(["PRIZE_UNFILLED"]);
+  });
+
+  it("V19 and V18 find broken prize references, mixed ladders and missing common scales", () => {
+    const found = checkConfig(
+      resolve(
+        {
+          addons: { popular_vote: null },
+          prizes: [
+            { id: "x_1", scope: { track: "x" }, method: "rank" },
+            { id: "a_1", scope: { track: "a", division: "nope" }, method: "rank" },
+            { id: "pop", scope: "overall", method: "vote" },
+            { id: "f", scope: "overall", method: "formula" },
+            { id: "m", scope: "overall", method: "manual", ladder: "l" },
+            { id: "sp_1", scope: "sponsor", place: 1, method: "rank", opt_in: true },
+            { id: "sp_2", scope: "sponsor", place: 2, method: "rank", opt_in: true },
+            { id: "all_1", scope: "overall", method: "rank" },
+          ],
+          prize_policy: { exclusive: [["all_1", "ghost"]] },
+        },
+        TWO,
+      ),
+      { files: [] },
+    ).filter((d) => d.id === "V19" || d.id === "V18");
+    expect(found.map((d) => [d.id, d.severity, d.path, d.code ?? null])).toEqual([
+      ["V19", "error", "prizes[0].scope.track", null],
+      ["V19", "error", "prizes[1].scope.division", null],
+      ["V19", "error", "prizes[2].method", null],
+      ["V19", "error", "prizes[3].formula", null],
+      ["V19", "error", "prizes[4].ladder", null],
+      ["V19", "error", "prize_policy.exclusive[0][1]", null],
+      ["V19", "warning", "prizes[5].ladder", "PRIZE_LADDER_HINT"],
+      ["V18", "warning", "prizes[5].scope", null],
+      ["V18", "warning", "prizes[6].scope", null],
+      ["V18", "warning", "prizes[7].scope", null],
     ]);
   });
 });

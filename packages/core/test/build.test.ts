@@ -68,7 +68,7 @@ describe("buildEventJson: the examples (design doc 8.3)", () => {
 
   it("keeps only enabled add-ons, with option defaults filled in", () => {
     const { config } = buildExample("reference");
-    const changed = withChanges(config, { addons: { popular_vote: { votes_per_voter: null, self_vote: null }, notices: { enabled: false }, github_ops: { enabled: false } } });
+    const changed = withChanges(config, { addons: { popular_vote: { votes_per_voter: null, self_vote: null }, award_show: { enabled: false }, github_ops: { enabled: false } } });
     expect(buildEventJson(changed).addons).toEqual({ popular_vote: { votes_per_voter: 3, self_vote: false } });
   });
 

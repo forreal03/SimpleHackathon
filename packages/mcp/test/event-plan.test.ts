@@ -81,7 +81,9 @@ describe("event_plan and plan_apply", () => {
         ["06", 70],
       ]);
       expect(sim.moved_since_applied).toContainEqual({ id: "03", group: "hackathon", rank: [1, 1], score: [80.99, 80] });
-      expect(sim.prizes_applied[0]).toMatchObject({ group: "hackathon", place: 1, teams: ["03"] });
+      expect(sim.prizes_applied[0]).toMatchObject({ pool: "hackathon", place: 1, awards: [{ team: "03" }] });
+      expect(sim.public_level).toBe("winners");
+      expect(sim.public_notice).toBeUndefined();
       // Teams without a judge sheet leave the ranking and block publishing (SPEC 7.4); the old engine notes are gone.
       expect(sim.engine_notes).toBeUndefined();
       expect(sim.after.publishable).toBe(false);
@@ -108,7 +110,8 @@ describe("event_plan and plan_apply", () => {
       });
       const after = tried.json.info.simulation.after;
       expect(after.decisions).toEqual({ applied: 1, stale: [] });
-      expect(after.prizes[0]).toMatchObject({ group: "hackathon", place: 1, teams: ["06"] });
+      expect(after.prizes[0]).toMatchObject({ pool: "hackathon", place: 1, awards: [{ team: "06" }] });
+      expect(after.prizes[0].skipped).toContainEqual({ team: "03", reason: "EXCLUDED" });
       expect(after.problems.join("\n")).toMatch(/final_round/);
     } finally {
       restore();

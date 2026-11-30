@@ -5,13 +5,14 @@
 // tie and unscored rules that block publishing, and staff decisions (exclude, tie_order).
 // Results are computed in the MCP server only (SPEC 7.5), so this is Node code.
 import { addonEnabled } from "../addons/registry.js";
-import { compileScoring } from "../build/event-json.js";
+import { compileScoring, toCriteria } from "../build/event-json.js";
 import type { ResolvedConfig, RubricCriterionConfig } from "../config/schema.js";
 import { compileFormula } from "../formula/parse.js";
 import { teamRuleHolds } from "../runtime/divisions.js";
-import { assignPrizes, prizesByTrack, rankGroupKey, rankTeams } from "../runtime/ranking.js";
+import { rankGroupKey, rankTeams } from "../runtime/ranking.js";
 import { aggregate, computeTeamScores, criterionMax, maxTotal, overrideApplies, scoringVariables, type ExtraVars } from "../runtime/scoring.js";
-import type { CompiledFormula, Criterion, JudgeAggregate, JudgeSheet, PrizeAward, RankGroupKey, ScoringConfig, ScoringOverride, TeamMember, TeamRef, TeamRule, TeamScore, TeamVotes } from "../runtime/types.js";
+import { allocatePrizes, inPool, normalizePrizes, type PrizeDecision, type PrizeResult, type Unresolved } from "./prizes.js";
+import type { CompiledFormula, Criterion, JudgeAggregate, JudgeSheet, RankGroupKey, ScoringConfig, ScoringOverride, TeamMember, TeamRef, TeamRule, TeamScore, TeamVotes } from "../runtime/types.js";
 import { roundHalfAway } from "../runtime/util.js";
 
 export type GateRule = "all" | "majority" | "any";
@@ -30,6 +31,8 @@ export interface StagePlan {
   advance: { top_n?: number; top_percent?: number; min_score?: number; per: RankGroupKey[] } | null;
   /** The base rubric's score criteria (for `<stage>.crit.*` variables). */
   criteria: Criterion[];
+  /** Formula variables a team has in this stage (formula prizes of the last stage compile with them). */
+  variables: string[];
 }
 
 export interface ScoringPlan {
@@ -102,7 +105,9 @@ export function compilePlan(resolved: ResolvedConfig): { plan: ScoringPlan; erro
   if (!s.rubrics || !s.stages) {
     const { scoring, errors } = compileScoring(resolved);
     if (!scoring) return { plan: null, errors };
-    const stage: StagePlan = { id: SHORT_STAGE, scoring, gates: {}, scales: {}, rubricOf: () => SHORT_STAGE, gateRule: null, normalize: { method: "none", minEntries: 5 }, advance: null, criteria: scoring.criteria };
+    const trees = [s.criteria, ...s.overrides.map((o) => o.criteria ?? [])].map((t) => toCriteria(t)).flat();
+    const variables = scoringVariables(trees, popular);
+    const stage: StagePlan = { id: SHORT_STAGE, scoring, gates: {}, scales: {}, rubricOf: () => SHORT_STAGE, gateRule: null, normalize: { method: "none", minEntries: 5 }, advance: null, criteria: scoring.criteria, variables };
     return { plan: { form: "shorthand", stages: [stage], unresolvedTie: s.unresolved_tie }, errors: [] };
   }
 
@@ -188,6 +193,7 @@ export function compilePlan(resolved: ResolvedConfig): { plan: ScoringPlan; erro
       normalize: { method: st.normalize.method, minEntries: st.normalize.min_entries },
       advance: i === last ? null : st.advance ? { ...st.advance, per: [...st.advance.per] } : null,
       criteria: base.criteria,
+      variables: allowed,
     });
   });
   if (errors.length > 0) return { plan: null, errors };
@@ -199,8 +205,10 @@ export function compilePlan(resolved: ResolvedConfig): { plan: ScoringPlan; erro
 export interface ResultsTeam extends TeamRef {
   /** Whether the team handed in its final submission. Default true; with the submit module on, false leaves it out (SPEC 7.4). */
   submitted?: boolean;
-  /** Members with their answers, for bonuses. Without them bonuses are not given (MEMBERS_MISSING). */
+  /** Members with their answers, for bonuses and prize eligibility. Without them neither is given (MEMBERS_MISSING). */
   members?: TeamMember[] | null;
+  /** Ids of the opt-in prizes the team applied for when it submitted. */
+  opt_ins?: string[];
 }
 
 /** A raw score sheet; `stage` defaults to the only stage, or the last one. */
@@ -211,7 +219,8 @@ export interface ResultsSheet extends JudgeSheet {
 /** Staff decisions with a reason (design doc 6.3), as far as this engine applies them. */
 export type ResultsDecision =
   | { kind: "exclude"; team: string; scope: "all" | "prizes"; reason: string }
-  | { kind: "tie_order"; group: string; teams: string[]; reason: string };
+  | { kind: "tie_order"; pool: string; teams: string[]; reason: string }
+  | PrizeDecision;
 
 export interface ResultsInput {
   teams: readonly ResultsTeam[];
@@ -260,25 +269,21 @@ export interface FinalTeamResult {
   warnings: string[];
 }
 
-export type PrizeStatus = "awarded" | "partial" | "vacant" | "pending_tie" | "pending_upstream";
-export interface PrizeResult extends PrizeAward {
-  status: PrizeStatus;
-}
 
 export interface ResultsWarning {
   code: string;
   severity: "warning" | "info";
   team?: string;
+  prize?: string;
   stage?: string;
   message: string;
 }
 
-export type BlockingCode = "UNRESOLVED_TIE" | "UNSCORED";
+export type BlockingCode = "UNRESOLVED_TIE" | "UNSCORED" | "MANUAL_PRIZE_PENDING" | "PRIZE_UNFILLED" | "VOTES_MISSING";
 export interface Blocking {
   code: BlockingCode;
   team?: string;
-  group?: string;
-  place?: number;
+  prize?: string;
   teams?: string[];
   message: string;
 }
@@ -289,6 +294,8 @@ export interface ResultsComputation {
   /** Rank-group order, ranked teams first inside each group. */
   final: FinalTeamResult[];
   prizes: PrizeResult[];
+  /** Boundary ties staff must order (tie_order) before publishing, under unresolved_tie: manual. */
+  unresolved: Unresolved[];
   decisions: { applied: ResultsDecision[]; stale: { decision: ResultsDecision; reason: string }[] };
   warnings: ResultsWarning[];
   blocking: Blocking[];
@@ -313,7 +320,7 @@ const byId = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  * Throws only on a config check would refuse (compile errors are returned as problems).
  */
 export function computeResults(resolved: ResolvedConfig, input: ResultsInput): ResultsComputation {
-  const out: ResultsComputation = { form: "shorthand", stages: [], final: [], prizes: [], decisions: { applied: [], stale: [] }, warnings: [], blocking: [], publishable: false, problems: [] };
+  const out: ResultsComputation = { form: "shorthand", stages: [], final: [], prizes: [], unresolved: [], decisions: { applied: [], stale: [] }, warnings: [], blocking: [], publishable: false, problems: [] };
   const compiled = compilePlan(resolved);
   if (!compiled.plan) {
     out.problems = compiled.errors.map((e) => `${e.path}: ${e.message}`);
@@ -351,6 +358,8 @@ export function computeResults(resolved: ResolvedConfig, input: ResultsInput): R
 
   const earlier: Map<string, Record<string, number>> = new Map();
   let finalScores: TeamScore[] = [];
+  type FinalInputs = { entrants: ResultsTeam[]; sheets: JudgeSheet[]; votes: TeamVotes | null; extra: ExtraVars };
+  let finalInputs = null as FinalInputs | null;
   let finalStage: StageTeamResult[] = [];
   plan.stages.forEach((st, i) => {
     const isLast = i === plan.stages.length - 1;
@@ -394,6 +403,7 @@ export function computeResults(resolved: ResolvedConfig, input: ResultsInput): R
       entrants = entrants.filter((_, k) => results[k]!.advanced);
     } else {
       finalScores = scores;
+      finalInputs = { entrants: entrants.slice(), sheets, votes: isLast && addonEnabled(resolved, "popular_vote") ? (input.votes ?? {}) : null, extra };
       finalStage = results;
     }
     out.stages.push({ id: st.id, teams: results.slice().sort((a, b) => byId(a.team, b.team)) });
@@ -402,18 +412,20 @@ export function computeResults(resolved: ResolvedConfig, input: ResultsInput): R
   // Final ranking: teams with a status keep rank null; tie_order decisions settle ties in their group.
   const finalPlan = plan.stages[plan.stages.length - 1]!;
   const eligible = finalScores.filter((_, k) => finalStage[k]!.status === null).map((s) => ({ ...s, tieBreak: s.tieBreak.slice() }));
-  let ranked = rankTeams(eligible, finalPlan.scoring.rankGroups);
+  // A tie_order names every team of one tied rank in a pool (a rank group or a prize pool, design doc 6.3).
   for (const d of decisions) {
     if (d.kind !== "tie_order") continue;
-    const tied = ranked.filter((t) => t.group === d.group && d.teams.includes(t.id));
-    if (tied.length !== d.teams.length || tied.length < 2 || new Set(tied.map((t) => t.rank)).size !== 1) {
-      out.decisions.stale.push({ decision: d, reason: "결정에 적은 팀들이 그 묶음에서 지금 같은 등수가 아닙니다." });
+    const inThePool = rankTeams(eligible.filter((t) => inPool(d.pool, t)), []);
+    const tied = inThePool.filter((t) => d.teams.includes(t.id));
+    const rank = tied[0]?.rank;
+    if (tied.length !== d.teams.length || tied.length < 2 || tied.some((t) => t.rank !== rank) || inThePool.filter((t) => t.rank === rank).length !== tied.length) {
+      out.decisions.stale.push({ decision: d, reason: "결정에 적은 팀들이 그 순위 묶음에서 지금 같은 등수의 팀 전부가 아닙니다." });
       continue;
     }
     out.decisions.applied.push(d);
-    for (const t of eligible) if (t.track && rankGroupKey(t, finalPlan.scoring.rankGroups) === d.group) t.tieBreak.push(d.teams.includes(t.id) ? d.teams.length - d.teams.indexOf(t.id) : 0);
+    for (const t of eligible) t.tieBreak.push(d.teams.includes(t.id) ? d.teams.length - d.teams.indexOf(t.id) : 0);
   }
-  if (out.decisions.applied.some((d) => d.kind === "tie_order")) ranked = rankTeams(eligible, finalPlan.scoring.rankGroups);
+  const ranked = rankTeams(eligible, finalPlan.scoring.rankGroups);
 
   const rankedById = new Map(ranked.map((t) => [t.id, t]));
   const stageById = new Map(finalStage.map((r) => [r.team, r]));
@@ -439,29 +451,32 @@ export function computeResults(resolved: ResolvedConfig, input: ResultsInput): R
   });
   out.final = [...finals, ...leftOut].sort((a, b) => byId(a.group, b.group) || (a.rank ?? Number.MAX_SAFE_INTEGER) - (b.rank ?? Number.MAX_SAFE_INTEGER) || byId(a.id, b.id));
 
-  // Prizes from the track tables: an expanded tie at a boundary waits for staff under manual (SPEC 7.4).
-  const awards = assignPrizes(
-    ranked.filter((t) => !excludedPrizes.has(t.id)),
-    prizesByTrack(resolved.tracks),
-  );
-  const pendingGroups = new Set<string>();
-  out.prizes = awards.map((a) => {
-    let status: PrizeStatus = a.teams.length === 0 ? "vacant" : "awarded";
-    if (pendingGroups.has(a.group)) status = "pending_upstream";
-    else if (a.tieExpanded && plan.unresolvedTie === "manual") {
-      status = "pending_tie";
-      pendingGroups.add(a.group);
-      out.blocking.push({
-        code: "UNRESOLVED_TIE",
-        group: a.group,
-        place: a.place,
-        teams: a.teams.slice(),
-        message: `${a.group}의 ${a.place}등 상에 끝까지 같은 팀(${a.teams.join(", ")})이 자리보다 많습니다. 심사위원 협의 같은 결정을 results_plan으로 기록해야 공개할 수 있습니다.`,
-      });
-    }
-    // Who gets a prize below a pending tie depends on how staff settle it, so its teams wait too.
-    return status === "pending_upstream" ? { ...a, teams: [], status } : { ...a, status };
+  // Prizes (SPEC 7.4, design doc 6.6): the track tables and the prize entities, in order.
+  const finalStatus = new Map(finalStage.map((r) => [r.team, r.status as string | null]));
+  const allocation = allocatePrizes(resolved, normalizePrizes(resolved, finalPlan.scoring.rankGroups.includes("division")), {
+    teams: [...finalScores.map((s) => ({ id: s.id, track: s.track, division: s.division, status: finalStatus.get(s.id) ?? null })), ...leftOut.map((t) => ({ id: t.id, track: t.track, division: t.division, status: t.excluded }))],
+    scored: eligible,
+    votes: addonEnabled(resolved, "popular_vote") ? (input.votes ?? null) : null,
+    members: membersOf,
+    optIns: new Map(input.teams.map((t) => [t.id, t.opt_ins ?? []])),
+    noPrizes: excludedPrizes,
+    decisions: decisions.filter((d): d is PrizeDecision => d.kind === "manual_award" || d.kind === "vacate"),
+    unresolvedTie: plan.unresolvedTie,
+    formulaScores: (source) => {
+      if (!finalInputs) return null;
+      const compiled = compileFormula(source, finalPlan.variables);
+      if (!compiled.ok) return null;
+      const scoring: ScoringConfig = { ...finalPlan.scoring, formula: { source, ast: compiled.ast }, tieBreak: [], overrides: finalPlan.scoring.overrides.map(({ formula: _f, tieBreak: _t, ...o }) => o) };
+      const ids = new Set(eligible.map((t) => t.id));
+      return computeTeamScores(scoring, finalInputs.entrants, finalInputs.sheets, finalInputs.votes, finalInputs.extra).filter((t) => ids.has(t.id));
+    },
   });
+  out.prizes = allocation.prizes;
+  out.unresolved = allocation.unresolved;
+  out.blocking.push(...allocation.blocking.map((b) => ({ ...b, code: b.code as BlockingCode })));
+  out.warnings.push(...allocation.warnings);
+  out.decisions.applied.push(...allocation.applied);
+  out.decisions.stale.push(...allocation.stale);
 
   // A final-stage team nobody scored blocks publishing unless judging is off (SPEC 7.4, Q15 ②, D120).
   if (resolved.modules.judge) {
@@ -473,9 +488,6 @@ export function computeResults(resolved: ResolvedConfig, input: ResultsInput): R
         if (st.id === finalPlan.id) out.blocking.push({ code: "UNSCORED", team: r.team, message });
       }
     }
-  }
-  for (const p of out.prizes) {
-    if (p.status === "vacant") out.warnings.push({ code: "PRIZE_VACANT", severity: "info", message: `상 ${p.group} ${p.place}등이(가) 1자리 비었습니다.` });
   }
   for (const { reason } of out.decisions.stale) {
     out.warnings.push({ code: "STALE_DECISION", severity: "warning", message: `기록된 결정을 적용하지 못했습니다: ${reason} 결과가 바뀌었다면 다시 결정해 주세요.` });

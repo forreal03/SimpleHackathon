@@ -45,6 +45,8 @@ export interface EventJson {
   scoring: ScoringConfig;
   /** Staged form only (SPEC 7.2): every stage's rubric as judges fill it in, gates per rubric id. */
   stages?: EventStage[];
+  /** Prize entities as written (SPEC 7.4), when there are any; the track tables stay in `tracks`. */
+  prizes?: Resolved<"prizes">;
   modules: Resolved<"modules">;
   /** Enabled add-ons only, with their options (defaults filled in). */
   addons: Record<string, Record<string, unknown>>;
@@ -72,6 +74,7 @@ export function buildEventJson(resolved: ResolvedConfig): EventJson {
     intake: resolved.intake,
     scoring: buildScoringConfig(resolved),
     ...(resolved.scoring.stages ? { stages: buildStages(resolved) } : {}),
+    ...(resolved.prizes.length > 0 ? { prizes: resolved.prizes } : {}),
     modules: resolved.modules,
     addons: enabledAddons(resolved),
     privacy: publicPrivacy(resolved.privacy),

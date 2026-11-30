@@ -1,4 +1,4 @@
-// Validation rules V1–V17, V20–V24 (design doc 10.2). V13 (extends) is reported while loading, V9 by the server.
+// Validation rules V1–V24 (design doc 10.2). V13 (extends) is reported while loading, V9 by the server.
 import { statSync } from "node:fs";
 import path from "node:path";
 import YAML from "yaml";
@@ -6,6 +6,7 @@ import { addonEnabled, findAddon, listAddons } from "../addons/registry.js";
 import { buildEventJson, compileScoring, configHash, toCriteria } from "../build/event-json.js";
 import { compileFormula } from "../formula/parse.js";
 import { bonusStages, compilePlan, earlierStageVars, rubricCriteria } from "../results/compute.js";
+import { normalizePrizes, poolKey, type NPrize } from "../results/prizes.js";
 import { isName } from "../runtime/formula/ast.js";
 import { maxTotal, overrideApplies, scoringVariables } from "../runtime/scoring.js";
 import type { Cond, TeamRule } from "../runtime/types.js";
@@ -49,6 +50,7 @@ export function checkConfig(resolved: ResolvedConfig, ctx: CheckContext): Diagno
     ...checkCriteria(resolved),
     ...checkFormulas(resolved),
     ...checkStages(resolved),
+    ...checkPrizeEntities(resolved),
     ...checkStageLocks(resolved, ctx.locks ?? []),
     ...checkPrizes(resolved),
     ...checkVoteWindows(resolved),
@@ -461,6 +463,97 @@ function checkStages(c: ResolvedConfig): Diagnostic[] {
   return out;
 }
 
+/**
+ * V19 (SPEC 6.4): prizes point at tracks and divisions that exist, their add-ons are on, exclusive groups name
+ * prizes, ladders hold prizes of one kind; warnings for a ladder whose place goes down, track tables next to
+ * `prizes`, and same-kind prizes of different places outside a ladder (PRIZE_LADDER_HINT, Q15 ⑤).
+ * V4 compiles formula prizes; V18 warns when one ranking mixes tracks whose rubrics have different full marks.
+ */
+function checkPrizeEntities(c: ResolvedConfig): Diagnostic[] {
+  const out: Diagnostic[] = [];
+  const plan = compilePlan(c).plan;
+  const last = plan?.stages.at(-1);
+  const prizes = normalizePrizes(c, (last?.scoring.rankGroups ?? c.scoring.rank_groups).includes("division"));
+  const ids = new Set<string>();
+  const at = (p: NPrize) => `prizes[${c.prizes.findIndex((x) => x.id === p.id)}]`;
+  const entities = prizes.filter((p) => !p.from_table);
+  for (const p of prizes) {
+    if (ids.has(p.id)) out.push(error("V19", p.from_table ? "tracks" : `${at(p)}.id`, `상 id "${p.id}"가 겹칩니다. 트랙 상금표의 상은 <트랙>_p<n>, <트랙>_<부문>_p<n> id를 씁니다.`));
+    ids.add(p.id);
+  }
+  for (const p of entities) {
+    const here = at(p);
+    if (typeof p.scope !== "string") {
+      const track = Object.hasOwn(c.tracks, p.scope.track) ? c.tracks[p.scope.track] : undefined;
+      if (!track) out.push(error("V19", `${here}.scope.track`, `상 ${p.id}의 트랙 "${p.scope.track}"이 tracks에 없습니다.`));
+      else if (p.scope.division !== null && !track.divisions.includes(p.scope.division)) out.push(error("V19", `${here}.scope.division`, `상 ${p.id}의 부문 "${p.scope.division}"은 트랙 ${p.scope.track}에서 열리지 않습니다.`));
+    }
+    const addon = p.requires_addon ?? (p.method === "vote" ? "popular_vote" : null);
+    if (addon && !findAddon(addon)) out.push(error("V19", `${here}.requires_addon`, `상 ${p.id}이 필요로 하는 add-on "${addon}"이 없습니다.`));
+    else if (addon && !addonEnabled(c, addon)) out.push(error("V19", `${here}${p.requires_addon ? ".requires_addon" : ".method"}`, `상 ${p.id}에는 add-on ${addon}이 켜져 있어야 합니다.`));
+    if (p.method === "formula" && !p.formula) out.push(error("V19", `${here}.formula`, `식으로 주는 상 ${p.id}에는 formula가 있어야 합니다.`));
+    if (p.method !== "formula" && p.formula) out.push(warning("V19", `${here}.formula`, `상 ${p.id}은 method가 formula가 아니라 formula가 쓰이지 않습니다.`));
+    if (p.method === "manual" && c.prizes.find((x) => x.id === p.id)?.ladder !== undefined) out.push(error("V19", `${here}.ladder`, `운영진이 지정하는 상(manual) ${p.id}은 사다리를 쓸 수 없습니다.`));
+    if (p.method === "formula" && p.formula && last) {
+      const result = compileFormula(p.formula, last.variables);
+      if (!result.ok) for (const e of result.errors) out.push(error("V4", `${here}.formula`, e.message));
+    }
+  }
+  c.prize_policy.exclusive.forEach((group, i) =>
+    group.forEach((id, k) => {
+      if (!ids.has(id)) out.push(error("V19", `prize_policy.exclusive[${i}][${k}]`, `배타 묶음의 상 "${id}"가 없습니다.`));
+    }),
+  );
+  // Ladders: one kind of prize per ladder, places not going down.
+  const kind = (p: NPrize) => JSON.stringify([p.method, poolKey(p.scope), p.opt_in, p.eligible, p.method === "formula" ? p.formula : null]);
+  const ladders = new Map<string, NPrize[]>();
+  for (const p of prizes) if (p.ladder !== null && p.method !== "manual") ladders.set(p.ladder, [...(ladders.get(p.ladder) ?? []), p]);
+  for (const [ladder, list] of ladders) {
+    if (new Set(list.map(kind)).size > 1) out.push(error("V19", `${at(list.find((p) => !p.from_table) ?? list[0]!)}.ladder`, `사다리 ${ladder}의 상은 방식·범위·opt-in·자격·식이 같아야 합니다: ${list.map((p) => p.id).join(", ")}`));
+    list.forEach((p, i) => {
+      if (i > 0 && p.place < list[i - 1]!.place) out.push(warning("V19", p.from_table ? "tracks" : `${at(p)}.place`, `사다리 ${ladder}에서 상 ${p.id}의 등수(${p.place})가 앞 상 ${list[i - 1]!.id}(${list[i - 1]!.place})보다 작습니다. 사다리는 적은 순서대로 배분합니다.`));
+    });
+  }
+  if (entities.length > 0 && prizes.some((p) => p.from_table)) {
+    out.push(warning("V19", "prizes", "트랙 상금표(tracks.<id>.prizes)와 prizes를 함께 썼습니다. 트랙 상금표의 상이 먼저 배분됩니다."));
+  }
+  const loose = entities.filter((p) => p.ladder === null && p.method !== "manual");
+  const hinted = new Set<string>();
+  for (const p of loose) {
+    const same = loose.filter((q) => kind(q) === kind(p));
+    if (hinted.has(kind(p)) || new Set(same.map((q) => q.place)).size < 2) continue;
+    hinted.add(kind(p));
+    out.push({
+      id: "V19",
+      code: "PRIZE_LADDER_HINT",
+      severity: "warning",
+      path: `${at(same[0]!)}.ladder`,
+      message: `상 ${same.map((q) => q.id).join(", ")}은 방식·범위·지원·자격이 같고 등수만 달라 한 순위를 나눈 상으로 보입니다. 한 팀이 둘 다 받지 않게 하려면 ladder에 같은 이름을 적어 주세요.`,
+    });
+  }
+  // V18: a ranking over tracks whose rubrics have different full marks needs a common scale.
+  if (last) {
+    const totals = new Map<string, number>();
+    for (const [track, t] of Object.entries(c.tracks)) {
+      for (const division of t.divisions.length === 0 ? [null] : t.divisions) {
+        let criteria = last.scoring.criteria;
+        for (const o of last.scoring.overrides) if (o.criteria && overrideApplies(o.when, track, division)) criteria = o.criteria;
+        totals.set(`${track}/${division ?? ""}`, roundHalfAway(maxTotal(criteria), 6));
+      }
+    }
+    for (const p of prizes) {
+      if (p.method !== "rank" && !(p.method === "formula" && p.formula)) continue;
+      const pool = poolKey(p.scope);
+      const covered = [...totals.entries()].filter(([k]) => pool === "*" || k.startsWith(`${pool.split("/")[0]}/`) && (!pool.includes("/") || k === `${pool}`));
+      if (new Set(covered.map(([, v]) => v)).size < 2) continue;
+      const formula = p.method === "formula" ? p.formula : (last.scoring.formula?.source ?? null);
+      if (formula && /\bmax_total\b/.test(formula)) continue;
+      out.push(warning("V18", p.from_table ? "tracks" : `${at(p)}.scope`, `상 ${p.id}은 만점이 다른 루브릭(${[...new Set(covered.map(([, v]) => v))].join("점, ")}점)의 팀을 함께 순위 매기는데 공통 척도가 없습니다. 최종 식에 judge / max_total * 100 같은 공통 척도를 쓰세요.`));
+    }
+  }
+  return out;
+}
+
 /** What V20 compares (SPEC 7.2 "잠금"): a stage's rubrics, weights, scale, aggregation and, for the last stage, the final formula. */
 export function stageFingerprint(c: ResolvedConfig, stage: string): string | null {
   const s = c.scoring;
@@ -657,6 +750,9 @@ function checkAddons(c: ResolvedConfig): Diagnostic[] {
     for (const section of def.requires.config) {
       if ((c as Record<string, unknown>)[section] === undefined) out.push(error("V14", path, `${def.name}(${id})를 켜려면 ${section} 설정이 있어야 합니다.`));
     }
+    for (const other of def.requires.addons) {
+      if (!addonEnabled(c, other)) out.push(error("V14", path, `${def.name}(${id})를 켜려면 add-on ${other}이 켜져 있어야 합니다.`));
+    }
   }
   return out;
 }
@@ -711,6 +807,7 @@ function checkReferences(c: ResolvedConfig): Diagnostic[] {
   };
   for (const [id, d] of Object.entries(c.divisions)) walk(d.when, `divisions.${id}.when`);
   for (const [id, b] of Object.entries(c.bonuses)) walk(b.when as Cond, `bonuses.${id}.when`);
+  c.prizes.forEach((p, i) => p.eligible && walk(p.eligible.when as Cond, `prizes[${i}].eligible.when`));
   c.intake.eligibility.forEach((rule, i) => walk(rule.when, `intake.eligibility[${i}].when`));
   c.intake.fields.forEach((f, i) => {
     for (const key of ["pattern", "regex"] as const) {

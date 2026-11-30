@@ -89,7 +89,8 @@ function shownSimulation(result: SimulationResult) {
     publishable: result.publishable,
     blocking: result.blocking.map((b) => ({ ...b, ...(b.team ? { team: id(b.team) } : {}), ...(b.teams ? { teams: b.teams.map(id) } : {}), message: untrusted(b.message, 300) })),
     teams: result.teams.map((t) => ({ ...t, id: id(t.id), warnings: t.warnings.map((w) => untrusted(w, 200)) })),
-    prizes: result.prizes.map((p) => ({ ...p, teams: p.teams.map(id) })),
+    prizes: result.prizes.map((p) => ({ ...p, awards: p.awards.map((a) => ({ ...a, team: id(a.team) })), skipped: p.skipped.map((s) => ({ ...s, team: id(s.team) })) })),
+    unresolved: result.unresolved.map((u) => ({ ...u, teams: u.teams.map(id), eligible: u.eligible.map(id) })),
     stages: result.stages.length > 1 ? result.stages.map((s) => ({ id: s.id, teams: s.teams.map((t) => ({ ...t, team: id(t.team) })) })) : undefined,
     warnings: result.warnings.map((w) => ({ ...w, ...(w.team ? { team: id(w.team) } : {}), message: untrusted(w.message, 300) })),
     decisions: { applied: result.decisions.applied.length, stale: result.decisions.stale.map((s) => untrusted(s.reason, 200)) },
@@ -145,7 +146,11 @@ export const eventPlan: PlanKind<EventPlanInput, "write_revision", EventCtx> = {
           } catch {
             before = null;
           }
+          const level = config.results.public_level;
           return {
+            public_level: level,
+            // SPEC 7.4 (Q14): say it when the public results go beyond the winners.
+            ...(level !== "winners" ? { public_notice: "상을 받지 못한 팀의 등수도 공개되고 사이트 저장소에 남습니다." } : {}),
             after: shownSimulation(after),
             ...(before ? { moved_since_applied: moved(before, after), prizes_applied: shownSimulation(before).prizes } : {}),
           };
