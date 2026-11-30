@@ -62,6 +62,24 @@ function fillAll(github = "@octocat") {
   answer("참석 불가 일정", ["모든 일정 참석 가능"]);
 }
 
+/** Text of a node as a screen reader names it: aria-hidden parts left out. */
+function spoken(node) {
+  const c = node.cloneNode(true);
+  c.querySelectorAll('[aria-hidden="true"]').forEach((n) => n.remove());
+  return c.textContent.replace(/\s+/g, " ").trim();
+}
+/** A small accessible-name computation: aria-labelledby, then <label for>, then a wrapping <label>. */
+function accessibleName(el) {
+  const ids = el.getAttribute("aria-labelledby");
+  if (ids) return ids.split(/\s+/).map((id) => spoken(document.getElementById(id))).join(" ");
+  const forLabel = el.id && document.querySelector(`label[for="${el.id}"]`);
+  if (forLabel) return spoken(forLabel);
+  const wrap = el.closest("label");
+  if (wrap) return spoken(wrap);
+  return el.getAttribute("aria-label") || "";
+}
+const described = (el) => (el.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean).map((id) => document.getElementById(id));
+
 afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
@@ -126,6 +144,36 @@ describe("site in demo mode (config.js empty)", () => {
     expect(recap).toContain("demo@example.com");
     expect(recap).toContain("octocat");
     expect(recap).not.toContain("010-1234-5678");
+  });
+
+  it("gives every input a name, groups the choices and marks what is required", async () => {
+    await open();
+    $("#af-auth [data-demo]").click();
+    const all = [...document.querySelectorAll("#af input.tin, #af textarea")];
+    expect(all.length).toBe(8);
+    const names = Object.fromEntries(all.map((n) => [n.getAttribute("data-k"), accessibleName(n)]));
+    expect(names).toEqual({
+      "성함": "성함", "연락처": "연락처", "학번": "학번",
+      "GitHub 아이디": "GitHub 아이디", "희망역할": "희망 역할",
+      "기술스택 및 개발 경험": "기술 스택 및 개발 경험", "팀 보유 여부 및 팀원": "팀", "기타": "기타",
+    });
+    // the placeholder is never the only name
+    for (const n of all) expect(accessibleName(n)).not.toBe(n.placeholder);
+    expect(all.filter((n) => n.getAttribute("aria-required") === "true")).toHaveLength(7);
+    expect(inputs("기타")[0].hasAttribute("aria-required")).toBe(false);
+    // a one-field section also reads its hint
+    expect(described(inputs("GitHub 아이디")[0]).map((n) => n.className)).toEqual(["qhint", "qhint gh-check", "qerr"]);
+
+    const groups = [...document.querySelectorAll('#af [role="group"], #af [role="radiogroup"]')];
+    expect(groups.map((g) => [g.getAttribute("role"), accessibleName(g)])).toEqual([
+      ["radiogroup", "학년"], ["group", "소속 필수"], ["group", "일정 필수"],
+    ]);
+    expect(groups[0].getAttribute("aria-required")).toBe("true");
+    // every choice keeps its own label
+    for (const n of document.querySelectorAll('#af input[type="radio"], #af input[type="checkbox"]')) {
+      expect(accessibleName(n)).toBe(n.value);
+    }
+    expect($("#af-msg").getAttribute("role")).toBe("alert");
   });
 
   it("shows the closed panel instead of the form, without a sign-in button", async () => {

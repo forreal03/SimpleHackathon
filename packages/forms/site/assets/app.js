@@ -698,8 +698,8 @@
 
     /* ============================== 유틸 ============================== */
     // 안내문 속 주소는 눌러 열 수 있게 한다 (글자는 모두 이스케이프한 뒤에 링크만 씌운다)
-    function hintHTML(t) {
-      return '<p class="qhint">' + esc(t).replace(/https?:\/\/[^\s<]+[^\s<.,)]/g, function (u) {
+    function hintHTML(t, id) {
+      return '<p class="qhint"' + (id ? ' id="' + id + '"' : '') + '>' + esc(t).replace(/https?:\/\/[^\s<]+[^\s<.,)]/g, function (u) {
         return '<a href="' + u + '" target="_blank" rel="noopener noreferrer">' + u + '</a>';
       }).replace(/\n/g, '<br>') + '</p>';
     }
@@ -714,7 +714,7 @@
     }
 
     /* ============================= 렌더링 ============================= */
-    function optsHTML(q, fi) {
+    function optsHTML(q, fi, attrs) {
       var type = q.t === 'single' ? 'radio' : 'checkbox';
       var nm = 'f' + fi + '_' + q.k;
       var list = (q.opts || []).map(function (o) {
@@ -725,7 +725,7 @@
         list.push('<label class="opt no"><input type="' + type + '" name="' + esc(nm) + '" data-k="' + esc(q.k) +
                   '" data-solo="1" value="' + esc(o) + '"><span>' + esc(o) + '</span></label>');
       });
-      return '<div class="opts">' + list.join('') + '</div>';
+      return '<div class="opts"' + attrs + '>' + list.join('') + '</div>';
     }
 
     function chipsHTML(q) {
@@ -736,42 +736,63 @@
         }).join('') + '</div>';
     }
 
-    function qHTML(q, fi, hideLab) {
-      var lab = hideLab ? '' :
-        '<span class="lab">' + esc(q.k) + (q.req ? '<span class="req">*</span>' : '') + '</span>';
+    /**
+     * 질문 하나. 칸마다 id 를 주고 이름을 잇는다 (D1).
+     *  - 글 칸은 <label for>. 질문이 하나뿐인 항목은 라벨 대신 항목 머리 이름(aria-labelledby)을 쓴다.
+     *  - 보기 묶음은 role=radiogroup·group 으로 묶고 같은 방식으로 이름을 단다.
+     *  - 칸 아래의 까닭 줄(.qerr)과 항목 안내(.qhint)는 aria-describedby 로 잇는다.
+     */
+    function qHTML(q, fi, j, solo) {
+      var id = 'q' + fi + '-' + j;
+      var labId = solo ? 'fn' + fi : 'ql' + fi + '-' + j;
+      var group = q.t === 'multi' || q.t === 'single';
+      var req = q.req ? '<span class="req" aria-hidden="true">*</span>' : '';
+      var lab = solo ? '' : group
+        ? '<span class="lab" id="' + labId + '">' + esc(q.k) + req + '</span>'
+        : '<label class="lab" id="' + labId + '" for="' + id + '">' + esc(q.k) + req + '</label>';
+      var desc = [];
+      if (solo && SCHEMA[fi].hint) desc.push('fh' + fi);
+      if (q.t === 'github') desc.push('qg' + fi + '-' + j);
+      desc.push('qe' + fi + '-' + j);
+      var named = (solo && !group ? ' aria-labelledby="' + labId + '"' : '') +
+                  ' aria-describedby="' + desc.join(' ') + '"' + (q.req && !group ? ' aria-required="true"' : '');
       var max = q.max ? ' maxlength="' + Number(q.max) + '"' : '';
       var body;
 
-      if (q.t === 'multi' || q.t === 'single') {
-        body = optsHTML(q, fi);
+      if (group) {
+        // 체크박스 묶음(group)에는 aria-required 를 달 수 없어 이름 끝에 '필수'를 붙인다
+        body = optsHTML(q, fi, ' id="' + id + '" role="' + (q.t === 'single' ? 'radiogroup' : 'group') + '"' +
+          ' aria-labelledby="' + labId + (q.req && q.t === 'multi' ? ' af-req' : '') + '"' +
+          ' aria-describedby="' + desc.join(' ') + '"' + (q.req && q.t === 'single' ? ' aria-required="true"' : ''));
       } else if (q.t === 'textarea') {
-        body = '<textarea class="tar" data-k="' + esc(q.k) + '"' + max + ' placeholder="' + esc(q.ph) + '"></textarea>';
+        body = '<textarea class="tar" id="' + id + '" data-k="' + esc(q.k) + '"' + max + named + ' placeholder="' + esc(q.ph) + '"></textarea>';
       } else if (q.t === 'github') {
         // 아이디만 적어도, @아이디·프로필 주소를 붙여 넣어도 된다. 아래 줄에서 본인 계정인지 눌러 확인한다.
-        body = '<input class="tin" type="text" data-k="' + esc(q.k) + '"' + max +
+        body = '<input class="tin" type="text" id="' + id + '" data-k="' + esc(q.k) + '"' + max + named +
                ' autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url"' +
                ' placeholder="' + esc(q.ph) + '">' +
-               '<p class="qhint gh-check" data-gh="' + esc(q.k) + '" aria-live="polite"></p>';
+               '<p class="qhint gh-check" id="qg' + fi + '-' + j + '" data-gh="' + esc(q.k) + '" aria-live="polite"></p>';
       } else {
         body = (q.chips ? chipsHTML(q) : '') +
-               '<input class="tin" type="' + (q.t === 'tel' ? 'tel' : 'text') + '" data-k="' + esc(q.k) + '"' + max +
+               '<input class="tin" type="' + (q.t === 'tel' ? 'tel' : 'text') + '" id="' + id + '" data-k="' + esc(q.k) + '"' + max + named +
                (q.t === 'tel' ? ' inputmode="tel" autocomplete="tel"' : '') +
                ' placeholder="' + esc(q.ph) + '">';
       }
-      return '<div class="q' + (q.full ? ' full' : '') + '">' + lab + body + '</div>';
+      return '<div class="q' + (q.full ? ' full' : '') + '">' + lab + body +
+             '<p class="qerr" id="qe' + fi + '-' + j + '" hidden></p></div>';
     }
 
     function fieldHTML(f, fi) {
       var inner = '';
-      if (f.hint) inner += hintHTML(f.hint);
-      // 항목에 질문이 하나뿐이면 헤더가 이미 이름을 말하므로 하위 라벨은 생략
-      var qs = f.q.map(function (q) { return qHTML(q, fi, f.q.length === 1); }).join('');
+      if (f.hint) inner += hintHTML(f.hint, 'fh' + fi);
+      // 항목에 질문이 하나뿐이면 헤더가 이미 이름을 말하므로 하위 라벨은 생략 (칸 이름은 헤더를 가리킨다)
+      var qs = f.q.map(function (q, j) { return qHTML(q, fi, j, f.q.length === 1); }).join('');
       inner += f.grid ? '<div class="qgrid">' + qs + '</div>' : qs;
 
       return '<div class="fld" data-i="' + fi + '">' +
                '<button class="fld-hd" type="button" aria-expanded="false" aria-controls="fb' + fi + '">' +
                  '<span class="fld-no">' + esc(f.no) + '</span>' +
-                 '<span class="fld-name">' + esc(f.name) + (f.opt ? '' : '<span class="req">*</span>') + '</span>' +
+                 '<span class="fld-name" id="fn' + fi + '">' + esc(f.name) + (f.opt ? '' : '<span class="req" aria-hidden="true">*</span>') + '</span>' +
                  '<span class="fld-val"></span>' +
                  '<span class="fld-mark"></span>' +
                '</button>' +
@@ -813,7 +834,8 @@
           '<button class="btn" type="button" id="af-go" disabled><span>신청서 제출</span></button>' +
         '</div>' +
       '</div>' +
-      '<p class="af-msg" id="af-msg"></p>';
+      '<p class="af-msg" id="af-msg" role="alert"></p>' +
+      '<span id="af-req" hidden>필수</span>';
 
     var flds = qsa('.fld', af);
     var elN = $('af-n');

@@ -570,3 +570,7 @@ html{background-color:#1D1D1D}
 /* 안내문 속 링크 */
 .qhint a{color:var(--fg);text-underline-offset:3px;transition:color .3s var(--ease)}
 .qhint a:hover{color:#fff}
+
+/* ================= 접근성 정리 (2026-12) ================= */
+/* 라벨이 <label> 이 되면서 생긴 기본 커서 */
+label.lab{cursor:pointer}
