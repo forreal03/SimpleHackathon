@@ -50,7 +50,7 @@
 
 ```bash
 npm install          # 저장소 루트에서 (npm workspaces)
-npm test             # core 224개 + MCP 91개 + 폼 17개 테스트
+npm test             # core 224개 + MCP 94개 + 폼 17개 테스트
 npm run typecheck
 npm run build
 npm run smoke        # 빌드된 CLI로 예제를 검사·빌드하고, MCP 서버 번들을 실제 MCP 클라이언트로 띄워 확인

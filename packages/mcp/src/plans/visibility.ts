@@ -54,19 +54,20 @@ export const visibilityPlan: PlanKind<VisibilityInput> = {
     const { gh, ev } = ctx;
     const repos = await discoverRepos(ctx, { track: input.track, team_nos: input.team_nos });
     const now = ctx.now?.() ?? new Date();
-    const notDue: { repo: string; deadline: string }[] = [];
+    const notDue: { repo: string; deadline: string | null }[] = [];
 
     if (input.visibility === "public" && !input.allow_while_running) {
-      // Public means every participant, other tracks included, can read it.
+      // Public means every participant, other tracks included, can read it. A track whose deadline is off or
+      // not set may still be running: the server cannot tell, so it counts as running (SPEC GH-6).
       const selected = new Set(repos.map((r) => r.track));
       const running = Object.keys(ev.cfg.tracks)
         .filter((k) => !selected.has(k))
         .map((k) => [k, deadlineOf(ev.cfg, k)] as const)
-        .filter(([, d]) => d && now < new Date(d));
+        .filter(([, d]) => !d || now < new Date(d));
       if (running.length) {
         throw new UserError(
-          `Track ${running.map(([k, d]) => `${k} (deadline ${d})`).join(", ")} is still running; its teams could read these repos once public. ` +
-            "Wait for that deadline, or pass allow_while_running if that is intended.",
+          `Track ${running.map(([k, d]) => `${k} (${d ? `deadline ${d}` : "no deadline set or deadline checks off, so it may still be running"})`).join(", ")} is still running; its teams could read these repos once public. ` +
+            "Wait for that deadline (set one with schedule_set if it has none), or pass allow_while_running if that is intended.",
         );
       }
     }
@@ -91,8 +92,10 @@ export const visibilityPlan: PlanKind<VisibilityInput> = {
         continue;
       }
 
+      // No deadline (checks off, none set, or the repo is in no track) means the server cannot tell the
+      // team is done, so the repo stays private unless allow_while_running (SPEC GH-6).
       const deadline = deadlineOf(ev.cfg, found.track);
-      if (input.visibility === "public" && !input.allow_while_running && deadline && now < new Date(deadline)) {
+      if (input.visibility === "public" && !input.allow_while_running && (!deadline || now < new Date(deadline))) {
         notDue.push({ repo: name, deadline });
         continue;
       }
@@ -119,7 +122,10 @@ export const visibilityPlan: PlanKind<VisibilityInput> = {
       );
     }
     if (notDue.length) {
-      warnings.push(`${notDue.length} repo(s) left private because their deadline has not passed: ${notDue.map((n) => `${n.repo} (${n.deadline})`).join(", ")}. Pass allow_while_running to switch them anyway.`);
+      warnings.push(
+        `${notDue.length} repo(s) left private because their deadline has not passed or is unknown: ${notDue.map((n) => `${n.repo} (${n.deadline ?? "no deadline: checks off or not set"})`).join(", ")}. ` +
+          "Set the deadline with schedule_set, or pass allow_while_running to switch them anyway.",
+      );
     }
     if (input.visibility === "public") {
       warnings.push("Anything public can be cloned or forked while it is public. Making it private later does not take those copies back.");

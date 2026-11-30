@@ -25,7 +25,9 @@ export const schedulePlan: PlanKind<ScheduleChange> = {
       ],
       warnings: lifted.map(
         (l) =>
-          `Deadline ${l.scope}: ${l.before} -> ${l.after ?? "none"}. This also lifts the block on making those repos public before the deadline${l.after ? " (they can go public from the new time)" : ""}, and changes the late-push checks.`,
+          l.after
+            ? `Deadline ${l.scope}: ${l.before} -> ${l.after}. Those repos (and the other tracks' repos) can go public from the new time, and the late-push checks change.`
+            : `Deadline ${l.scope}: ${l.before} -> none. Without a deadline nothing is judged late, and going public is refused for those repos and for every other track until a deadline is set again (or allow_while_running is passed).`,
       ),
     };
   },

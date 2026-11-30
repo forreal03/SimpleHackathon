@@ -259,7 +259,7 @@ export function createServer(): McpServer {
     {
       title: "Change the schedule",
       description:
-        'Turns the preparation period and deadline checks on/off and sets their dates, saved into event.yaml. Preparation period on: commits between prep_from and start_at are allowed (only earlier ones are flagged); off: everything before the start is flagged. Deadline off: no late-push checks for that track (locking still works). With track, freeze_enabled/freeze_at apply to that track only. Times: "2026-11-14 10:00" in the event time zone, or ISO with offset. null removes a value. Turning a deadline off, removing it or moving it earlier also lifts the block on going public, so that change is only planned: it returns plan_id, and a second call with plan_id (and confirm_code when given) applies it after the operator approves.',
+        'Turns the preparation period and deadline checks on/off and sets their dates, saved into event.yaml. Preparation period on: commits between prep_from and start_at are allowed (only earlier ones are flagged); off: everything before the start is flagged. Deadline off: no late-push checks for that track (locking still works), and going public is refused while any track has no deadline unless allow_while_running. With track, freeze_enabled/freeze_at apply to that track only. Times: "2026-11-14 10:00" in the event time zone, or ISO with offset. null removes a value. Turning a deadline off, removing it or moving it earlier changes what counts as late and when repos may go public, so that change is only planned: it returns plan_id, and a second call with plan_id (and confirm_code when given) applies it after the operator approves.',
       input: {
         event: eventArg,
         track: z.string().optional().describe("Apply freeze_enabled/freeze_at to this track only."),
@@ -410,7 +410,7 @@ export function createServer(): McpServer {
       team_nos: teamNosArg,
       visibility: z.enum(["public", "private"]),
       force_repos: z.array(z.string()).optional().describe("Repo names to switch even though secret-looking files were found, after a person checked them."),
-      allow_while_running: z.boolean().optional().describe("Go public before a deadline has passed (this repo's, or another track's). Off by default so running teams cannot read others' code."),
+      allow_while_running: z.boolean().optional().describe("Go public before a deadline has passed (this repo's, or another track's), or when a track has no deadline (checks off or not set) so the server cannot tell. Off by default so running teams cannot read others' code."),
     },
     (a) => ({
       track: a.track as string | undefined,

@@ -58,6 +58,42 @@ describe("public conversion while teams are still working", () => {
     expect(forced.changes.map((c) => c.target)).toEqual(["repo:Team02"]);
   });
 
+  it("treats a track with its deadline off as still running (SPEC GH-6)", async () => {
+    const { ctx } = await readyOrg();
+    // Both deadlines have passed, but deadline checks are off for assignment.
+    ctx.now = () => new Date("2026-11-15T00:00:00Z");
+    ctx.ev.cfg.tracks.assignment!.freeze_enabled = false;
+
+    const own = await plan(ctx, visibilityPlan, { visibility: "public", team_nos: ["02"] });
+    expect(own.changes).toEqual([]);
+    expect(own.info?.not_yet_due).toEqual([{ repo: "Team02", deadline: null }]);
+    expect(own.warnings.join("\n")).toMatch(/deadline has not passed or is unknown.*Team02 \(no deadline/);
+
+    await expect(createPlan(ctx, visibilityPlan, { visibility: "public", track: "hackathon" })).rejects.toThrow(/Track assignment \(no deadline set or deadline checks off/);
+
+    const forced = await plan(ctx, visibilityPlan, { visibility: "public", allow_while_running: true });
+    expect(forced.changes.map((c) => c.target)).toEqual(["repo:Team01", "repo:Team02"]);
+  });
+
+  it("treats a missing deadline as unknown, not as passed", async () => {
+    const { ctx } = await readyOrg();
+    ctx.now = () => new Date("2026-11-15T00:00:00Z");
+    delete ctx.ev.cfg.schedule.freeze_at;
+    delete ctx.ev.cfg.tracks.hackathon!.freeze_at;
+    await expect(createPlan(ctx, visibilityPlan, { visibility: "public", track: "assignment" })).rejects.toThrow(/Track hackathon \(no deadline set/);
+    const all = await plan(ctx, visibilityPlan, { visibility: "public", team_nos: ["01", "02"] });
+    expect(all.changes.map((c) => c.target)).toEqual(["repo:Team02"]);
+    expect(all.info?.not_yet_due).toEqual([{ repo: "Team01", deadline: null }]);
+  });
+
+  it("still lets repos go private without a deadline", async () => {
+    const { ctx, gh } = await readyOrg();
+    ctx.ev.cfg.schedule.freeze_enabled = false;
+    gh.repos.get("Team01")!.visibility = "public";
+    const p = await plan(ctx, visibilityPlan, { visibility: "private" });
+    expect(p.changes.map((c) => c.target)).toEqual(["repo:Team01"]);
+  });
+
   it("re-archives a repo when an earlier run stopped half way", async () => {
     const { ctx, gh } = await readyOrg();
     ctx.now = () => new Date("2026-11-15T00:00:00Z");

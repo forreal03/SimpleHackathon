@@ -181,7 +181,7 @@ describe("the server's tools", () => {
 
     const off = await call("schedule_set", { event: "approve-schedule", freeze_enabled: false });
     expect(off.json.plan_id).toMatch(/^pln_/);
-    expect(off.json.warnings.join("\n")).toMatch(/lifts the block on making those repos public/);
+    expect(off.json.warnings.join("\n")).toMatch(/going public is refused for those repos and for every other track/);
     expect(readFileSync(file, "utf8")).not.toMatch(/freeze_enabled: false/);
 
     const applied = await call("schedule_set", { event: "approve-schedule", plan_id: off.json.plan_id, confirm_code: off.json.confirm_code });
