@@ -1,4 +1,4 @@
-// Keys a lower layer may not change (design doc 6.4).
+// Keys a lower layer may not change (design doc 6.4, SPEC 15.1).
 import type { Diagnostic } from "./check.js";
 
 export interface LockedKey {
@@ -14,12 +14,16 @@ export interface LockedKey {
 export interface ConfigLayer {
   file: string;
   data: unknown;
+  /** The file's kind header (event, profile, preset), when it was read from a file. */
+  kind?: string;
 }
 
 const LOCKED: readonly LockedKey[] = [
   { path: "intake.identity.google_login", value: "required", reason: "본인 확인은 구글 서명 토큰으로만 합니다" },
   { path: "intake.identity.one_per_account", value: true, reason: "구글 계정 하나로 한 번만 신청해야 명단의 한 줄이 한 사람입니다" },
+  { path: "teams.one_per_person", value: true, reason: "한 사람은 한 팀에만 속합니다(1인 1팀)" },
   { path: "reviewers.permission", value: "pull", reason: "멘토와 심사위원은 읽기 권한만 받습니다" },
+  { path: "scoring.locks.rubric_on_stage_open", value: true, reason: "심사 단계가 열리면 그 단계의 점수 계산 규칙(루브릭, 가중치, 척도, 식 등, 10.3)이 잠깁니다" },
 ];
 
 /** The locked keys of design doc 6.4. */

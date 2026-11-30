@@ -80,9 +80,10 @@ export function loadConfig(file: string, options: LoadOptions = {}): LoadResult 
       if (typeof site.logo === "string") assets.set("site.logo", { key: "site.logo", value: site.logo, file: layer.file });
       else assets.delete("site.logo");
     }
-    // A preset may set add-on options but not switch one on: that is the organizer's choice (SPEC 7.6 #12, ADD-2).
+    // A preset, bundled or written locally with kind: preset, may set add-on options but not switch one on:
+    // that is the organizer's choice (SPEC 7.6 #12, ADD-2, 15.1).
     const addons = isRecord(layer.data) && isRecord(layer.data.addons) ? layer.data.addons : {};
-    if (path.dirname(layer.file) === path.resolve(PRESETS_DIR)) {
+    if (path.dirname(layer.file) === path.resolve(PRESETS_DIR) || layer.kind === "preset") {
       for (const [id, entry] of Object.entries(addons)) {
         if (isRecord(entry) && entry.enabled === true) {
           notes.push({ id: "V14", severity: "error", path: `${displayPath(layer.file)}: addons.${id}.enabled`, message: `preset은 add-on을 켤 수 없습니다(${id}). add-on은 profile이나 event에서 켭니다.` });
@@ -208,7 +209,7 @@ function readLayers(loader: Loader, file: string, chain: readonly string[], targ
   }
   if (broken) return null;
   const own = Object.fromEntries(Object.entries(data as Record<string, unknown>).filter(([k]) => !(HEADER_KEYS as readonly string[]).includes(k)));
-  layers.push({ file, data: own });
+  layers.push({ file, data: own, kind: header.data.kind });
   return { kind: header.data.kind, layers };
 }
 

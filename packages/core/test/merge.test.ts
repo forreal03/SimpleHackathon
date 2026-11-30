@@ -118,11 +118,13 @@ describe("merge: keyed lists", () => {
 });
 
 describe("locked keys", () => {
-  it("lists the three keys of design doc 6.4 with their reasons", () => {
+  it("lists the five keys of design doc 6.4 and SPEC 15.1 with their reasons", () => {
     expect(lockedKeys().map((k) => [k.path, k.value])).toEqual([
       ["intake.identity.google_login", "required"],
       ["intake.identity.one_per_account", true],
+      ["teams.one_per_person", true],
       ["reviewers.permission", "pull"],
+      ["scoring.locks.rubric_on_stage_open", true],
     ]);
     expect(lockedKeys()[0]!.reason).toBe("본인 확인은 구글 서명 토큰으로만 합니다");
   });

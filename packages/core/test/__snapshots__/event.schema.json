@@ -4067,6 +4067,25 @@
                 }
               ]
             },
+            "locks": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "rubric_on_stage_open": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "rubrics": {
               "anyOf": [
                 {

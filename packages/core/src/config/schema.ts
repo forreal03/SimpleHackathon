@@ -268,6 +268,8 @@ const ScoringSchema = z.strictObject({
   overrides: z.array(OverrideSchema).default([]),
   /** A tie at a prize boundary: manual blocks publishing until staff decide (SPEC 7.4, Q15 ③). */
   unresolved_tie: z.enum(["manual", "share"]).default("manual"),
+  /** Locked (V12): only `true` may be written; the lock itself is enforced where stages open (M4). */
+  locks: z.strictObject({ rubric_on_stage_open: z.boolean().optional() }).optional(),
   /** Staged form (design doc 4.1); with these the shorthand keys stay empty. */
   rubrics: z.record(z.string().regex(/^[a-z_][a-z0-9_]{0,31}$/, "루브릭 id는 영문 소문자나 _로 시작해 32자까지 적습니다."), RubricSchema).optional(),
   stages: z.array(StageSchema).min(1).optional(),
