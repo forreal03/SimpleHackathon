@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | 상태 | **구현 계약서 v2**. SPEC v0.5에 맞춘 `packages/core`의 정확한 동작 계약입니다. v1(1차 구현, 커밋 `8600713`·`d737e54`와 리뷰 수정분)을 대체합니다. v1과 달라진 점은 14장에 모았습니다. |
-| 작성일 | 2026-11-17 (2026-11-18 갱신: 검토 결과 반영, 결정 D99~D119 추가, 15.2에 처리 상태, 15.3의 남은 질문을 SPEC 19.4 Q13·Q14·Q15로 옮김. 한국어 문체를 im-not-ai(Humanize KR) 규칙에 맞춰 다듬고 뜻, 코드, 메시지 문구는 그대로 둠) |
+| 작성일 | 2026-11-17 (2026-11-18 갱신: 검토 결과 반영, 결정 D99~D119 추가, 15.2에 처리 상태, 15.3의 남은 질문을 SPEC 19.4 Q13·Q14·Q15로 옮김. 한국어 문체를 im-not-ai(Humanize KR) 규칙에 맞춰 다듬고 뜻, 코드, 메시지 문구는 그대로 둠. 2026-12-01: SPEC 19.4 Q13·Q14·Q15·Q16의 소유자 결정을 반영해 8.1의 `roster`·`results`, D109, 4.9, 6.8, 6.10, 8.8, 10.2의 V13·V19, 11.6, 14.1, 15.1의 D120~D124, 15.3을 고침) |
 | 기준 | `docs/SPEC.md` v0.5: 5.6, 6장(V1~V24), 7장(7.1부터 7.6까지), 13.4, 14.2·14.7·14.8·14.9·14.11·14.12·14.13·14.16, 15.1, 16장, 부록 C·D |
 | 다루는 것 | 수식 언어(파서, AST 검사, 해석기, 정적 검사·lint, 시뮬레이션), 변수, 점수(루브릭·기준 트리·단계·게이트·집계·정규화·진출·최종 점수), 가산점, 순위·동점·상 배분, 결과 스냅샷과 공개 결과, 조건 언어·신청 자격·신청서 질문·부문, 일정 판정(마감·투표 창·팀별 연장), 설정 v2(스키마·JSON Schema·상속·병합·정규화·locked key·preset), add-on 레지스트리, 검증 규칙 V1~V24, `_config`·`event.json` 생성, CLI(check, build, plan, export --dev), 예제, 테스트 |
 | 다루지 않는 것 | 범용 백엔드(Apps Script), 참가자 사이트, MCP 도구의 구현. 다만 core가 그쪽에 넘기는 데이터는 여기서 정합니다: `_config`·`event.json`(11장), 원점수 행(4.3), 결과 스냅샷과 공개 결과(6.9, 6.10), 추가 확정 데이터(9.4), 부문 고정 기록(7.6), 참가자용 문장 틀(7.7). RES-10 내보내기(Devpost 호환 CSV, 원점수·판정 로그)는 MCP `export`가 원점수 행, 부문 고정 기록, 결과 스냅샷으로 만들고 그 열 정의는 core가 정하지 않습니다. |
@@ -933,7 +933,7 @@ popSd(xs)         = sqrt( Σ (x − mean)² / n )   (두 번 지나가는 계산
 1. 실효 최종 설정 = `finalSettings(scoring, 팀의 장소)`(4.1).
 2. 변수(3.3)를 만들고 식이 있으면 `validateAst(ast, variableSet(…))` 뒤 `evaluate`. 경고는 팀의 결과 경고(DIV0 등, 식 칸 경로 `slot`과 AST 경로 `path` 포함)가 됩니다. 식이 없으면 `score_raw = judge + bonus`. 부문이 정해지지 않은 팀의 식이 검사를 통과하지 못하면 6.8의 FORMULA_UNAVAILABLE 규칙을 따릅니다.
 3. `score`와 `tie_break`는 그 팀 순위 묶음의 **비교 설정**(6.1)으로 만듭니다: `score = roundHalfAway(score_raw, P)`, `tie_break[i] = roundHalfAway(그 팀 변수로 계산한 식 i, P)`. 순위 묶음의 장소가 모두 같은 설정이면(보통의 경우) 비교 설정은 팀의 실효 precision·tie_break와 같습니다. 순위 묶음에 들지 않는 팀(부문이 빠진 팀)은 자기 장소의 실효 설정을 씁니다.
-4. 상태는 4.5의 우선순위로 정합니다 **[D29]**. GATE_FAILED·UNSCORED·DIVISION_MISSING 팀도 점수는 계산해 보여 주지만 `rank: null`입니다. exclude(all) 팀은 단계 결과가 없으므로 `{ score_raw: 0, score: 0, tie_break: [], slot: null, votes: null, rank: null, excluded: "EXCLUDED" }`로만 싣습니다.
+4. 상태는 4.5의 우선순위로 정합니다 **[D29]**. 최종 단계의 UNSCORED 팀은 공개를 막습니다(6.8의 `UNSCORED`, `modules.judge: false`면 빼고) **[D120]**. GATE_FAILED·UNSCORED·DIVISION_MISSING 팀도 점수는 계산해 보여 주지만 `rank: null`입니다. exclude(all) 팀은 단계 결과가 없으므로 `{ score_raw: 0, score: 0, tie_break: [], slot: null, votes: null, rank: null, excluded: "EXCLUDED" }`로만 싣습니다.
 5. 상: UNSCORED 팀은 vote·manual 상만, DIVISION_MISSING 팀은 `<track>`·`*` pool의 상만 후보이고 GATE_FAILED·EXCLUDED 팀은 어떤 상도 받지 않습니다(6.1).
 
 SPEC 7.2의 예시(배점형, 만점 100, 심사위원 A·B·C의 총점 77, 82, 77, `tie_break: [crit.tech, crit.product]`)는 `score = 78.67`(`judge = 236 / 3 = 78.666…`, 반올림하지 않은 값), `tie_break = [32.67, 19]`(`crit.tech = 98 / 3`, `crit.product = (20 + 19 + 18) / 3 = 19`)가 나와야 합니다. `judge`와 `crit.*`는 반올림하지 않은 집계이고 반올림은 `score`와 `tie_break`에만 있으므로(4.10), SPEC 7.2가 "소수 둘째 자리 반올림"으로 적은 78.67과 32.67은 각각 `score`와 `tie_break[0]`의 값입니다. SPEC이 말한 심사위원 A의 `product` 20은 심사위원 한 명의 노드 점수라 출력에 없고 `rubric.test.ts`의 points 계산 사례로 확인합니다.
@@ -1229,6 +1229,7 @@ export interface TeamInput {
   division: string | null;           // 고정된 부문(7.6의 DivisionRecord.division)
   members?: TeamMember[] | null;     // 가산점·상 자격에 필요. 50명 이하(아니면 E_INPUT)
   opt_ins?: string[];                // 제출할 때 지원한 상 id
+  submitted?: boolean;               // 최종 제출이 있는지. 기본 true. modules.submit이 켜져 있고 false면 결과 계산에서 뺌 [D121]
 }
 export interface ResultsInput {
   teams: TeamInput[];
@@ -1245,7 +1246,7 @@ export interface FinalTeamResult {
   slot: string | null;               // 적용된 식 칸 경로("scoring.final.formula", "scoring.final.overrides[0].formula") 또는 null(finalSettings의 slot과 같은 이름) [D118]
   votes: { votes: number; total_votes: number; avg_votes: number; max_votes: number; team_count: number; popular: number } | null;
   rank: number | null;               // 순위 묶음 안의 등수
-  excluded: null | "EXCLUDED" | "GATE_FAILED" | "UNSCORED" | "DIVISION_MISSING";
+  excluded: null | "EXCLUDED" | "GATE_FAILED" | "UNSCORED" | "DIVISION_MISSING" | "NOT_SUBMITTED";
   warnings: ResultWarning[];
 }
 export interface ResultsComputation {
@@ -1257,16 +1258,16 @@ export interface ResultsComputation {
   unresolved: Unresolved[];
   decisions: { applied: Decision[]; stale: StaleDecision[] };   // 6.3의 순서
   warnings: ResultWarning[];         // 모든 경고(아래 순서)
-  blocking: { code: "UNRESOLVED_TIE" | "MANUAL_PRIZE_PENDING" | "PRIZE_UNFILLED" | "VOTES_MISSING" | "DECISION_CONFLICT" | "DIVISION_MISSING";
+  blocking: { code: "UNRESOLVED_TIE" | "MANUAL_PRIZE_PENDING" | "PRIZE_UNFILLED" | "VOTES_MISSING" | "DECISION_CONFLICT" | "DIVISION_MISSING" | "UNSCORED";
               prize?: string; pool?: string; team?: string; message: string }[];
   publishable: boolean;              // blocking이 비었을 때만 true
 }
 export function computeResults(config: NormalizedConfig, input: ResultsInput): ResultsComputation;
 ```
 
-막는 문제의 코드는 상과 결정의 상태에서 이렇게 나옵니다. `UNRESOLVED_TIE`는 `unresolved` 항목마다(상은 `pending_tie`), `MANUAL_PRIZE_PENDING`은 `pending_manual`인 상마다, `PRIZE_UNFILLED`는 `allow_vacant: false`인데 `vacant`·`partial`인 상마다, `VOTES_MISSING`은 `pending_votes`인 상이 있거나 식이 인기투표 변수를 쓰는데 `votes`가 없을 때 한 번, `DECISION_CONFLICT`는 충돌한 대상마다(6.3), `DIVISION_MISSING`은 부문이 빠진 팀마다(6.1)입니다. `pending_upstream`인 상은 원인이 된 상(`blocked_by`)이 이미 막고 있으므로 따로 올리지 않습니다 **[D68]**.
+막는 문제의 코드는 상과 결정의 상태에서 이렇게 나옵니다. `UNRESOLVED_TIE`는 `unresolved` 항목마다(상은 `pending_tie`), `MANUAL_PRIZE_PENDING`은 `pending_manual`인 상마다, `PRIZE_UNFILLED`는 `allow_vacant: false`인데 `vacant`·`partial`인 상마다, `VOTES_MISSING`은 `pending_votes`인 상이 있거나 식이 인기투표 변수를 쓰는데 `votes`가 없을 때 한 번, `DECISION_CONFLICT`는 충돌한 대상마다(6.3), `DIVISION_MISSING`은 부문이 빠진 팀마다(6.1), `UNSCORED`는 최종 단계에서 상태가 UNSCORED인 팀마다(`modules.judge: false`면 내지 않음) **[D120]**입니다. 운영진은 다시 채점하거나 사유를 적은 `exclude` 결정으로 풉니다. `pending_upstream`인 상은 원인이 된 상(`blocked_by`)이 이미 막고 있으므로 따로 올리지 않습니다 **[D68]**.
 
-순서: ① 입력 검사(`E_INPUT`: 팀 id 규칙·중복, `TeamMember.id` 규칙과 팀원 50명 이하, `seq` 정수와 중복, `epoch`가 있으면 0 이상 정수, 결정의 모양(6.3)) ② 트랙이 없는 팀은 TEAM_UNKNOWN_TRACK으로 빼고 트랙에서 열리지 않는 부문은 DIVISION_INVALID로 `null` ③ 원점수 행의 1단계 검사(4.3)와 단계별 나누기 ④ 결정의 충돌 검사(6.3) ⑤ exclude(all) 제외(그 팀의 원점수 행은 경고 없이 뺌) ⑥ 단계를 차례로 `scoreStage` ⑦ 최종 점수(4.9)와 득표 통계(3.4) ⑧ pool 키마다 `rankEntries`(6.1) ⑨ `allocatePrizes` ⑩ 동점 추적의 outcome 확정, 막는 문제, 공개 가능 여부, 경고 정렬.
+순서: ① 입력 검사(`E_INPUT`: 팀 id 규칙·중복, `TeamMember.id` 규칙과 팀원 50명 이하, `seq` 정수와 중복, `epoch`가 있으면 0 이상 정수, 결정의 모양(6.3)) ② `modules.submit`이 켜져 있으면 `submitted: false`인 팀을 NOT_SUBMITTED로 빼고(그 팀의 원점수 행은 경고 없이 뺌, 최종 결과에는 `excluded: "NOT_SUBMITTED"`로만 실음) **[D121]**, 트랙이 없는 팀은 TEAM_UNKNOWN_TRACK으로 빼고 트랙에서 열리지 않는 부문은 DIVISION_INVALID로 `null` ③ 원점수 행의 1단계 검사(4.3)와 단계별 나누기 ④ 결정의 충돌 검사(6.3) ⑤ exclude(all) 제외(그 팀의 원점수 행은 경고 없이 뺌) ⑥ 단계를 차례로 `scoreStage` ⑦ 최종 점수(4.9)와 득표 통계(3.4) ⑧ pool 키마다 `rankEntries`(6.1) ⑨ `allocatePrizes` ⑩ 동점 추적의 outcome 확정, 막는 문제, 공개 가능 여부, 경고 정렬.
 
 **출력 순서** **[D74]**: `warnings`와 팀·단계별 `warnings`는 (출처: 입력 → 행 → 단계 → 팀 → 최종 → 상 → 결정, 단계는 설정 순서, team id, judge id, criterion, 상은 목록 순서, code, path) 순서로 정렬합니다. 출처는 아래 표에 있습니다. `decisions.applied`·`stale`은 6.3의 순서입니다. 그래서 출력은 입력 배열의 순서와 무관합니다(13.5).
 
@@ -1285,6 +1286,7 @@ export interface ResultWarning {
 | 코드 | 심각도 | 출처 | 메시지(예) |
 | --- | --- | --- | --- |
 | TEAM_UNKNOWN_TRACK / DIVISION_INVALID / DIVISION_MISSING | warning | input | 팀 {team}의 트랙 "{t}"가 설정에 없어 결과에서 뺐습니다. / 팀 {team}의 부문 "{d}"가 트랙에서 열리지 않아 부문 없음으로 봤습니다. / 팀 {team}의 부문이 정해지지 않았습니다. 부문을 정하기 전에는 결과를 공개할 수 없습니다. |
+| NOT_SUBMITTED | info | input | 팀 {team}은 최종 제출이 없어 결과 계산에서 뺐습니다. |
 | VOTES_INVALID | warning | input | 팀 {team}의 득표가 올바른 수가 아니라 0으로 봤습니다. |
 | ROW_UNKNOWN_STAGE / ROW_UNKNOWN_TEAM / ROW_NOT_ENTRANT / ROW_UNKNOWN_CRITERION / ROW_UNASSIGNED | warning | row | 원점수 행을 집계에서 뺐습니다: {이유}. |
 | ROW_STALE | info | row | {stage} 단계를 다시 채점하기 전의 원점수 행 {n}개를 집계에서 뺐습니다. |
@@ -1292,7 +1294,7 @@ export interface ResultWarning {
 | NORMALIZE_FALLBACK | info | stage | 심사위원 {judge}는 채점 수가 {n}개(기준 {min_entries}개)이거나 점수가 모두 같아 평균만 맞췄습니다. |
 | NORMALIZE_CLAMPED | info | stage | 심사위원 {judge}의 팀 {team} 총점이 정규화 뒤 척도 밖이라 {경계}로 맞췄습니다. |
 | NORMALIZE_FULL_PANEL | warning | stage | {stage} 단계는 모든 심사위원이 모든 팀을 채점해 정규화의 효과가 거의 없습니다. |
-| UNSCORED | warning | team | {stage} 단계에서 팀 {team}을 집계할 채점표가 없습니다. 최종 단계면 순위와 순위형·식형 상에서 빠집니다. |
+| UNSCORED | warning | team | {stage} 단계에서 팀 {team}을 집계할 채점표가 없습니다. 최종 단계면 순위와 순위형·식형 상에서 빠지고, 다시 채점하거나 제외 결정을 남기기 전에는 결과를 공개할 수 없습니다. |
 | FORMULA_UNAVAILABLE | warning | team | 팀 {team}은 부문이 정해지지 않아 {slot} 식을 계산할 수 없어 순위와 상 후보에서 뺐습니다. 부문을 정하면 다시 계산합니다. |
 | MISSING_SHEET | warning | team | 심사위원 {judge}가 {stage} 단계에서 팀 {team}을 채점하지 않았거나 빈칸이 있습니다. |
 | ABSTAINED | info | team | 심사위원 {judge}가 팀 {team} 채점을 기권했습니다. |
@@ -1373,7 +1375,7 @@ export function publicResults(snapshot: ResultsSnapshot, options: PublicOptions)
 
 - Node 전용이고 결정적입니다. 허용 목록에 있는 칸만 담습니다. `decisions`(reason·by 포함), `warnings`, `blocking`, `inputs`, `stages`, `ties`, `unresolved`, `confirmed`, 심사위원 id, `config_hash`는 어떤 level에도 없습니다.
 - `E_INPUT`: `snapshot.publishable`이 거짓, `names`의 키가 팀 id 규칙(0.2)을 어기거나 값이 1~100자가 아님, 결과 JSON(맵 키 포함)에 V8의 비밀 패턴이나 V23의 이메일 모양이 있음(값은 되풀이하지 않음).
-- `_results` 탭에는 `{ kind: "results_tab", snapshot: ResultsSnapshot, public: PublicResults }`을 씁니다. 백엔드는 공개 시각 뒤 `public`만 내주고 MCP의 `results.json`도 같은 `public`입니다. 어느 level을 공개할지는 15.3 #2(SPEC 19.4 Q14)에서 정합니다(RES-9의 "트랙·부문별 순위와 상"을 상의 등수로 읽으면 `winners`로, 상을 받지 못한 팀까지 포함한 전체 등수로 읽으면 `ranks` 이상으로 보입니다).
+- `_results` 탭에는 `{ kind: "results_tab", snapshot: ResultsSnapshot, public: PublicResults }`을 씁니다. 백엔드는 공개 시각 뒤 `public`만 내주고 MCP의 `results.json`도 같은 `public`입니다. level은 설정의 `results.public_level`(기본 `winners`)이고 results_plan이 그 값으로 `publicResults`를 부릅니다(SPEC 19.4 Q14) **[D122]**. results_plan은 level이 `ranks` 이상이면 미리보기에 "상을 받지 못한 팀의 등수도 공개되고 사이트 저장소에 남습니다."를 한 줄로 붙입니다.
 
 ---
 
@@ -1783,7 +1785,8 @@ SPEC 6장, 5.6, CFG-1~9.
 | `privacy` | 8.3 | 객체 | 예 |
 | `teams` | `{ one_per_person: true, formation: self \| organizer \| hybrid }`(기본 self). MCP 0.1.0의 `teams.size`는 SCHEMA: "teams.size는 MCP 0.1.0 형식입니다." fix: "트랙마다 team_size: { min, max }로 적어 주세요." | 객체 | `formation`만 |
 | `github`, `repo`, `reviewers`, `app_policy` | 0.1.0 MCP의 섹션을 이름 그대로 둔 것입니다. core는 안쪽을 검사하지 않고 통과시킵니다: `github`은 `org`(1자 이상 문자열)가 있는 객체, `repo`·`reviewers`는 객체, `app_policy`는 문자열인지만 봅니다. `reviewers.permission`은 locked key(V12)이고 비밀을 담는 키 이름은 V8 ③이 봅니다. 안쪽의 모양은 이 값을 쓰는 MCP(`github_ops`, `apps_review`)가 자기 스키마로 검사합니다 **[D109]** | 객체 | 아니오 |
-| `roster` | 없음. 0.1.0의 명단 출처 설정(시트·CSV 위치와 열 이름)이고 v2에서는 명단을 백엔드 시트 하나로 받으므로(SPEC BE-3, 12.4) 폐지했습니다. 적으면 SCHEMA: "roster는 MCP 0.1.0의 명단 출처 설정입니다. v2에서는 명단을 대회 시트 하나로 받습니다." fix: "roster를 지워 주세요. 0.1.0 설정은 simple-hackathon migrate로 옮길 수 있습니다(11.6)." **[D109]** | | |
+| `roster` | M3(0.4.0)까지 MCP 전용으로 허용합니다. 0.1.0의 명단 출처 설정(시트·CSV 위치와 열 이름)이고 0.3.0의 팀·저장소 도구가 명단을 읽는 곳입니다. core는 `github`처럼 안쪽을 검사하지 않고 객체인지만 봅니다. v2는 명단을 백엔드 시트 하나로 받으므로(SPEC BE-3) M3에서 시트가 생기면 경고를 거쳐 없앱니다(SPEC REL-3, 19.4 Q16) **[D109]** | 객체 | 아니오 |
+| `results` | `{ public_level: winners \| ranks \| scores }`, 기본 `winners`. 공개 결과(6.10)에 실을 범위 **[D122]** | 객체 | 아니오 |
 
 모르는 최상위 키는 SCHEMA 오류입니다. 설정의 모든 수는 유한합니다(YAML `.inf`·`-.inf`·`.nan`은 SCHEMA). `ResolvedConfig`는 병합·정규화 뒤 zod가 기본값을 채운 모양이고(수식은 문자열), `NormalizedConfig`는 그것을 컴파일한 모양입니다(11.1). 사람이 쓰는 층 파일 하나의 스키마는 8.9에 있습니다.
 
@@ -2023,7 +2026,7 @@ export function loadPresetLayer(ref: string): { layer: RawLayer | null; diagnost
 | --- | --- |
 | `standard-2track@1` | 트랙 `hack`(short_id H, 해커톤, team, order 1), `impl`(short_id I, 구현과제, team, order 2). 트랙 id는 SPEC 6.2의 event가 적는 `tracks.hack`·`tracks.impl`과 같아서 맵 병합으로 두 트랙이 됩니다. 질문 `name`(text 50, roster name), `phone`(tel), `github`(github, roster github_login), `team_hint`(textarea 500, roster team_hint), 모두 필수. `identity.github: { required: true, verify: format }`. 축약형 기준 `idea`, `done`, `ux`, `arch` 각 25점. `recommended_addons: [popular_vote, github_ops]` |
 | `single-track@1` | 트랙 `main`(본선, team). 질문 `name`(필수, roster name), `phone`(필수), `team_hint`(선택, roster team_hint). 축약형 기준 `idea` 30, `impl`(`done` 20, `quality` 20), `demo` 30 |
-| `university-students@1` | 질문 추가(`add`): `student_id`(text, digits, 20자), `grade`(single: g1 1학년, g2 2학년, g3 3학년, g4plus 4학년 이상), `affiliation`(text 50자), `enrollment`(single: enrolled 재학, on_leave 휴학), 모두 필수, section 학적. 자격(`append`): `enrollment eq enrolled`, "휴학생은 신청할 수 없습니다." 증빙(`add`): `enrollment_cert`(재학증명서, 선택). `recommended_addons: [team_finder]` |
+| `university-students@1` | 질문 추가(`add`): `student_id`(text, digits, 20자), `grade`(single: g1 1학년, g2 2학년, g3 3학년, g4plus 4학년 이상), `affiliation`(text 50자), `enrollment`(single: enrolled 재학, on_leave 휴학), 모두 필수, section 학적. 자격 규칙은 없습니다. "재학생만" 같은 규칙은 조직 정책이라 profile이 적습니다(SPEC 19.4 Q15 ⑨) **[D123]**. 참가자가 모두 학생인 대회에 쓰는 질문 묶음이고 학생이 아닌 사람도 받는 대회는 학적 질문을 학생부의 `extra_fields`로 둡니다. 증빙(`add`): `enrollment_cert`(재학증명서, 선택). `recommended_addons: [team_finder]` |
 | `company-internal@1` | 질문 추가: `employee_id`(text, alnum, 20자), `department`(text 50자), 필수, section 소속. `privacy.retention.days_after_event: 14` |
 | `open-public@1` | 질문 추가: `age_band`(single: under14 만 14세 미만, 14to18 만 14~18세, 19plus 만 19세 이상, 필수), `country`(text 60자, 필수). 자격: `age_band ne under14`, "만 14세 미만은 이번 대회에 참가할 수 없습니다." `submit.max_opt_ins: 3`. `recommended_addons: [team_finder, popular_vote, mail]` |
 | `kr-contest@1` | `submit.preset: kr_contest`. 질문 추가 `status`(single: student_univ 대학생, student_grad 대학원생, worker 직장인, other 기타, 필수). 부문 `student`(`status in [student_univ, student_grad]`, all_members, explain), `general`(`when: {}`, all_members). 점수 정규형(아래, `scoring.criteria: null`로 앞 preset의 축약형을 지움) **[D70]**. `privacy.retention: { days_after_event: 30, winners_days: 365 }`, `privacy.refusal` 기본 문구 |
@@ -2295,6 +2298,7 @@ export interface CheckedFile { config: ResolvedConfig | null; files: SourceFile[
 | V12 | locked key(8.7) | error | locked 경로 | 8.7의 메시지 | 8.7의 fix |
 | V13 | extends 대상 파일·profile이 없음 | error | 파일 | {파일}이 가리키는 {ref}를 찾을 수 없습니다. | 경로나 이름을 확인해 주세요. profile:<이름>은 home 폴더(--home)의 profiles/<이름>.yaml에서 찾습니다. |
 | V13 | 순환, 깊이 5 초과, 한 목록에 같은 파일 두 번, 읽은 파일 50개 초과 | error | 파일 | extends가 순환합니다: {사슬} / extends가 5단계를 넘습니다. / 같은 파일을 두 번 extends합니다: {파일} / 읽은 설정 파일이 50개를 넘습니다. | 상속 사슬을 줄이거나 중복을 지워 주세요. |
+| V13 | 아래 층이 위 층의 `intake.eligibility`를 목록으로 통째로 바꿔 위 층 규칙이 사라짐(code `ELIGIBILITY_REPLACED`) **[D124]** | info | `intake.eligibility` | 위 층({층})의 자격 규칙 {n}개가 이 목록으로 바뀌어 적용되지 않습니다. | 위 층의 규칙을 남기려면 eligibility: { append: [ ... ] }로 적어 주세요. |
 | V13 | 없는 preset 이름·버전 / planned preset | error | 파일 | preset:{이름}@{n}이 없습니다(있는 판: {판들}). / {이름} preset은 아직 준비 중입니다. | 있는 판(예: preset:{이름}@1)을 적어 주세요. / 다른 preset으로 시작하고 필요한 질문을 직접 더해 주세요. |
 | V14 | 모르는 add-on id | error | `addons.<id>` | 알 수 없는 add-on입니다: {id}. | 있는 add-on({목록}) 중 하나를 적어 주세요. |
 | V14 | 없앤 add-on을 켬 | error | `addons.<id>` | {id}는 v0.5에서 없앤 add-on입니다({대신}). | 이 항목을 지워 주세요. {대신} |
@@ -2331,6 +2335,7 @@ export interface CheckedFile { config: ResolvedConfig | null; files: SourceFile[
 | V19 | `exclusive` 묶음이 서로 다른, 있는 상 id 2개 이상이 아님 | error | `prize_policy.exclusive[i]` | exclusive 묶음에는 서로 다른, 있는 상 id가 2개 이상 있어야 합니다: {문제}. | 상 id를 확인하고 2개 이상 적어 주세요. |
 | V19 | 한 사다리의 상들의 method·pool·opt_in·eligible·formula가 다름 / manual 상에 `ladder` **[D79]** | error | `prizes[i].ladder` | 사다리 {l}의 상들은 method, pool, opt_in, eligible, formula가 같아야 합니다. / manual 상은 사다리를 쓸 수 없습니다. | 같은 성격의 상만 한 사다리로 묶거나 ladder를 지워 주세요. |
 | V19 | 같은 사다리에서 `place`가 목록 순서로 줄어듦 | warning | `prizes[i].place` | 사다리 {l}에서 {id}의 place({p})가 앞 상보다 작습니다. | 배분은 목록 순서로 하므로 높은 등수의 상을 앞에 두세요. |
+| V19 | 사다리가 없는 rank·vote·formula 상 둘 이상이 method·scope·opt_in·eligible(formula는 식까지)이 같고 `place`가 다름(code `PRIZE_LADDER_HINT`) **[D124]** | warning | `prizes[i]` | 상 {ids}은(는) 성격이 같고 등수만 달라 한 팀이 모두 받을 수 있습니다. | 한 순위를 나눈 상이면 ladder에 같은 이름을 적어 묶어 주세요. |
 | V19 | 상금표 축약형과 `prizes`를 함께 씀 | warning | `tracks.<id>.prizes` | 트랙 상금표의 상이 prizes보다 먼저 배분됩니다. | 한 가지 형식만 쓰거나 순서를 확인해 주세요. |
 | V20 | `ctx.locks`의 단계마다 `stageLockFingerprint(지금 설정, 단계)`가 기록과 다르고 `ctx.unlocks`에 그 단계가 없음(단계가 없어진 경우 포함). 지문 버전이 다르면 10.3. `ctx.locks`가 없으면 건너뜀 | error | `scoring.stages[i]`(축약형 `scoring.criteria`) | 단계 {s}가 열려 기준이 잠겨 있습니다. | 점수 계산 규칙(루브릭·가중치·척도·집계·정규화·게이트·진출·가산점·식·동점 규칙·자릿수)을 바꾸려면 judging_plan으로 사유와 기존 점수 처리(유지·다시 채점)를 정해 잠금을 먼저 풀어 주세요. |
 | V20 | `ctx.unlocks`의 항목에 `reason`(1~500자)이나 `scores`가 없음 **[D90]** | error | `scoring.stages[i]` | 단계 {s}의 잠금 해제 기록에 사유나 점수 처리 방식이 없습니다. | judging_plan에서 사유와 scores(keep 또는 rescore)를 정해 주세요. |
@@ -2601,7 +2606,7 @@ export function planHash(plan: PlanFile): string;     // hashOf(plan)
 | `timezone` | `event.timezone` | 원문에 있을 때만 |
 | `write_delay_ms` | `addons.github_ops.write_delay_ms` | 1000보다 작으면 1000으로 올리고 경고(SPEC 15.3 "쓰기 사이에 1초 이상") |
 | `github`, `repo`, `reviewers`, `app_policy` | 같은 경로 | 그대로(8.1의 0.1.0 MCP 섹션) |
-| `roster` | 옮기지 않음 | info "v2에서는 명단을 대회 시트 하나로 받습니다(BE-3). roster는 옮기지 않았습니다." `roster`는 v2에서 폐지(8.1, D109) |
+| `roster` | 같은 경로 | 그대로. M3까지 MCP 전용으로 허용(8.1, D109). info "roster는 0.4.0에서 대회 시트로 옮겨 갑니다(BE-3). 그때까지 팀·저장소 도구가 이 값을 읽습니다." |
 | `teams.size: [a, b]` | 트랙마다 `team_size: { min: a, max: b }` | |
 | `tracks.<key>` | `tracks.<id>` | `<key>`가 TrackId(0.2)면 그대로, 아니면 0.1.0 `id`를 소문자로 바꾼 값(TrackId가 아니면 앞에 `track_`)을 id로 하고 `<key>`를 `name`과 `aliases`에 넣음. id가 겹치면 SCHEMA |
 | `tracks.<key>.id` | `tracks.<id>.short_id` | |
@@ -2663,7 +2668,7 @@ SPEC 16장. 테스트는 vitest(SPEC 13.3의 의존성 단계 D3에서 `node:tes
 | `submit.test.ts` | 7.11의 단계마다: 제출 질문 검사(신청서와 같은 정리·순서), `repo_link`에 따른 `repo`·`repo_sha` 필수 여부, `allowed_hosts`(라벨 경계, 대소문자, `badexample.com` 거절), opt_in이 아닌 상·모르는 상은 OPT_IN, 같은 id 두 번은 한 번, 사다리를 하나로 세는 OPT_IN_LIMIT, 설정 밖 답 버림, 입력 상한, event.json의 submit·prizes로도 같은 결과(`test/vectors/submit.json`) |
 | `i18n.test.ts` | `rules.ko.json`과 `rules.en.json`의 키 집합이 같음, 모든 rule·DivisionProblem·FieldErrorCode·ScoreEntryCode에 틀이 있음, `describe*`의 문장, `{pct}` 넣기(0.07 → 7, 0.29 → 29, 0.333333 → 33.3333) |
 | `merge.test.ts` | v1 사례 + 8.5의 새 key 목록(`schedule.extensions`), 맵의 null 삭제 |
-| `load.test.ts` | v1 사례(preset 내용은 v2) + `assets`·`layers`·`aliases`, 층마다 `ref`·`extends`, 옛 이름 `site.logo`로 적은 로컬 로고도 `assets`에 기록(정규화 뒤 기록), `resolveLayers`, `loadPresetLayer`(없는 이름·버전, planned), MCP 0.1.0 파일은 V010_FORMAT 하나, 키트 preset에 extends 없음, 최상위 `roster`는 SCHEMA(D109) |
+| `load.test.ts` | v1 사례(preset 내용은 v2) + `assets`·`layers`·`aliases`, 층마다 `ref`·`extends`, 옛 이름 `site.logo`로 적은 로컬 로고도 `assets`에 기록(정규화 뒤 기록), `resolveLayers`, `loadPresetLayer`(없는 이름·버전, planned), MCP 0.1.0 파일은 V010_FORMAT 하나, 키트 preset에 extends 없음, 최상위 `roster`는 객체면 통과하고 `event.json`에 없음(D109) |
 | `normalize.test.ts` | 층마다 정규화: 옛 키를 쓴 profile + 새 키를 쓴 event가 오류 없이 합쳐짐, event의 `null`이 profile의 옛 키 값도 지움, update 항목의 `max`(type은 앞 층에서), 같은 층의 옛·새 키는 SCHEMA, 정규형 preset을 extends하는 아래 층의 `scoring.tie_break`; 4.2 축약형 변환 표의 행마다, 섞임 오류, components → 식(수 표기, 모두 0, judge 빠짐), v1 overrides의 장소별 변환(누적 덮기, 식과 components, `formula: null`, 4.2 끝의 고정 사례: 부문 장소는 트랙 항목을 덮은 기준값과 비교)과 "무작위 v1 overrides 목록에서 모든 장소의 v1 `settingsFor`와 v2 실효 설정(리프·step·aggregate·require_complete·식의 값)이 같음" property 테스트, components 수의 표기(`123456789.1`, `0.0000001`); 8.6 alias 표의 행마다 DEPRECATED, NFD로 적은 한국어 질문 key와 NFC로 적은 조건 field가 같은 key로 이어짐(D102), 6.7 상금표 변환(목록·맵·부문 펼치기·id·순서, 트랙 순서는 `order`) |
 | `locked.test.ts` | 다섯 키와 이유, 층별 보고, null도 위반, 메모리 설정 |
 | `schema.test.ts` | `configJsonSchema()`가 `test/__snapshots__/event.schema.json`과 같음, `$id`, add-on 옵션 스키마, deprecated 표시, `site.theme.font`(web·system, 다른 값은 SCHEMA), 두 예제와 SPEC fixture의 층 파일이 `layerSchema`를 통과, 스키마에서 이미지 칸으로 표시한 경로가 `IMAGE_KEYS`와 같음(D103) |
@@ -2672,7 +2677,7 @@ SPEC 16장. 테스트는 vitest(SPEC 13.3의 의존성 단계 D3에서 `node:tes
 | `build.test.ts` | NormalizedConfig 기본값(`site.theme.font: web`, `intake.capacity: null`, `intake.division_fields`, 동의 `required: true`), `_config`·`event.json`의 키 집합(`site.theme`은 `accent`·`logo`·`hero`·`font`), 공개에서 빠지는 것(`config_hash`, `schedule.extensions`, `github_ops.templates` 포함), hash 규칙(키 순서 무관, revision 무관, 정수 모양 키의 정렬), public_hash, 시각의 정규형, `stageLockFingerprint`·privacy version이 "정규형에 관계없는 키를 더해도 같음", `stageLockFingerprint`는 advance·aggregate·normalize·tie_break·rank_groups·unresolved_tie·식형 상의 식·popular_vote의 normalize(formula_input일 때)를 바꾸면 달라지고 이름·anchors 문구·상의 count·judges_per_project를 바꾸면 같음(D101), buildConfigTab의 V8 재검사, buildEventJson의 비밀·이메일 재검사(BuildError, `org.contact`·`privacy.contact`는 예외), `normalizeShape`가 참조 오류에서 던지지 않음, readConfigShape·readConfigTab의 거절, loadConfigTab의 F_SOURCE_MISMATCH와 config_hash 대조 |
 | `public.test.ts` | publicResults의 level마다 모양, 허용 목록 밖 칸이 없음(reason·by·judge·warnings·inputs), publishable 거짓은 E_INPUT, names 규칙, 결과에 이메일 모양이 있으면 E_INPUT |
 | `cli.test.ts` | check 출력·`--json`·fix 줄, build의 `--site`(event.json 하나만)와 `--config`, `--config`가 `--site` 안이면 exit 2, `--out`은 인자 오류, `--revision`, 실패 시 아무것도 남지 않음, plan(patch 모양과 경로 순서, base 읽기 실패), export --dev(폴더 구조, 층의 `extends` 다시 쓰기, 덮어쓰기 거절), migrate(출력 위치, 덮어쓰기 거절), 종료 코드 |
-| `migrate.test.ts` | 11.6 표의 행마다, `write_delay_ms` < 1000 → 1000과 경고, TrackId가 아닌 트랙 key, template이 event.json에 없음, `roster`는 옮기지 않고 info, 결과가 `layerSchema`를 통과, MIGRATE_TODO 목록, apps_review는 app_policy가 있을 때만, 0.1.0 스키마로 못 읽는 파일 |
+| `migrate.test.ts` | 11.6 표의 행마다, `write_delay_ms` < 1000 → 1000과 경고, TrackId가 아닌 트랙 key, template이 event.json에 없음, `roster`는 그대로 옮기고 info, 결과가 `layerSchema`를 통과, MIGRATE_TODO 목록, apps_review는 app_policy가 있을 때만, 0.1.0 스키마로 못 읽는 파일 |
 | `runtime-guard.test.ts` | **[D106]** 두 검사를 따로 합니다. 대상은 `src/runtime/**/*.ts` 전부와 번들 결과물(`rules.gs.js`, `engine.gs.js`)입니다. ① 코드 토큰: 주석과 문자열·template 리터럴의 내용을 빼고 `eval(`, `Function(`, `with (`, `Date.now`, `new Date(`, `Math.random`, `Intl.`, `localeCompare`, `RegExp(`, 0.1 #2의 ES2020 이후 API가 없음. ② 대회 값(SPEC 13.4, LEAN-7): 주석만 빼고 문자열·template 리터럴 **안까지** 보고 `YYYY-MM-DDT` 꼴 시각 문자열, `googleapis.com`·`google.com` 밖의 `http(s)://` 주소, 한글 음절이 없음. 대회 값은 리터럴 안에만 나오므로, 리터럴을 빼면 이 검사가 아무것도 잡지 못하기 때문입니다. ②의 예외는 이름으로 정한 데이터 파일 둘뿐입니다: `runtime/messages.ts`(한글만 허용), `runtime/selftest-vectors.ts`(시각 문자열만 허용). 번들에서는 이 두 파일의 문자열 값과 글자까지 같은 리터럴만 같은 예외를 받습니다(테스트가 두 파일을 import해 문자열 집합을 만듦). ③ 심은 리터럴: runtime 파일 하나의 사본(메모리)에 `"2027-04-04T10:00:00+09:00"`, `"https://example.com"`, `"학생"`을 넣으면 ②가 실패하고 주석에 `Date.now`를 적은 사본은 ①이 통과함 |
 | `spec-examples.test.ts` | 13.2의 SPEC 예시 fixture와 기대 진단 |
 | `v1-compat.test.ts` | 14.2의 v1 기준 벡터 |
@@ -2797,7 +2802,7 @@ SPEC 16장. 테스트는 vitest(SPEC 13.3의 의존성 단계 D3에서 `node:tes
 | locked key | 3개 | 5개 | 15.1 |
 | 질문 | `max` = 길이, 형식 없음 | `max_length`, `format`, `show_if`, `boolean`·`url`, Localized label(필수) | APP-1 |
 | site | `title, tagline, logo, accent, links, contact` | `theme`(accent·logo·hero·font), `languages`, `sections`, `rules`, `code_of_conduct`, `policy_links`, `org.contact`, 링크·이미지 scheme 검사 | 6.2, D89, D105 |
-| `roster` 섹션 | 그대로 통과(passthrough) | 폐지(SCHEMA 오류, 0.1.0 변환은 옮기지 않음) | SPEC BE-3, D109 |
+| `roster` 섹션 | 그대로 통과(passthrough) | M3까지 MCP 전용으로 통과(객체인지만 봄, `event.json`에 없음), M3에서 폐지 | SPEC BE-3, 19.4 Q16, D109 |
 | event | `locale`, organizers 문자열 | `site.languages`, Localized organizers, `online` | 6.2 |
 | submit | `team_max_gb`, `kinds`, `repo_link` | `preset`, `repo_link`, `allowed_hosts`, `max_opt_ins`, `extra_fields`(업로드는 add-on), 검사 함수 `validateSubmission` | SUB-1, D107 |
 | 생성물 | `event.json` 하나(혼합 모양, AST 포함) | `_config`(전체·AST·config_hash) + `event.json`(공개·원문만·public_hash) | 6.3, D62 |
@@ -3102,7 +3107,7 @@ company 예제의 parity fixture는 `employment` 값을 보기 셋에서 무작�
 | D97 | canonical은 객체를 다시 만들지 않는 직접 직렬화(정수 모양 키도 사전순) | 11.4 |
 | D98 | v1 overrides는 장소마다 v1 누적 결과를 계산한 뒤 루브릭과 덮어쓰기로 옮김. 부문 장소는 기본값이 아니라 그 트랙 항목을 덮은 기준값과 비교 | 4.2 |
 | D99 | add-on 레지스트리에 `since`(그 add-on이 더하는 화면·시트 탭·도구가 모두 들어간 첫 키트 버전, 아직이면 `null`)를 둠. 상태(D65)와 V14는 SPEC 2.4 그대로이고 core `check`는 since를 보지 않음. `addonCatalog`·`addonConfirmation`이 `shipped`·`since`를 싣고, shipped가 아닌 add-on을 켜는 계획과 그런 `_config`의 배포는 MCP `event_plan`·`backend_plan`이 오류로 거절 | 9.1, 9.4 |
-| D100 | 0.1.0 `event.yaml` 변환(CFG-8)은 core Node 함수 `migrateV010`과 CLI `simple-hackathon migrate <file> --from 0.1.0 --out <dir>`. v2에 자리가 없던 키: `write_delay_ms`·`tracks.*.template` → `addons.github_ops.write_delay_ms`·`templates`, `schedule.freeze_enabled`·`tracks.*.freeze_enabled`(늦은 push 점검 on/off) → `addons.integrity_check.late_push`, `schedule.prep_enabled`·`prep_from` → `addons.integrity_check.prep`, `schedule.start_at`·`freeze_at`·`tracks.*.freeze_at` → `schedule.main.start`·`main.submit_deadline`·`tracks.*.submit_deadline`. `roster`는 옮기지 않음(D109). github_ops·integrity_check는 enabled: true로 적고(apps_review는 원문에 app_policy가 있을 때만) 첫 계획의 확정 섹션에서 승인 | 11.6, 9.3 |
+| D100 | 0.1.0 `event.yaml` 변환(CFG-8)은 core Node 함수 `migrateV010`과 CLI `simple-hackathon migrate <file> --from 0.1.0 --out <dir>`. v2에 자리가 없던 키: `write_delay_ms`·`tracks.*.template` → `addons.github_ops.write_delay_ms`·`templates`, `schedule.freeze_enabled`·`tracks.*.freeze_enabled`(늦은 push 점검 on/off) → `addons.integrity_check.late_push`, `schedule.prep_enabled`·`prep_from` → `addons.integrity_check.prep`, `schedule.start_at`·`freeze_at`·`tracks.*.freeze_at` → `schedule.main.start`·`main.submit_deadline`·`tracks.*.submit_deadline`. `roster`는 그대로 옮김(D109). github_ops·integrity_check는 enabled: true로 적고(apps_review는 원문에 app_policy가 있을 때만) 첫 계획의 확정 섹션에서 승인 | 11.6, 9.3 |
 | D101 | V20 잠금 범위 = 그 단계의 점수·순위를 계산하는 규칙 전부. D61 지문에 마지막이 아닌 단계의 `advance`, 최종 단계의 `rank_groups`·`unresolved_tie`, `method: formula` 상의 식, `use: formula_input`일 때 popular_vote의 `normalize`·`full_at_multiple`을 더함. 이름·설명·anchors 문구, 심사 배정(`judges_per_project`, `assignment`), 식형 상의 식 밖의 상 칸과 `prize_policy`는 넣지 않음. 해제는 사유 + `keep`/`rescore`이고 원점수를 그대로 쓰는 변경에는 judging_plan이 `keep`을 권함. fp1은 배포 전이라 버전을 올리지 않음 | 10.3 |
 | D102 | 질문 key를 ASCII로 제한하지 않음(D49 유지: 시트 열 이름이 key라 운영진이 읽는 이름을 쓸 수 있게). Node가 층마다 질문 key(7.8 모양을 쓰는 모든 목록)와 그 key를 가리키는 문자열(조건 `field`, `pick.by`, `show_if`의 field, `privacy.items`)을 NFC로 바꿈. 같은 답 묶음에서 NFKC로 바꾼 뒤 소문자로 같아지는 두 질문 key는 V11 오류. preset key는 ASCII(D51) | 7.8, 8.6, 10.2 |
 | D103 | V22 단위는 10진으로 고정(1 MB = 1,000,000 B 초과 오류, 300 KB = 300,000 B 초과 경고, 메시지의 KB도 1,000 B). 이미지 칸은 `IMAGE_KEYS` 표 하나에서 정하고 scheme 검사(8.3)·`assets` 기록(8.4)·V22가 함께 씀. 사이트(M3)가 이미지 칸을 더하면 이 표에 더하고 schema.test가 스키마의 이미지 칸과 표가 같은지 확인. `https://` 이미지는 크기를 재지 않고 V22 경고(REMOTE_IMAGE) | 8.3, 10.3, 13.1 |
@@ -3111,7 +3116,7 @@ company 예제의 parity fixture는 `employment` 값을 보기 셋에서 무작�
 | D106 | runtime-guard는 코드 토큰 검사(주석·리터럴 제외)와 대회 값 검사(리터럴 안까지)를 나눔. 대회 값 검사의 예외는 이름으로 정한 데이터 파일 `runtime/messages.ts`(한글)와 `runtime/selftest-vectors.ts`(시각) 둘뿐이고 번들에서는 두 파일의 문자열과 같은 리터럴만 예외. selfTest 벡터는 `selftest-vectors.ts`로 옮김 | 13.1, 1.2 |
 | D107 | rules 번들의 `validateSubmission(submit, prizes, input)`: 제출 질문은 신청서와 같은 정리·검사, `allowed_hosts`는 라벨 경계 접미사(HOST), opt-in은 `opt_in: true`인 상만(OPT_IN)이고 사다리를 하나로 세어 `max_opt_ins` 이하(OPT_IN_LIMIT), 설정 밖 답은 버림. 커밋 SHA는 basic 양식의 `repo_sha`(alnum 7~40자, repo와 같은 필수 여부)로 받고 마감 태그와는 MCP가 대조 | 7.11, 8.3 |
 | D108 | module을 끈 효과: apply는 V11의 name 역할 검사를 건너뜀, submit은 `submit.fields`가 []이고 opt_in 상은 V19 오류, judge는 V3의 빈 루브릭·V17의 점수 기준 검사를 건너뛰고 rank·formula 상은 V19 오류이며 computeResults는 UNSCORED 경고 없이 manual 상만 배분 | 8.10 |
-| D109 | 최상위 `roster`(0.1.0의 명단 출처)는 폐지하고 SCHEMA로 안내. `github`·`repo`·`reviewers`·`app_policy`는 core가 안쪽을 검사하지 않고 통과(github의 org, 객체·문자열인지만, reviewers.permission은 locked), 안쪽은 쓰는 MCP가 검사 | 8.1, 11.1 |
+| D109 | 최상위 `roster`(0.1.0의 명단 출처)는 M3(0.4.0)까지 MCP 전용으로 허용하고 core는 객체인지만 봄. M3에서 경고를 거쳐 폐지(SPEC 19.4 Q16, 2026-12-01에 "폐지하고 SCHEMA로 안내"에서 바꿈). `github`·`repo`·`reviewers`·`app_policy`는 core가 안쪽을 검사하지 않고 통과(github의 org, 객체·문자열인지만, reviewers.permission은 locked), 안쪽은 쓰는 MCP가 검사 | 8.1, 11.1 |
 | D110 | V5에 `max_per_team`이 있을 때 "`*`와 트랙 pool마다, 그 안을 scope로 하는 모든 상(방식·사다리 무관)의 count 합 > 팀 수 × max_per_team" 경고를 더함. 사다리별 오류는 그대로 | 10.2 |
 | D111 | 개인 자격 덮어쓰기: `ApplicationInput.eligibility_override { reason }`, 자격 규칙 전체에 걸리고 운영진이 지울 때까지 유지, 결과는 `eligibility.overridden: true`이고 계산한 ok·failed는 그대로, 사유는 결과에 넣지 않음 | 7.9, 7.10 |
 | D112 | 부문 추가 질문(`divisions.*.extra_fields`)은 신청서에서 그 부문의 개인 조건 `when`이 참인 사람에게 묻고(`intake.division_fields`), 같은 규칙으로 `validateApplication`이 검사. key는 신청 질문과 같은 답 묶음에서 유일, 부문 판정 조건은 추가 질문을 읽을 수 없음(V15) | 7.9, 7.10, 10.2 |
@@ -3122,6 +3127,11 @@ company 예제의 parity fixture는 `employment` 값을 보기 셋에서 무작�
 | D117 | check는 `normalizeShape`(수식 칸은 원문만, 참조 오류에서 던지지 않음)를 한 번 만들어 씀. V17·V15의 참조 오류가 있으면 V4·V18·V20 대신 CHECK_SKIPPED info, V4 오류가 있으면 V20을 건너뜀 | 10.1, 11.1 |
 | D118 | 정의 정리: `intake.consents[].required` 기본 true, 트랙 순서는 `order` 오름차순(같으면·없으면 id 순서, order 없는 트랙은 뒤), `tracks.*.aliases`는 시트·회의록에서 트랙을 가리키는 다른 이름(core는 문자열 목록인지만 봄), `RawScoreRow.epoch`는 선택(없으면 0), 식 칸 경로의 이름은 `slot` 하나 | 7.9, 8.3, 4.3, 6.8 |
 | D119 | `estimateJudges`는 정수 입력(분)만 받고 정수로 올림 | 4.1 |
+| D120 | 최종 단계의 UNSCORED 팀은 blocking `UNSCORED`(다시 채점하거나 exclude 결정으로 풂), `modules.judge: false`면 내지 않음(SPEC 19.4 Q15 ②·⑧, 2026-12-01) | 4.9, 6.8 |
+| D121 | `TeamInput.submitted`(기본 true). `modules.submit`이 켜져 있고 false면 결과 계산에서 빼고 NOT_SUBMITTED info만 냄. 미채점으로 세지 않아 exclude 결정이 필요 없음(SPEC 7.4, 19.4 Q15) | 6.8 |
+| D122 | 최상위 `results: { public_level }`, 기본 winners, `event.json`에 없음. ranks 이상이면 results_plan이 한 줄로 알림(SPEC 19.4 Q14) | 8.1, 6.10 |
+| D123 | `university-students@1`은 질문만 두고 자격 규칙 없음. "재학생만"은 profile이 적음(SPEC 19.4 Q15 ⑨) | 8.8 |
+| D124 | V13 info `ELIGIBILITY_REPLACED`(아래 층이 위 층 eligibility를 목록으로 바꿈), V19 warning `PRIZE_LADDER_HINT`(사다리 없는 같은 성격의 상에 place가 다름)(SPEC 19.4 Q15 ⑤·⑨) | 10.2 |
 
 ### 15.2 SPEC과 맞지 않거나 모호한 곳
 
@@ -3172,8 +3182,4 @@ company 예제의 parity fixture는 `employment` 값을 보기 셋에서 무작�
 
 ### 15.3 열린 질문
 
-소유자가 정해야 하는 질문만 남겼습니다. 질문의 배경, 선택지, 권장안은 SPEC 19.4에 있고 이 절에는 답에 따라 이 문서의 어디가 바뀌는지 적습니다. 2026-11-17판의 기술 질문은 결정으로 옮겼습니다: 지금 키트 버전에서 쓸 수 있는 add-on(`since`, D99), 0.1.0 설정 변환(D100), V20 잠금 범위(D101), 질문 key의 유니코드(D102), V22의 단위와 이미지 칸(D103), 계획 적용 `apply`(D104).
-
-1. **서면 예선의 일정과 제출(SPEC 19.4 Q13).** 지금은 일정을 한 줄(V1 사슬)로 두고 단계는 운영진이 judging_plan으로 열고 닫습니다(15.2의 6.4 V1 행). 답에 따라 바뀔 곳: 8.3의 `schedule`과 `scoring.stages[]`(단계별 심사 기간이나 제출 회차), V1 사슬, `trackWindows`(8.3), 제출 양식과 `validateSubmission`(7.11).
-2. **공개 결과의 범위(SPEC 19.4 Q14).** 모양은 6.10에 정했습니다. 답에 따라 바뀔 곳: 기본 `PublicLevel`과 운영진이 고르는 설정 키(예: `results.public_level`, 8.1·11.1), results_plan이 확정할 때 보여 줄 안내.
-3. **기본값 확인(SPEC 19.4 Q15).** `division_mode: auto`(D46), 미채점 팀의 상 제외(D29), `unresolved_tie: manual`이 상 경계 동점에서 공개를 막는 것(D31), tie_break 기본 `[]`(D27), 스폰서·특별·opt-in 상의 사다리 기본값(D79, D33), 진출 경계 동점(D23), share 뒤 상의 수(D32), 공개를 막는 문제의 목록(D68, D78), university-students preset의 "재학생만" 기본 규칙(8.8). 답에 따라 그 결정과 해당 절을 고칩니다.
+남은 질문이 없습니다. 2026-11-18판이 SPEC 19.4로 옮긴 세 질문은 2026-12-01에 소유자가 모두 권장안대로 정했습니다. Q13(서면 예선)은 단계 일정을 설정에 두지 않고 운영진이 judging_plan으로 단계를 열고 닫는 지금 모양 그대로입니다. Q14(공개 범위)는 `results.public_level`(기본 winners, D122)이고 Q15(기본값)는 D23·D27·D29·D31·D32·D33·D46·D79를 그대로 두고 D120·D121·D123·D124를 더했습니다. 0.3.0의 명단 위치(SPEC 19.4 Q16)는 D109를 고쳐 정했습니다.
