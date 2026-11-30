@@ -2123,7 +2123,7 @@ export interface AddonDef {
 
 상태는 SPEC 2.4 표 그대로입니다("stable 목표"는 `stable`) **[D65]**. `planned`는 켤 수 없고(V14 오류) `beta`는 켤 수 있지만 V14 info로 알립니다.
 
-**지금 버전에서 쓸 수 있는지** **[D99]**: 상태는 SPEC 2.4의 목표 상태이고 지금 키트 버전에 그 add-on이 들어 있는지는 `since`로 따로 봅니다. `addonShipped(id, kit_version)`은 `since`가 null이 아니고 `kit_version`이 `since` 이상(major·minor·patch를 숫자로 비교)일 때 참이며 키트 버전은 core 패키지 버전입니다(SPEC 18.2, 한 패키지 한 버전). core `check`는 설정 언어(옵션, 식 변수, 상)만 보므로 V14를 since와 관계없이 SPEC대로 적용합니다. 이 때문에 예제와 골든 테스트는 add-on 모듈이 나오기 전에도 돌아갑니다. MCP는 shipped가 아닌 add-on을 켜는 `event_plan`을 오류("{이름}({id})은(는) 키트 {since}부터 쓸 수 있습니다." / "{이름}({id})은(는) 이 키트 버전에 아직 들어 있지 않습니다.")로 거절하고 그런 add-on이 켜진 `_config`를 `backend_plan`이 배포하지 않습니다(SPEC 2.4의 "상태 칸의 뜻"). since는 그 add-on의 모듈을 넣는 릴리스에서 채우고 `release:check`는 since가 그 릴리스 이하인 add-on마다 `adds`의 화면·시트 탭·도구가 번들에 있는지 확인합니다. 지금 9.2의 add-on은 모두 `since: null`입니다.
+**지금 버전에서 쓸 수 있는지** **[D99]**: 상태는 SPEC 2.4의 목표 상태이고 지금 키트 버전에 그 add-on이 들어 있는지는 `since`로 따로 봅니다. `addonShipped(id, kit_version)`은 `since`가 null이 아니고 `kit_version`이 `since` 이상(major·minor·patch를 숫자로 비교)일 때 참이며 키트 버전은 core 패키지 버전입니다(SPEC 18.2, 한 패키지 한 버전). core `check`는 설정 언어(옵션, 식 변수, 상)만 보므로 V14를 since와 관계없이 SPEC대로 적용합니다. 이 때문에 예제와 골든 테스트는 add-on 모듈이 나오기 전에도 돌아갑니다. MCP는 shipped가 아닌 add-on을 켜는 `event_plan`을 오류("{이름}({id})은(는) 키트 {since}부터 쓸 수 있습니다." / "{이름}({id})은(는) 이 키트 버전에 아직 들어 있지 않습니다.")로 거절하고 그런 add-on이 켜진 `_config`를 `backend_plan`이 배포하지 않습니다(SPEC 2.4의 "상태 칸의 뜻"). since는 그 add-on의 모듈을 넣는 릴리스에서 채우고 `release:check`는 since가 그 릴리스 이하인 add-on마다 `adds`의 화면·시트 탭·도구가 번들에 있는지 확인합니다. 0.3.0에서 `github_ops`, `integrity_check`, `apps_review`의 since를 0.3.0으로 채웠고(SPEC 17장 16번) 나머지 add-on은 `since: null`입니다. 반영본이 아직 대회 폴더의 파일이라 0.3.0의 `event_plan`은 거절 대신 같은 문구로 경고합니다.
 
 ### 9.2 목록
 
