@@ -19,7 +19,7 @@ import {
 import { untrusted, UserError } from "../lib/util.js";
 import { unknownOp, type PlanCtx, type PlanKind } from "../plans/engine.js";
 import { V010_NOTE } from "./get.js";
-import { checkSummary, loadV2Event } from "./source.js";
+import { checkSummary, configErrors, loadV2Event } from "./source.js";
 
 /** The local applied revision (applied/_config.json). */
 export interface AppliedConfig {
@@ -44,7 +44,6 @@ const APPLIED_DIR = "applied";
 const MAX_PATCH_OPS = 200;
 /** A patch value longer than this (as JSON) is left out of the result; the path still shows. */
 const MAX_VALUE_CHARS = 400;
-const MAX_ERRORS_LISTED = 20;
 
 export function readApplied(dir: string): AppliedConfig | null {
   const file = path.join(dir, APPLIED_DIR, "_config.json");
@@ -118,17 +117,7 @@ export const eventPlan: PlanKind<EventPlanInput, "write_revision", EventCtx> = {
   async compute(ctx, input) {
     const ev = loadV2Event(ctx.ev.id);
     if (ev.format === "0.1.0") throw new UserError(V010_NOTE);
-    if (!ev.config || ev.errors > 0) {
-      const errors = ev.diagnostics.filter((d) => d.severity === "error");
-      throw new UserError(
-        `events/${ev.id}/event.yaml has ${errors.length} error(s), so no plan was made. Fix them and call event_plan again (event_get shows the same list):\n` +
-          errors
-            .slice(0, MAX_ERRORS_LISTED)
-            .map((d) => `  - [${d.id}${d.code ? ` ${d.code}` : ""}] ${d.path}: ${d.message}`)
-            .join("\n") +
-          (errors.length > MAX_ERRORS_LISTED ? `\n  - ... ${errors.length - MAX_ERRORS_LISTED} more` : ""),
-      );
-    }
+    if (!ev.config || ev.errors > 0) throw configErrors(ev.diagnostics, `events/${ev.id}/event.yaml`, " Fix them and call event_plan again (event_get shows the same list):");
     const config = ev.config;
     const applied = readApplied(ev.dir);
     const patch = diffConfigs(applied?.config ?? null, config);

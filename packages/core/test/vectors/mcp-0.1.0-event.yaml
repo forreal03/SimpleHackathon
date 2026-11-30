@@ -1,5 +1,5 @@
-# hackathon-ops event config.
-# Copy with the setup_wizard tool (0.2.0: event_init; it fills event_id and github.org), then edit.
+# The MCP 0.1.0/0.2.0 event config format (config/event.example.yaml until 0.3.0), kept as the input of the
+# migrate tests. setup_wizard (action init) now writes the v2 format.
 # Everything an event changes lives here; the server code never changes per event.
 
 event_id: example            # must match the folder name: events/<event_id>/

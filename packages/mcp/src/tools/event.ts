@@ -9,6 +9,7 @@ import { decisionsInput, decisionsPlan } from "../event/decisions.js";
 import { loadV2Event } from "../event/source.js";
 import { DecisionPatchSchema } from "@simple-hackathon/core";
 import { UserError } from "../lib/util.js";
+import { modeOf } from "../setup/settings.js";
 import { ctxFor, eventArg, eventCtxFor, idArg, LOCAL_READ, LOCAL_WRITE, type Registry } from "./common.js";
 
 const reason = z.string().min(1).max(200);
@@ -53,6 +54,20 @@ const sampleArg = z
   })
   .describe("Sample raw scores: teams, one sheet per judge x team (per stage), votes, decisions. Ids only.");
 
+/**
+ * MODE-3 (SPEC 17 item 13): guided mode keeps the plain summary and counts of the JSON Patch and edits; developer
+ * mode adds them in full with the file. Check diagnostics stay in both, since the model fixes the config from them.
+ */
+function forMode<T extends { info?: Record<string, unknown> }>(eventId: string, plan: T) {
+  const { mode } = modeOf();
+  const info = { ...plan.info, layer: "event" } as Record<string, unknown>;
+  if (mode === "developer") return { ...plan, display: mode, info: { ...info, file: `events/${eventId}/event.yaml` } };
+  const patch = info.patch as { ops: unknown[]; omitted?: number } | undefined;
+  if (patch) info.patch = { count: patch.ops.length + (patch.omitted ?? 0), note: "developer mode shows the JSON Patch" };
+  if (Array.isArray(info.edits)) info.edits = info.edits.map(({ value: _v, ...e }: Record<string, unknown>) => e);
+  return { ...plan, display: mode, info };
+}
+
 export function registerEvent(r: Registry) {
   r.op(
     "event_get",
@@ -79,7 +94,7 @@ export function registerEvent(r: Registry) {
         ...(a.sample.votes ? { votes: a.sample.votes } : {}),
         ...(a.sample.decisions ? { decisions: a.sample.decisions } : {}),
       };
-      return createPlan(ctx, eventPlan, sample ? { sample } : {});
+      return forMode(a.event, await createPlan(ctx, eventPlan, sample ? { sample } : {}));
     },
   );
 
@@ -96,7 +111,7 @@ export function registerEvent(r: Registry) {
       const ev = loadV2Event(a.event);
       const input = decisionsInput(ctx.dir, a.patch, ev.config);
       ctx.db.audit({ actor: ctx.actor, tool: "decisions_plan", plan_id: null, target: "source", result: "read", detail: { source: input.source, quotes: input.quotes } });
-      return createPlan(ctx, decisionsPlan, input);
+      return forMode(a.event, await createPlan(ctx, decisionsPlan, input));
     },
   );
   r.kinds.set("decisions", { kind: decisionsPlan as never, online: false });

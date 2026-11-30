@@ -1,8 +1,8 @@
 // The GitHub REST client on Node's fetch (SPEC 13.3 D2): GitHub App auth (RS256 JWT, installation token cache) or a
 // token, one request at a time, at least a second between writes, rate-limit headers, Link pagination.
-import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { appCredentials } from "../setup/settings.js";
 import { UserError, signJwt, sleep } from "../lib/util.js";
 import { isStatus, type AppInfo, type CommitInfo, type GhApi, type Installation, type Invitation, type OrgInfo, type OrgSettingsPatch, type Principal, type ActivityEvent, type RepoInfo, type RepoPermission, type TeamInfo } from "./api.js";
 
@@ -157,12 +157,6 @@ export async function appAuth(org: string, appId: string, pem: string, opts: Htt
   return { auth, permissions: installation.permissions };
 }
 
-function privateKey(): string | null {
-  if (process.env.GITHUB_APP_PRIVATE_KEY) return process.env.GITHUB_APP_PRIVATE_KEY.replace(/\\n/g, "\n");
-  if (process.env.GITHUB_APP_PRIVATE_KEY_PATH) return readFileSync(process.env.GITHUB_APP_PRIVATE_KEY_PATH, "utf8");
-  return null;
-}
-
 const cache = new Map<string, Promise<FetchGh>>();
 
 /** One client per org. GitHub App auth is preferred; GITHUB_TOKEN is a fallback for trying things out. */
@@ -177,8 +171,7 @@ export function githubFor(org: string): Promise<FetchGh> {
 }
 
 async function connect(org: string): Promise<FetchGh> {
-  const appId = process.env.GITHUB_APP_ID;
-  const key = privateKey();
+  const { appId, key } = appCredentials();
   if (appId && key) {
     const { auth, permissions } = await appAuth(org, appId, key);
     return new FetchGh(new GhHttp(auth), org, "app", permissions);
@@ -196,7 +189,10 @@ async function connect(org: string): Promise<FetchGh> {
     const t = token;
     return new FetchGh(new GhHttp(async () => t), org, "token", null);
   }
-  throw new UserError("No GitHub credentials. Set GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY_PATH (or GITHUB_TOKEN / HACKATHON_OPS_GITHUB_FROM_GH=1 for testing).");
+  throw new UserError(
+    "No GitHub credentials. Run setup_wizard action github to create or connect the GitHub App (setup_status shows what is missing), " +
+      "or set GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY_PATH (GITHUB_TOKEN / HACKATHON_OPS_GITHUB_FROM_GH=1 for testing).",
+  );
 }
 
 const emailKey = (email: string) => "email:" + createHash("sha256").update(email.toLowerCase()).digest("hex").slice(0, 10);

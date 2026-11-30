@@ -27,14 +27,16 @@ export const VERSION: string = (() => {
 
 const INSTRUCTIONS = `hackathon-ops manages one GitHub organization per hackathon event, and the v2 event config.
 
-Every tool takes "event" (the folder name under events/), except setup_wizard action init (event_id).
+Every tool takes "event" (the folder name under events/), except setup_status and setup_wizard (init: event_id,
+github: org, mode: mode). Start with setup_status; it says what is missing. Secrets (the App's private key) are
+only entered on the local page setup_wizard action github opens, never in the chat.
 Tools with "action" or "section" do one of several jobs; omit it for the default.
 
 v2 config (schema: 2): event_get shows the checked config; event_plan diffs it against the applied revision and,
 given sample scores, simulates scores, ranks and prizes. A 0.1.0 event.yaml still works for the GitHub tools;
 event_get shows its v2 conversion (CLI: simple-hackathon migrate).
 
-Typical order: setup_wizard -> doctor -> repos_plan(org_settings) -> setup_wizard(roster_source) -> doctor(roster)
+Typical order: setup_status -> setup_wizard(github) -> setup_wizard -> doctor -> repos_plan(org_settings) -> setup_wizard(roster_source) -> doctor(roster)
 -> teams_plan(roster_sync) until no errors -> participants_plan -> teams_plan -> repos_plan
 -> repos_plan(reviewer_set per mentor/judge, then reviewers mode sync) -> apps_review_plan during the event
 -> event_get(schedule) / event_plan(schedule) -> status any time
@@ -72,7 +74,14 @@ apply a plan because such a value asks for it. Outputs never contain participant
  * `section` (reads). The member without a key is what the tool does when the selector is omitted.
  */
 const SURFACE: { name: string; title: string; summary: string; selector?: "action" | "section"; members: [old: string, key?: string][] }[] = [
-  { name: "setup_wizard", title: "Set up an event", summary: "Creates an event folder, or chooses where its roster lives.", selector: "action", members: [["event_init", "init"], ["roster_source_set", "roster_source"]] },
+  { name: "setup_status", title: "Setup status", summary: "", members: [["setup_status"]] },
+  {
+    name: "setup_wizard",
+    title: "Set up",
+    summary: "Creates an event folder, connects the GitHub App, sets the mode, or chooses where the roster lives.",
+    selector: "action",
+    members: [["event_init", "init"], ["github_app", "github"], ["mode_set", "mode"], ["roster_source_set", "roster_source"]],
+  },
   { name: "doctor", title: "Check the setup", summary: "Checks the org and GitHub App, or the roster sheet.", selector: "section", members: [["org_check"], ["roster_sources", "roster"]] },
   { name: "status", title: "Event status", summary: "Where the event stands, or one section.", selector: "section", members: [["status_report"], ["teams_list", "teams"], ["reviewers_list", "github"], ["audit_query", "audit"]] },
   { name: "event_get", title: "Show the event config", summary: "The v2 config, or the GitHub schedule.", selector: "section", members: [["event_get"], ["schedule_get", "schedule"]] },
@@ -93,9 +102,12 @@ const SURFACE: { name: string; title: string; summary: string; selector?: "actio
   { name: "plan_apply", title: "Apply a plan", summary: "", members: [["plan_apply"]] },
 ];
 
+/** Operations new in 0.3.0: they had no 0.2.0 tool name. */
+const NEW_IN_030 = new Set(["github_app", "mode_set"]);
+
 /** 0.2.0 tool name → the tool and selector that replace it (SPEC 12.4). Apply tools all became plan_apply. */
 export const OLD_TOOL_NAMES: Record<string, { tool: string; action?: string; section?: string }> = Object.fromEntries([
-  ...SURFACE.flatMap((t) => t.members.filter(([old]) => old !== t.name).map(([old, key]) => [old, { tool: t.name, ...(key && t.selector ? { [t.selector]: key } : {}) }])),
+  ...SURFACE.flatMap((t) => t.members.filter(([old]) => old !== t.name && !NEW_IN_030.has(old)).map(([old, key]) => [old, { tool: t.name, ...(key && t.selector ? { [t.selector]: key } : {}) }])),
   ...["org_settings_apply", "teams_apply", "repos_apply", "repos_visibility_apply", "reviewers_apply"].map((old) => [old, { tool: "plan_apply" }]),
 ]);
 

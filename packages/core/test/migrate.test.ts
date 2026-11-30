@@ -9,7 +9,7 @@ import { checkConfig } from "../src/config/check.js";
 import { migrateV010 } from "../src/config/migrate.js";
 import { parseResolved } from "../src/config/schema.js";
 
-const EXAMPLE = readFileSync(new URL("../../../config/event.example.yaml", import.meta.url), "utf8");
+const EXAMPLE = readFileSync(new URL("./vectors/mcp-0.1.0-event.yaml", import.meta.url), "utf8");
 
 describe("migrateV010", () => {
   const { data, diagnostics } = migrateV010(EXAMPLE);

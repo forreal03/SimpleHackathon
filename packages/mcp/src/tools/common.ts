@@ -10,6 +10,7 @@ import { openState } from "../state/db.js";
 import { UserError } from "../lib/util.js";
 import { createPlan, type Approver, type Ctx, type PlanKind } from "../plans/engine.js";
 import type { EventCtx } from "../event/plan.js";
+import { safeSettings } from "../setup/settings.js";
 
 export type Annotations = { readOnlyHint: boolean; destructiveHint?: boolean; idempotentHint?: boolean; openWorldHint: boolean };
 
@@ -59,8 +60,9 @@ export const LOCAL_READ: Annotations = { readOnlyHint: true, openWorldHint: fals
 export const PLAN: Annotations = { readOnlyHint: true, openWorldHint: true };
 export const LOCAL_WRITE: Annotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
+/** Name in the audit log: HACKATHON_OPS_OPERATOR, then config.json's operator, then the OS user. */
 export function operator(): string {
-  return process.env.HACKATHON_OPS_OPERATOR || os.userInfo().username;
+  return process.env.HACKATHON_OPS_OPERATOR || safeSettings().operator || os.userInfo().username;
 }
 
 function offlineGh(org: string): GhApi {

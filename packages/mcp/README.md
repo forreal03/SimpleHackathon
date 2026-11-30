@@ -147,7 +147,9 @@ claude mcp add simple-hackathon-ops --scope user \
 ## 대회 설정
 
 "새 대회 만들어줘: event_id `my-hack-2027`, org `MyHack2027`, 명단은 로컬로"라고 하면 `setup_wizard`가
-[config/event.example.yaml](../../config/event.example.yaml)을 복사해 `<HACKATHON_OPS_HOME>/events/my-hack-2027/event.yaml`을 만듭니다.
+[config/event.example.yaml](../../config/event.example.yaml)로 `<HACKATHON_OPS_HOME>/events/my-hack-2027/event.yaml`을 만듭니다. 0.3.0(아직 출판 전)부터 이 양식은 v2 설정(`schema: 2`)이고 0.2.0까지는 0.1.0 형식이었습니다.
+
+0.3.0부터는 `setup_status`가 무엇이 비어 있는지 값 없이 알려 줍니다. GitHub App은 `setup_wizard`(action github, 인자 `org`)가 여는 내 PC의 페이지(`127.0.0.1`, 일회용 링크, 15분)에서 만들거나 연결합니다. App ID는 작업 폴더의 `config.json`에, 개인 키는 OS 키체인(macOS, Linux)이나 권한 0600 `secrets.env`에 저장되고 대화에는 나오지 않습니다. 환경 변수(`GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY_PATH`)가 있으면 그것이 먼저입니다. 모드는 `config.json`의 `mode`나 `HACKATHON_OPS_MODE`로 정하고 `setup_wizard`(action mode)로 바꿉니다. 비개발자 모드(guided, 기본)의 계획은 쉬운 말 요약을, 개발자 모드(developer)는 JSON Patch와 편집 값, 파일 위치까지 보여 줍니다.
 
 핵심 항목:
 
@@ -248,7 +250,7 @@ Gmail 커넥터가 연결된 클라이언트에서 "앱 요청 확인해줘"라�
 
 ## 0.2.0 도구 이름
 
-0.3.0(아직 출판 전)부터 도구는 13개입니다(SPEC 12.4). 0.2.0의 도구 33개를 일의 종류대로 묶었고 한 도구가 여러 일을 하면 `action`(계획·설정)이나 `section`(읽기)으로 고릅니다. 빼면 기본 일을 합니다. 계획과 적용이 한 도구였던 `repos_freeze`, `team_move_member`, `event_close`, `schedule_set`도 이제 계획만 만들고 적용은 모두 `plan_apply`가 합니다. 옛 이름의 도구는 남기지 않으므로 0.2.0 이름으로 부르면 "도구 없음" 오류가 납니다. 서버 instructions에도 같은 표가 있어 모델이 새 이름을 고릅니다.
+0.3.0(아직 출판 전)부터 도구는 14개입니다(SPEC 12.4). 0.2.0의 도구 33개를 일의 종류대로 묶었고 한 도구가 여러 일을 하면 `action`(계획·설정)이나 `section`(읽기)으로 고릅니다. 빼면 기본 일을 합니다. 계획과 적용이 한 도구였던 `repos_freeze`, `team_move_member`, `event_close`, `schedule_set`도 이제 계획만 만들고 적용은 모두 `plan_apply`가 합니다. 옛 이름의 도구는 남기지 않으므로 0.2.0 이름으로 부르면 "도구 없음" 오류가 납니다. 서버 instructions에도 같은 표가 있어 모델이 새 이름을 고릅니다.
 
 | 0.2.0 | 0.3.0 |
 | --- | --- |
@@ -311,7 +313,7 @@ src/
   ops/        읽기 전용 툴과 앱 툴
   state/      대회별 SQLite (plan, 감사 로그, 앱 결정, 요청)
   tools/      영역별 작업 정의(설정, 현황, 대회 설정, GitHub, 앱)
-  server.ts   instructions, 작업을 도구 13개로 묶는 표, 승인 묻기(input_required)
+  server.ts   instructions, 작업을 도구 14개로 묶는 표, 승인 묻기(input_required)
 scripts/
   bundle.mjs         src/index.ts → dist/index.js (esbuild, Node 내장 모듈만 밖에 두는 ESM 파일 하나)
   third-party.mjs    번들의 metafile(build/metafile.json) → THIRD_PARTY_LICENSES, dist/sbom.cdx.json

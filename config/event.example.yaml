@@ -1,0 +1,69 @@
+# hackathon-ops 대회 설정(v2, schema 2). setup_wizard(action init)가 event.id, event.name, github.org를 채워 만듭니다.
+# 트랙 두 개와 심사 기준은 preset이 들고 있고 이번 대회에서 달라지는 것만 여기에 적습니다. 값은 예시입니다.
+schema: 2
+kind: event
+extends: preset:standard-2track@1
+
+event:
+  id: example
+  name: Example Hackathon
+  timezone: Asia/Seoul
+
+schedule:
+  main:
+    start: "2027-01-01T09:00:00+09:00"
+    end: "2027-01-02T15:00:00+09:00"
+    submit_deadline: "2027-01-02T10:00:00+09:00"
+
+tracks:
+  hackathon:
+    aliases: [해커톤]
+    teams: ["11-20"]
+    team_size: { min: 2, max: 6 }
+  assignment:
+    aliases: [구현과제, 구현 과제]
+    teams: ["01-10"]
+    submit_deadline: "2027-01-02T09:00:00+09:00"
+    team_size: { min: 2, max: 6 }
+
+# 신청서에서 받는 항목과 보유기간을 참가자에게 알리는 고지입니다(SPEC 6.2). 실제 대회에 맞게 고쳐 주세요.
+privacy:
+  purpose: "참가 신청 확인, 팀 편성, 심사와 시상 연락"
+  items: [email, 성함, 연락처, GitHub 아이디, 팀 보유 여부 및 팀원]
+  retention: { days_after_event: 30 }
+  refusal: "동의하지 않으면 참가 신청을 할 수 없습니다."
+  contact: "운영진 메일"
+
+addons:
+  github_ops: { enabled: true, write_delay_ms: 1000 }
+
+# 아래는 운영진만 쓰는 값이라 공개 event.json에 들어가지 않습니다.
+github:
+  org: your-hackathon-org    # 대회마다 새 org를 권합니다
+  team_name: "Team{team_no}"
+  team_no_pad: 2
+  invite_by_email: false
+  leader_team_role: maintainer
+
+# 명단 위치는 0.4.0에서 대회 시트로 옮겨 갑니다. 그때까지 팀·저장소 도구가 읽습니다.
+# local은 이 폴더의 CSV 파일이고 Google 시트로 바꾸려면 setup_wizard(action roster_source)에 시트 링크를 줍니다.
+roster:
+  source: local
+  participants_tab: 웹신청
+  assignment_tab: 팀배정
+  columns: { email: 이메일, name: 성함, google_sub: 계정 식별자, github_login: GitHub 아이디 }
+  assignment_columns: { team_no: 팀 번호, email: 이메일, role: 역할, track: 트랙 }
+
+repo:
+  name_pattern: "{team_name}"
+  visibility: private
+  leader_permission: maintain
+  member_permission: push
+  ruleset: { enabled: true, block_force_push: true, block_deletion: true }
+  topics: ["{event_id}"]
+  readme_required_sections: [서비스 링크, 기술 스택, 구현한 기능, 못 한 것]
+
+reviewers:
+  expires_at: "2027-01-31T18:00:00+09:00"
+
+app_policy: ../../policies/app-policy.yaml

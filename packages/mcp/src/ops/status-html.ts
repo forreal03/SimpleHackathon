@@ -4,62 +4,13 @@
  * Every value that a participant can influence is escaped; only github.com URLs become links.
  */
 
-interface HtmlTeam {
-  team_no: string;
-  track: string | null;
-  deadline: string | null;
-  team: string | null;
-  members: string[];
-  maintainers: string[];
-  repo: string | null;
-  repo_url: string | null;
-  visibility: string | null;
-  archived: boolean;
-  team_permission: string | null;
-  leader_access: { login: string; permission: string }[];
-  locked: boolean;
-  last_push_at: string | null;
-  submission_tag: boolean;
-  issues: string[];
-}
+import type { statusReport } from "./status.js";
 
-interface HtmlIssue {
-  kind: string;
-  team_no: string | null;
-  logins: string[];
-  repo: string | null;
-  permission?: string;
-  teams?: string[];
-  message: string;
-}
-
-interface HtmlNext {
-  kind: string;
-  message: string;
-  tool: string | null;
-  track?: string;
-  deadline?: string | null;
-  count?: number;
-  minutes_left?: number;
-  apps?: string[];
-}
-
-export interface HtmlReport {
-  event: string;
-  org: string;
-  generated_at: string;
-  schedule: { timezone: string; start_at: string | null; reviewers_expire_at?: string | null };
-  summary?: { teams: number; teams_ok: number; leaders_ok: number; repos: number; repos_locked: number; issues: number; apps: number; reviewers: number; pending_invitations: number };
-  tracks: { track: string; deadline: string | null; minutes_to_deadline?: number | null; phase: string; repos: number; locked: number; tagged: number }[];
-  teams: HtmlTeam[];
-  issues: HtmlIssue[];
-  pending_invitations: string[];
-  apps: Record<string, unknown>[];
-  app_requests: { total: number; without_decision: string[] };
-  reviewers: { active: number; mentors: number; judges: number };
-  recent_plans: { id: string; kind: string; created_at: string; status: string; changes: number; done: number }[];
-  next: HtmlNext[];
-}
+/** The report statusReport builds (one type, so the page cannot drift from the tool result). */
+type HtmlReport = Awaited<ReturnType<typeof statusReport>>;
+type HtmlTeam = HtmlReport["teams"][number];
+type HtmlIssue = HtmlReport["issues"][number];
+type HtmlNext = HtmlReport["next"][number];
 
 const esc = (v: unknown) =>
   String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);

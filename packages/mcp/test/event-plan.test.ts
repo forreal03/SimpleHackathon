@@ -32,8 +32,12 @@ describe("event_plan and plan_apply", () => {
   beforeEach(() => {
     home = exampleHome();
     file = path.join(home, "events", EVENT, "event.yaml");
+    process.env.HACKATHON_OPS_MODE = "developer"; // these tests read the JSON Patch (MODE-3)
   });
-  afterEach(() => rmSync(home, { recursive: true, force: true }));
+  afterEach(() => {
+    delete process.env.HACKATHON_OPS_MODE;
+    rmSync(home, { recursive: true, force: true });
+  });
 
   const applied = (name: string) => JSON.parse(readFileSync(path.join(home, "events", EVENT, "applied", name), "utf8"));
   const editFormula = (formula: string) =>

@@ -15,6 +15,15 @@ import { setRosterSource } from "./rostersource.js";
 
 // ---------------------------------------------------------------- event_init
 
+/** The v2 example (config/event.example.yaml) with this event's id, a first name and the org filled in. */
+export function initEventYaml(template: string, eventId: string, org: string): string {
+  const doc = YAML.parseDocument(template);
+  doc.setIn(["event", "id"], eventId);
+  doc.setIn(["event", "name"], eventId);
+  doc.setIn(["github", "org"], org);
+  return doc.toString();
+}
+
 export function eventInit(args: { event_id: string; org: string; overwrite?: boolean; roster_source?: "local" | "google_sheets"; spreadsheet?: string }) {
   const dir = eventDir(args.event_id);
   const file = path.join(dir, "event.yaml");
@@ -34,11 +43,8 @@ export function eventInit(args: { event_id: string; org: string; overwrite?: boo
     return { status: "exists", file, ...validate(), next: "Edit event.yaml, then run doctor and doctor section roster." };
   }
 
-  const doc = YAML.parseDocument(readFileSync(path.join(packageRoot(), "config", "event.example.yaml"), "utf8"));
-  doc.setIn(["event_id"], args.event_id);
-  doc.setIn(["github", "org"], args.org);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(file, doc.toString());
+  writeFileSync(file, initEventYaml(readFileSync(path.join(packageRoot(), "config", "event.example.yaml"), "utf8"), args.event_id, args.org));
   created.push(file);
 
   const policy = path.join(homeDir(), "policies", "app-policy.yaml");
@@ -61,13 +67,13 @@ export function eventInit(args: { event_id: string; org: string; overwrite?: boo
     created,
     ...validate(),
     ...(roster ? { roster } : {}),
-    next: "Check tab/file names, the column mapping and track templates in event.yaml. Then doctor, and doctor section roster (Google Sheets) or teams_plan action roster_sync (local files).",
+    next: "Fill in event.name, the schedule, team numbers and the privacy notice in event.yaml (event_get checks it), and the roster tab and column names. Then doctor, and doctor section roster (Google Sheets) or teams_plan action roster_sync (local files).",
   };
 }
 
 // ---------------------------------------------------------------- org_check
 
-const REQUIRED_APP_PERMS: Record<string, string> = {
+export const REQUIRED_APP_PERMS: Record<string, string> = {
   members: "write",
   organization_administration: "read",
   administration: "write",

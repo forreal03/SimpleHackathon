@@ -22,11 +22,10 @@ import { maskEmail, sha256, untrusted, UserError } from "../lib/util.js";
 import { unknownOp, type Change, type PlanKind } from "../plans/engine.js";
 import { V010_NOTE } from "./get.js";
 import { eventPlan, readApplied, type EventCtx } from "./plan.js";
-import { loadV2Event } from "./source.js";
+import { configErrors, loadV2Event } from "./source.js";
 
 const QUOTE_FILES = new Set([".md", ".txt", ".csv", ".json", ".yaml", ".yml", ".html"]);
 const MAX_QUOTE_FILE = 2 * 1024 * 1024;
-const MAX_ERRORS_LISTED = 20;
 
 type Config = Pick<DecisionPatch["decisions"], "rules" | "schedule" | "prizes" | "content">;
 type QuoteCheck = "found" | "not_found" | "not_checked";
@@ -86,17 +85,6 @@ export function decisionsInput(dir: string, patch: DecisionPatch, cfg: ResolvedC
   };
 }
 
-function errorsOf(ev: { diagnostics: { severity: string; id: string; code?: string; path: string; message: string }[] }, what: string): UserError {
-  const errors = ev.diagnostics.filter((x) => x.severity === "error");
-  return new UserError(
-    `${what} has ${errors.length} error(s), so no plan was made:\n` +
-      errors
-        .slice(0, MAX_ERRORS_LISTED)
-        .map((x) => `  - [${x.id}${x.code ? ` ${x.code}` : ""}] ${x.path}: ${x.message}`)
-        .join("\n"),
-  );
-}
-
 /** event.yaml through a temp file and rename, so a reader never sees half a file. */
 function writeText(file: string, text: string) {
   writeFileSync(`${file}.tmp`, text);
@@ -112,7 +100,7 @@ export const decisionsPlan: PlanKind<DecisionsInput, Op, EventCtx> = {
   async compute(ctx, input) {
     const ev = loadV2Event(ctx.ev.id);
     if (ev.format === "0.1.0") throw new UserError(V010_NOTE);
-    if (!ev.config || ev.errors > 0) throw errorsOf(ev, `events/${ev.id}/event.yaml`);
+    if (!ev.config || ev.errors > 0) throw configErrors(ev.diagnostics, `events/${ev.id}/event.yaml`);
     const text = readFileSync(ev.file, "utf8");
     const out = applyDecisions(text, ev.config, input.decisions);
 
@@ -128,7 +116,7 @@ export const decisionsPlan: PlanKind<DecisionsInput, Op, EventCtx> = {
     const changes: Change<Op>[] = [];
     if (out.edits.length > 0) {
       const checked = checkFile(ev.file, { home: homeDir(), entryText: out.text });
-      if (!checked.config || checked.diagnostics.some((x) => x.severity === "error")) throw errorsOf(checked, "event.yaml with these decisions");
+      if (!checked.config || checked.diagnostics.some((x) => x.severity === "error")) throw configErrors(checked.diagnostics, "event.yaml with these decisions");
       next = checked.config;
       warnings.push(...checked.diagnostics.filter((x) => x.severity === "warning").map((x) => `[${x.id}] ${x.path}: ${x.message}`));
       changes.push({
