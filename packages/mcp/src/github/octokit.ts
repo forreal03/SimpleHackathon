@@ -389,6 +389,22 @@ export class OctokitGh implements GhApi {
     await this.kit.request("POST /repos/{owner}/{repo}/git/refs", { ...this.repo(repo), ref: `refs/${ref}`, sha });
   }
 
+  async listBranches(repo: string, max: number) {
+    const names: string[] = [];
+    try {
+      for await (const page of this.kit.paginate.iterator("GET /repos/{owner}/{repo}/branches", { ...this.repo(repo), per_page: 100 })) {
+        for (const b of page.data) {
+          if (names.length >= max) return { names, truncated: true };
+          names.push(b.name);
+        }
+      }
+    } catch (err) {
+      if (isStatus(err, 404, 409)) return { names, truncated: false };
+      throw err;
+    }
+    return { names, truncated: false };
+  }
+
   async getTree(repo: string, ref: string) {
     try {
       const { data } = await this.kit.request("GET /repos/{owner}/{repo}/git/trees/{tree_sha}", {

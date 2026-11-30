@@ -45,15 +45,23 @@ export const teamsPlan: PlanKind<Record<string, never>> = {
       for (const person of team.members) {
         const who = display(person);
         if (!person.github_login) {
+          const leader = roleFor(person) === "maintainer";
           if (ev.cfg.github.invite_by_email && !invitedEmails.has(person.email)) {
             changes.push({
               op: "invite_email",
               target: `team:${name}/email:${maskEmail(person.email)}`,
-              summary: `Invite ${who} to the org by email, into ${name}`,
+              summary: `Invite ${who} to the org by email, into ${name}${leader ? " (leader; joins as a member)" : ""}`,
               params: { email: person.email, team_name: name },
             });
-          } else {
+          } else if (!leader) {
             warnings.push(`${who} (team ${team.team_no}) has no GitHub username and was skipped.`);
+          }
+          // GitHub never tells which account accepted an email invitation, so the leader role cannot follow it.
+          if (leader) {
+            warnings.push(
+              `Leader ${who} of ${name} has no GitHub username in the sheet, so ${name} gets no maintainer and the leader gets no repo access. ` +
+                "Ask for their username, add it to the sheet, then run teams_plan and repos_plan again.",
+            );
           }
           continue;
         }
@@ -105,6 +113,19 @@ export const teamsPlan: PlanKind<Record<string, never>> = {
     for (const team of roster.teams) {
       const extra = [...(current.get(team.team_name.toLowerCase()) ?? [])].filter((l) => !rosterLogins.has(l));
       if (extra.length) warnings.push(`${team.team_name} has members not in the roster (left as they are): ${extra.map((l) => "@" + l).join(", ")}.`);
+      // Typical after an email invitation: the leader joined under a username the sheet does not know yet.
+      const leaderWithoutLogin = team.leader && !team.leader.github_login && leaderRole === "maintainer";
+      if (leaderWithoutLogin && extra.length) {
+        warnings.push(
+          `${team.team_name}: if one of ${extra.map((l) => "@" + l).join(", ")} is the leader ${display(team.leader!)}, put that username in the sheet ` +
+            "and run teams_plan again to make them maintainer.",
+        );
+      }
+      const gt = teamByName.get(team.team_name.toLowerCase());
+      if (gt && leaderRole === "maintainer" && (current.get(team.team_name.toLowerCase())?.size ?? 0) > 0 && (maintainers.get(team.team_name.toLowerCase())?.size ?? 0) === 0) {
+        const planned = changes.some((c) => c.target.startsWith(`team:${team.team_name}/`) && (c.params as { role?: string }).role === "maintainer");
+        if (!planned) warnings.push(`${team.team_name} has no maintainer on GitHub and this plan does not add one.`);
+      }
     }
 
     return { changes: sortChanges(changes), warnings };

@@ -11,15 +11,15 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PACKAGE_VERSION = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).version;
-// The 0.1.0 tool surface (SPEC 12.4). Change it together with the tools.
-const EXPECTED_TOOLS = 32;
+// The 0.1.0 tool surface plus status_report (SPEC 12.4). Change it together with the tools.
+const EXPECTED_TOOLS = 33;
 const EXPECTED_TOOL_NAMES = [
   "event_init", "org_check", "org_settings_plan", "org_settings_apply", "schedule_get", "schedule_set",
   "roster_source_set", "roster_sources", "roster_sync", "github_handles_check", "teams_list", "teams_plan",
   "teams_apply", "team_move_member", "repos_plan", "repos_apply", "repos_freeze", "repos_visibility_plan",
   "repos_visibility_apply", "repos_activity", "reviewer_set", "reviewer_remove", "reviewers_list",
   "reviewers_plan", "reviewers_apply", "apps_list", "app_review", "app_decide", "apps_drift",
-  "app_requests_ingest", "audit_query", "event_close",
+  "app_requests_ingest", "audit_query", "event_close", "status_report",
 ];
 if (new Set(EXPECTED_TOOL_NAMES).size !== EXPECTED_TOOLS) throw new Error("EXPECTED_TOOL_NAMES does not hold EXPECTED_TOOLS names");
 // The isolated copy gets what npm publishes (scripts/check-package.mjs has the full list) and nothing else.

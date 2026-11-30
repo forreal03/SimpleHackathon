@@ -2,6 +2,7 @@ import { isStatus, type RepoPermission } from "../github/api.js";
 import { fill, sleep, UserError } from "../lib/util.js";
 import type { Change, Ctx, PlanKind } from "./engine.js";
 import { rank, resolveTeam, selectTeams, sortChanges, strictRoster } from "./common.js";
+import { display } from "../roster/roster.js";
 
 export const RULESET_NAME = "hackathon-ops";
 const UNSUPPORTED = "ruleset_unsupported";
@@ -91,6 +92,9 @@ export const reposPlan: PlanKind<{ team_nos?: string[] }> = {
       }
 
       const leader = team.leader?.github_login;
+      if (team.leader && !leader) {
+        warnings.push(`Leader ${display(team.leader)} of ${team.team_name} has no GitHub username in the sheet, so ${cfg.repo.leader_permission} on ${name} is not planned. Add it and run repos_plan again.`);
+      }
       if (leader) {
         if (!orgMembers.has(leader.toLowerCase())) {
           warnings.push(`Leader @${leader} of ${team.team_name} is not an org member yet; leader access to ${name} is planned after they accept.`);

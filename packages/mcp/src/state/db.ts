@@ -139,6 +139,20 @@ export class StateDb {
     };
   }
 
+  /** Newest plans first, without their change lists. */
+  recentPlans(limit: number): { id: string; kind: string; created_at: string; expires_at: string; status: PlanRow["status"]; changes: number; done: number }[] {
+    const rows = this.db.prepare("SELECT id, kind, created_at, expires_at, status, changes, done FROM plans ORDER BY created_at DESC LIMIT ?").all(limit) as Record<string, unknown>[];
+    return rows.map((r) => ({
+      id: String(r.id),
+      kind: String(r.kind),
+      created_at: String(r.created_at),
+      expires_at: String(r.expires_at),
+      status: String(r.status) as PlanRow["status"],
+      changes: p<unknown[]>(r.changes, []).length,
+      done: p<unknown[]>(r.done, []).length,
+    }));
+  }
+
   updatePlanProgress(id: string, status: PlanRow["status"], done: string[]) {
     this.db.prepare("UPDATE plans SET status = ?, done = ? WHERE id = ?").run(status, j(done), id);
   }

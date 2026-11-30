@@ -145,6 +145,8 @@ export interface GhApi {
   setTopics(repo: string, names: string[]): Promise<void>;
   getRefSha(repo: string, ref: string): Promise<string | null>;
   createRef(repo: string, ref: string, sha: string): Promise<void>;
+  /** Branch names, up to max; truncated when the repo has more. */
+  listBranches(repo: string, max: number): Promise<{ names: string[]; truncated: boolean }>;
   getTree(repo: string, ref: string): Promise<{ paths: string[]; truncated: boolean }>;
   getReadme(repo: string): Promise<string | null>;
   listCommits(repo: string, ref: string, max: number): Promise<CommitInfo[]>;

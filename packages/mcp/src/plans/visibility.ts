@@ -1,11 +1,13 @@
 import { checkReadme, findSecretFiles } from "../repos/checks.js";
-import type { Change, PlanKind } from "./engine.js";
+import type { Change, Ctx, PlanKind } from "./engine.js";
 import { sortChanges } from "./common.js";
 import { deadlineOf, discoverRepos } from "../repos/discover.js";
 import { untrusted, UserError } from "../lib/util.js";
 
 /** Set while this tool has a repo unarchived to switch it, so an interrupted run still re-archives it. */
 const UNARCHIVED = "unarchived_for_visibility";
+/** Every branch becomes readable once a repo is public, so each one is scanned (up to this many). */
+export const MAX_SCANNED_BRANCHES = 50;
 
 export interface VisibilityInput {
   track?: string;
@@ -15,6 +17,28 @@ export interface VisibilityInput {
   force_repos?: string[];
   /** Go public although a deadline has not passed (the repo's own, or another track's). */
   allow_while_running?: boolean;
+}
+
+/**
+ * Secret-looking files on any branch of the repo, one entry per path with the branches it is on.
+ * Only branch tips are scanned: a file deleted in an earlier commit is still in the history.
+ */
+async function scanBranches(ctx: Ctx, repo: string, defaultBranch: string, warnings: string[]) {
+  const listed = await ctx.gh.listBranches(repo, MAX_SCANNED_BRANCHES);
+  const branches = [defaultBranch, ...listed.names.filter((b) => b !== defaultBranch)];
+  if (listed.truncated) warnings.push(`${repo}: more than ${MAX_SCANNED_BRANCHES} branches; only the first ${MAX_SCANNED_BRANCHES} were scanned for secret-looking files.`);
+
+  const byPath = new Map<string, { path: string; why: string; branches: string[] }>();
+  for (const branch of branches) {
+    const tree = await ctx.gh.getTree(repo, branch);
+    if (tree.truncated) warnings.push(`${repo}: file list of branch ${untrusted(branch, 80)} was truncated by GitHub; the secret scan is incomplete.`);
+    for (const hit of findSecretFiles(tree.paths)) {
+      const entry = byPath.get(hit.path) ?? { path: untrusted(hit.path, 160), why: hit.why, branches: [] };
+      entry.branches.push(untrusted(branch, 80));
+      byPath.set(hit.path, entry);
+    }
+  }
+  return [...byPath.values()];
 }
 
 /**
@@ -51,7 +75,7 @@ export const visibilityPlan: PlanKind<VisibilityInput> = {
 
     const changes: Change[] = [];
     const warnings: string[] = [];
-    const blocked: { repo: string; files: { path: string; why: string }[] }[] = [];
+    const blocked: { repo: string; files: { path: string; why: string; branches: string[] }[] }[] = [];
     const readme: { repo: string; missing: string[]; empty: string[]; has_readme: boolean }[] = [];
     const links: { team_no: string; repo: string; url: string }[] = [];
 
@@ -74,11 +98,9 @@ export const visibilityPlan: PlanKind<VisibilityInput> = {
       }
 
       if (input.visibility === "public") {
-        const tree = await gh.getTree(name, repo.default_branch);
-        if (tree.truncated) warnings.push(`${name}: file list was truncated by GitHub; the secret scan is incomplete.`);
-        const hits = findSecretFiles(tree.paths);
+        const hits = await scanBranches(ctx, name, repo.default_branch, warnings);
         if (hits.length && !force.has(name.toLowerCase())) {
-          blocked.push({ repo: name, files: hits.map((h) => ({ path: untrusted(h.path, 160), why: h.why })) });
+          blocked.push({ repo: name, files: hits });
           continue;
         }
         const report = checkReadme(await gh.getReadme(name), required);
@@ -93,7 +115,7 @@ export const visibilityPlan: PlanKind<VisibilityInput> = {
     if (blocked.length) {
       warnings.push(
         `${blocked.length} repo(s) were left out because they contain secret-looking files. ` +
-          "Ask the team to delete the file AND rotate the key (it stays in git history), or pass the repo in force_repos after checking.",
+          "Every branch is scanned, not only the default one. Ask the team to delete the file on each listed branch (or delete the branch) AND rotate the key (it stays in git history), or pass the repo in force_repos after checking.",
       );
     }
     if (notDue.length) {

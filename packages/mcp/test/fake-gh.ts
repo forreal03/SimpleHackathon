@@ -11,6 +11,8 @@ interface FakeRepo extends RepoInfo {
   topics: string[];
   refs: Map<string, string>;
   tree: string[];
+  /** Other branches and their files (the default branch uses tree). */
+  branches: Map<string, string[]>;
   readme: string | null;
   commits: CommitInfo[];
 }
@@ -72,6 +74,7 @@ export class FakeGh implements GhApi {
       topics: [],
       refs: new Map([["heads/main", "sha-main-1"]]),
       tree: ["README.md"],
+      branches: new Map(),
       readme: null,
       commits: [],
       ...extra,
@@ -258,8 +261,14 @@ export class FakeGh implements GhApi {
     this.hit("createRef");
     this.repo(repo).refs.set(ref, sha);
   }
-  async getTree(repo: string) {
-    return { paths: [...this.repo(repo).tree], truncated: false };
+  async listBranches(repo: string, max: number) {
+    const r = this.repo(repo);
+    const all = [r.default_branch, ...r.branches.keys()];
+    return { names: all.slice(0, max), truncated: all.length > max };
+  }
+  async getTree(repo: string, ref: string) {
+    const r = this.repo(repo);
+    return { paths: [...(r.branches.get(ref) ?? r.tree)], truncated: false };
   }
   async getReadme(repo: string) {
     return this.repo(repo).readme;

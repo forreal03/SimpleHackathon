@@ -210,7 +210,7 @@ describe("deadline lock", () => {
 
     const p = await plan(ctx, visibilityPlan, { visibility: "public" });
     expect(p.changes.map((c) => `${c.op} ${c.target}`)).toEqual(["unarchive repo:Team01", "set_visibility repo:Team01", "archive repo:Team01"]);
-    expect(p.info?.blocked).toEqual([{ repo: "Team02", files: [{ path: "server/.env", why: "environment file" }] }]);
+    expect(p.info?.blocked).toEqual([{ repo: "Team02", files: [{ path: "server/.env", why: "environment file", branches: ["main"] }] }]);
     expect(p.info?.readme_gaps).toEqual([{ repo: "Team01", has_readme: true, missing: [], empty: ["기술 스택"] }]);
 
     await applyPlan(ctx, visibilityPlan, p.plan_id, p.confirm_code);
@@ -218,6 +218,43 @@ describe("deadline lock", () => {
 
     const forced = await plan(ctx, visibilityPlan, { visibility: "public", track: "assignment", force_repos: ["Team02"] });
     expect(forced.changes.map((c) => `${c.op} ${c.target}`)).toEqual(["set_visibility repo:Team02"]);
+  });
+
+  it("scans every branch before going public, since all of them become readable", async () => {
+    const { ctx, gh } = await readyOrg();
+    ctx.now = () => new Date("2026-11-15T00:00:00Z");
+    const repo = gh.repos.get("Team02")!;
+    repo.branches.set("feature/login", ["README.md", "backend/.env", "keys/firebase-adminsdk-x.json"]);
+    repo.branches.set("old-try", ["backend/.env"]);
+    repo.branches.set("docs", ["README.md", ".env.example"]);
+
+    const p = await plan(ctx, visibilityPlan, { visibility: "public", track: "assignment" });
+    expect(p.changes).toEqual([]);
+    expect(p.info?.blocked).toEqual([
+      {
+        repo: "Team02",
+        files: [
+          { path: "backend/.env", why: "environment file", branches: ["feature/login", "old-try"] },
+          { path: "keys/firebase-adminsdk-x.json", why: "cloud credentials", branches: ["feature/login"] },
+        ],
+      },
+    ]);
+    expect(p.warnings.join(" ")).toMatch(/Every branch is scanned/);
+
+    // Once the branches are cleaned up the repo can go public.
+    repo.branches.delete("old-try");
+    repo.branches.set("feature/login", ["README.md"]);
+    const clean = await plan(ctx, visibilityPlan, { visibility: "public", track: "assignment" });
+    expect(clean.changes.map((c) => `${c.op} ${c.target}`)).toEqual(["set_visibility repo:Team02"]);
+  });
+
+  it("warns when a repo has more branches than are scanned", async () => {
+    const { ctx, gh } = await readyOrg();
+    ctx.now = () => new Date("2026-11-15T00:00:00Z");
+    const repo = gh.repos.get("Team02")!;
+    for (let i = 0; i < 60; i++) repo.branches.set(`b${i}`, ["README.md"]);
+    const p = await plan(ctx, visibilityPlan, { visibility: "public", track: "assignment" });
+    expect(p.warnings.join(" ")).toMatch(/Team02: more than 50 branches; only the first 50 were scanned/);
   });
 
   it("flags late pushes, force pushes, early work and one-person repos", async () => {

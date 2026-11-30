@@ -10,7 +10,7 @@
 - 참가자가 요청한 third-party GitHub App을 권한 기준으로 판정합니다. 요청은 GitHub 알림 메일로 받습니다.
 - 마감 때 전체 또는 트랙별로 잠그고(권한을 저장해 두었다가 잠금 풀기로 그대로 복원) 제출 태그를 남깁니다.
 - 서버 기준 push 기록으로 마감 이후 push, force push, 대회 전 작업을 짚어 줍니다.
-- public 전환 전에 비밀 파일과 README를 점검합니다.
+- public 전환 전에 비밀 파일과 README를 점검합니다. 공개되면 모든 브랜치가 보이므로 비밀 파일 검사도 모든 브랜치에서 합니다(최대 50개).
 - 대회가 끝나면 로컬에 남은 개인정보를 지웁니다.
 
 대회마다 바뀌는 값은 작업 폴더(`HACKATHON_OPS_HOME`)의 `events/<대회>/event.yaml` 하나에 있고 코드는 대회마다 고치지 않습니다.
@@ -203,6 +203,7 @@ claude mcp add simple-hackathon-ops --scope user \
 | 필요하면 | "잠금 풀어줘" | `repos_freeze(unfreeze)` — 저장해 둔 권한 그대로 복원 |
 | 종료 | "개인정보 정리" | `event_close` |
 | 언제나 | "기록 보여줘" | `audit_query`, `repos_activity`, `teams_list` |
+| 언제나 | "지금 상황 어때?", "조장 다 올라갔어?", "현황판 만들어줘" | `status_report` (읽기 전용, 명단 없이 동작). `html: true`면 대회 폴더에 `status.html` 현황판을 만듭니다 |
 
 ### 앱 설치 요청 처리
 

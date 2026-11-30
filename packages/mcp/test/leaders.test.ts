@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyPlan, createPlan } from "../src/plans/engine.js";
 import { teamsPlan } from "../src/plans/teams.js";
+import { reposPlan } from "../src/plans/repos.js";
 import { makeCtx } from "./helpers.js";
 
 type Planned = { plan_id: string; confirm_code: string; changes: { op: string; target: string; summary: string }[]; warnings: string[] };
@@ -55,5 +56,26 @@ describe("team leaders", () => {
     const p = await plan(ctx, teamsPlan, {});
     await applyPlan(ctx, teamsPlan, p.plan_id, p.confirm_code);
     expect(gh.teamMaintainers.get("team01")?.size ?? 0).toBe(0);
+  });
+
+  it("says so when a leader gave only an email, and points at the username they joined with", async () => {
+    const { ctx, gh, tables } = await makeCtx();
+    // Carol (leader of Team02) sent an email instead of a GitHub username.
+    tables.github_ids!.rows = tables.github_ids!.rows.filter((r) => r["이메일 주소"] !== "carol@x.com");
+    for (const l of ["alice-gh", "bob-gh", "dave-gh", "erin-gh"]) gh.orgMembers.add(l);
+    const p = await plan(ctx, teamsPlan, {});
+    expect(p.warnings.join("\n")).toMatch(/Leader Carol of Team02 has no GitHub username in the sheet, so Team02 gets no maintainer/);
+    await applyPlan(ctx, teamsPlan, p.plan_id, p.confirm_code);
+
+    // She accepted the email invitation as @carol-new: on the team, not in the sheet, not maintainer.
+    gh.addUser("carol-new", true);
+    gh.teamMembers.get("team02")!.add("carol-new");
+    const again = await plan(ctx, teamsPlan, {});
+    const w = again.warnings.join("\n");
+    expect(w).toMatch(/Team02: if one of @carol-new is the leader Carol, put that username in the sheet/);
+    expect(w).toMatch(/Team02 has no maintainer on GitHub and this plan does not add one/);
+
+    const repos = await plan(ctx, reposPlan, {});
+    expect(repos.warnings.join("\n")).toMatch(/Leader Carol of Team02 has no GitHub username in the sheet, so maintain on Team02 is not planned/);
   });
 });

@@ -19,6 +19,7 @@ import { eventInit, githubHandlesCheck, orgCheck, reposActivity, rosterSources, 
 import { orgSettingsPlan } from "./plans/orgsettings.js";
 import { describeSchedule, setSchedule } from "./ops/schedule.js";
 import { setRosterSource } from "./ops/rostersource.js";
+import { statusReport } from "./ops/status.js";
 
 /**
  * The version the server reports, read from package.json so that it cannot drift from the published one.
@@ -41,6 +42,7 @@ Typical order: event_init -> org_check -> org_settings_plan/apply
 -> mentors/judges: reviewer_set (per person: teams, or scope "all") -> reviewers_plan(sync)/reviewers_apply
 -> during the event: app_requests_ingest, app_review, app_decide, apps_drift
 -> schedule: schedule_get / schedule_set (preparation period and deadlines, each with an on/off toggle, per track too)
+-> any time: status_report (teams, leaders, lock state, apps, to-do)
 -> at a deadline (whole event or one track): repos_freeze -> repos_activity -> repos_visibility_plan/apply
 -> after judging: repos_freeze(archive), reviewers_plan(revoke_all), event_close.
 
@@ -389,6 +391,18 @@ export function createServer(): McpServer {
       annotations: READ,
     },
     async (a) => reposActivity(await ctxFor(a.event), a),
+  );
+
+  tool(
+    "status_report",
+    {
+      title: "Event status",
+      description:
+        "One read-only snapshot of the event from GitHub (no roster needed): per team the members, maintainers (leaders) and their own repo access, the team's repo permission, lock state, last push and submission tag; per track the phase and how many repos are locked; installed apps, app requests without a decision, mentors/judges, recent plans, and a short to-do list. Issues point at leaders missing on GitHub (e.g. joined by email invitation), several maintainers, leaders without leader access, people on two teams. html=true also writes a self-contained status.html into the event folder to open or share.",
+      input: { event: eventArg, html: z.boolean().optional().describe("Also write <event folder>/status.html (static, no scripts).") },
+      annotations: READ,
+    },
+    async (a) => statusReport(await ctxFor(a.event), a),
   );
 
   // ---------------------------------------------------------------- reviewers
