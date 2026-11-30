@@ -107,10 +107,25 @@ function licenseOf(json) {
   return ids.length > 1 ? `(${ids.join(" OR ")})` : ids[0];
 }
 
-/** "Name <mail> (url)" or { name } -> "Name". */
-function authorName(author) {
+/** "Name <mail> (url)" or { name } -> "Name": what comes before the first "<" or "(", as npm reads it. */
+export function authorName(author) {
   const s = typeof author === "string" ? author : author?.name;
-  return s?.replace(/<[^>]*>|\([^)]*\)/g, "").trim() || undefined;
+  return s?.split(/[<(]/)[0].trim() || undefined;
+}
+
+// Removes <!-- ... --> from Markdown as packages/mcp/src/repos/checks.ts does: by scanning, with an unclosed
+// comment running to the end. The result goes into a plain-text file, never into HTML.
+export function stripHtmlComments(text) {
+  let out = "";
+  let i = 0;
+  for (;;) {
+    const open = text.indexOf("<!--", i);
+    if (open === -1) return out + text.slice(i);
+    out += text.slice(i, open);
+    const close = text.indexOf("-->", open + 4);
+    if (close === -1) return out;
+    i = close + 3;
+  }
 }
 
 // Markdown in a README's License section that is not license text: link reference definitions
@@ -141,11 +156,12 @@ function readmeLicense(pkg) {
     // Plain text, not Markdown: drop link definitions, badges and comments, and undo the HTML escapes
     // READMEs use around <mail> and the like.
     const entities = { "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&amp;": "&" };
-    const text = lines
-      .slice(h.next, end)
-      .filter((line) => !LINK_DEFINITION.test(line) && !BADGES.test(line))
-      .join("\n")
-      .replace(/<!--[\s\S]*?-->/g, "")
+    const text = stripHtmlComments(
+      lines
+        .slice(h.next, end)
+        .filter((line) => !LINK_DEFINITION.test(line) && !BADGES.test(line))
+        .join("\n"),
+    )
       .replace(/\n{3,}/g, "\n\n")
       .trim();
     return text.replace(/&(lt|gt|quot|#39|amp);/g, (m) => entities[m]) || undefined;
