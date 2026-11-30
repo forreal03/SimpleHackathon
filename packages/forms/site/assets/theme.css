@@ -16,7 +16,7 @@
   --maxw:1340px;
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth;background:linear-gradient(180deg,#171717 0%,#1A1A1A 30%,#1D1D1D 60%,#212121 85%,#242424 100%);background-repeat:no-repeat;min-height:100vh;-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:hidden}
+html{scroll-behavior:smooth;scroll-padding-top:var(--header-height,72px);background:linear-gradient(180deg,#171717 0%,#1A1A1A 30%,#1D1D1D 60%,#212121 85%,#242424 100%);background-repeat:no-repeat;min-height:100vh;-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:hidden}
 body{margin:0;color:var(--fg);font-family:var(--font);font-weight:300;font-size:16px;line-height:1.85;
   letter-spacing:-.005em;-webkit-font-smoothing:antialiased;overflow-x:clip}
   
@@ -68,11 +68,9 @@ header.top.scrolled{border-bottom-color:var(--line);background:rgba(var(--hdr-rg
 .top-auth .who{display:flex;align-items:center;gap:10px}
 .top-auth .who img{width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.06);flex-shrink:0}
 .top-auth .who .nm{font-size:13px;font-weight:400;color:#fff;max-width:14ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.top-auth .tiny{height:30px;padding:0 12px;border:1px solid rgba(255,255,255,.34);background:transparent;color:#fff;
+.top-auth .tiny{min-height:44px;padding:0 12px;border:1px solid rgba(255,255,255,.34);background:transparent;color:#fff;
   font-family:var(--font);font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap;transition:background .3s var(--ease),color .3s var(--ease)}
 .top-auth .tiny:hover{background:#fff;color:#151515}
-.top-auth .tiny.fill{background:#fff;color:#151515}
-.top-auth .tiny.fill:hover{background:var(--dim)}
 .mark{text-decoration:none;display:block;line-height:1.4}
 .mark b{display:block;font-size:16px;font-weight:400;letter-spacing:.01em;color:#fff}
 .mark span{display:block;font-size:9px;letter-spacing:.28em;text-transform:uppercase;color:var(--dim-2);font-weight:400}
@@ -116,7 +114,7 @@ header.top.scrolled{border-bottom-color:var(--line);background:rgba(var(--hdr-rg
 .btn-o:hover{color:#151515;border-color:#fff}
 
 /* sections */
-section{padding:clamp(60px,8.5vw,120px) 0;border-bottom:1px solid var(--line);scroll-margin-top:72px;position:relative;overflow:hidden}
+section{padding:clamp(60px,8.5vw,120px) 0;border-bottom:1px solid var(--line);position:relative;overflow:hidden}
 .head{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.74fr);gap:clamp(20px,4vw,68px);align-items:end;margin-bottom:clamp(30px,4vw,56px)}
 .head h2{font-size:clamp(26px,4vw,46px);font-weight:100;letter-spacing:-.035em}
 .head .lab{margin-bottom:18px}
@@ -221,7 +219,7 @@ h1.ptitle{font-size:clamp(32px,5vw,58px);font-weight:100;letter-spacing:-.04em}
   .top-auth .g-icon{display:block}
   .top-auth .who .nm{display:none}
   .top-auth .who{gap:6px}
-  .top-auth .tiny{padding:0 9px;font-size:11.5px;height:28px}
+  .top-auth .tiny{padding:0 9px;font-size:11.5px}
 }
 @media (max-width:400px){
   /* 아주 좁은 화면: 큰 버튼은 한 줄에 하나씩 */
@@ -230,7 +228,7 @@ h1.ptitle{font-size:clamp(32px,5vw,58px);font-weight:100;letter-spacing:-.04em}
 }
 
 /* ================= apply form ================= */
-.af{border:1px solid var(--line);margin-top:clamp(20px,2.6vw,30px);scroll-margin-top:92px}
+.af{border:1px solid var(--line);margin-top:clamp(20px,2.6vw,30px);scroll-margin-top:20px}
 
 /* 로그인 게이트 */
 .af-gate{padding:clamp(24px,3vw,36px);display:flex;align-items:center;justify-content:space-between;
@@ -243,7 +241,7 @@ h1.ptitle{font-size:clamp(32px,5vw,58px);font-weight:100;letter-spacing:-.04em}
 .af-who .m{display:flex;flex-direction:column;line-height:1.5;min-width:0}
 .af-who .m b{font-size:15px;font-weight:400;color:#fff}
 .af-who .m span{font-size:12.5px;color:var(--dim-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.af-out{background:none;border:0;padding:0;margin-top:2px;cursor:pointer;font-family:var(--font);
+.af-out{background:none;border:0;padding:0;min-height:44px;cursor:pointer;font-family:var(--font);
   font-size:12px;color:var(--dim-2);text-decoration:underline;text-underline-offset:3px;align-self:flex-start;
   transition:color .3s var(--ease)}
 .af-out:hover{color:#fff}
@@ -307,6 +305,7 @@ h1.ptitle{font-size:clamp(32px,5vw,58px);font-weight:100;letter-spacing:-.04em}
 }
 .af:not(.locked) .fld-bd:focus-within,
 .af:not(.locked) .fld.pin>.fld-bd{grid-template-rows:1fr;opacity:1}
+.af.locked .fld-bd{visibility:hidden}
 .af.locked .fld-hd{cursor:not-allowed;opacity:.5}
 
 /* 입력 요소 */
@@ -316,7 +315,7 @@ h1.ptitle{font-size:clamp(32px,5vw,58px);font-weight:100;letter-spacing:-.04em}
 .q>.lab{color:var(--dim-2);letter-spacing:.1em;font-size:11px}
 .q>.lab .req{color:var(--red);margin-left:4px;letter-spacing:0}
 .tin,.tar{width:100%;background:transparent;border:0;border-bottom:1px solid var(--line);color:#fff;
-  font-family:var(--font);font-size:15px;font-weight:300;padding:9px 0;letter-spacing:-.005em;
+  font-family:var(--font);font-size:16px;font-weight:300;min-height:44px;padding:9px 0;letter-spacing:-.005em;
   transition:border-color .35s var(--ease)}
 .tar{resize:vertical;min-height:88px;line-height:1.8}
 .tin:focus,.tar:focus{outline:none;border-bottom-color:var(--blue)}
@@ -329,7 +328,7 @@ select.tin{appearance:none;-webkit-appearance:none;cursor:pointer;
 .opts{display:flex;flex-wrap:wrap;gap:8px}
 .opt{position:relative;display:inline-flex}
 .opt input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
-.opt span{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border:1px solid var(--line);
+.opt span{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);
   font-size:13px;color:var(--dim);font-weight:300;cursor:pointer;user-select:none;
   transition:color .3s var(--ease),border-color .3s var(--ease),background .3s var(--ease)}
 .opt span:hover{color:#fff;border-color:rgba(255,255,255,.38)}
@@ -337,7 +336,7 @@ select.tin{appearance:none;-webkit-appearance:none;cursor:pointer;
 .opt input:focus-visible+span{outline:2px solid var(--blue);outline-offset:2px}
 .opt input:disabled+span{opacity:.4;cursor:not-allowed}
 .opt.no input:checked+span{background:var(--red);border-color:var(--red);color:var(--paper-ink)}
-.chipin{min-height:36px;padding:0 14px;border:1px solid var(--line);background:transparent;cursor:pointer;
+.chipin{min-height:44px;padding:0 14px;border:1px solid var(--line);background:transparent;cursor:pointer;
   font-family:var(--font);font-size:12.5px;color:var(--dim-2);font-weight:300;
   transition:color .3s var(--ease),border-color .3s var(--ease),background .3s var(--ease)}
 .chipin:hover{color:#fff;border-color:rgba(255,255,255,.38)}
@@ -366,7 +365,7 @@ select.tin{appearance:none;-webkit-appearance:none;cursor:pointer;
 .af-done{border:1px solid var(--line);padding:clamp(30px,4vw,52px);display:none;
   flex-direction:column;gap:16px;margin-top:clamp(20px,2.6vw,30px)}
 .af-done.on{display:flex;animation:faqIn .55s var(--ease) both}
-.af-done h3{font-size:clamp(23px,3vw,34px);font-weight:100;letter-spacing:-.035em}
+.af-done h3{scroll-margin-top:12px;font-size:clamp(23px,3vw,34px);font-weight:100;letter-spacing:-.035em}
 .af-done p{font-size:14.5px;line-height:1.95;color:var(--dim);font-weight:300;max-width:60ch}
 .af-recap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px}
 .af-recap>div{box-shadow:0 0 0 1px var(--line);padding:16px 18px;display:flex;flex-direction:column;gap:5px}
@@ -378,6 +377,7 @@ select.tin{appearance:none;-webkit-appearance:none;cursor:pointer;
   .fld-val{margin-left:0;flex-basis:100%;text-align:left;white-space:normal;order:3}
   .fld-mark{margin-left:auto;order:2}
   .af-send .btn{flex:1 1 100%}
+  .fld-name{flex:1 1 0;min-width:0}
 }
 
 /* ================= design pass · 0922 ================= */
@@ -579,7 +579,8 @@ html{background-color:#1D1D1D}
 .qhint,.opt span,.chipin,.af-legal,.af-state i,.inapp p,.gatebox .when,.gatedev,.af-out,footer,.f-legal{font-weight:400}
 /* 글 칸에 초점이 가면 밑줄을 2px 로 — 1px 파란 줄은 어두운 바탕에서 잘 안 보였다 */
 .tin:focus,.tar:focus{box-shadow:0 1px 0 0 var(--blue)}
-.tin[aria-invalid="true"]:focus,.tar[aria-invalid="true"]:focus{box-shadow:0 1px 0 0 var(--red)}
+.tin[aria-invalid="true"]:focus,.tar[aria-invalid="true"]:focus{box-shadow:none;outline:2px solid var(--blue);outline-offset:3px}
+:where(a,button):focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 /* 라벨이 <label> 이 되면서 생긴 기본 커서 */
 label.lab{cursor:pointer}
 /* 칸 아래 까닭 줄 — 제출을 눌렀을 때 빠진 칸과 형식이 틀린 칸 */

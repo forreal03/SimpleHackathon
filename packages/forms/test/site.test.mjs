@@ -101,7 +101,10 @@ describe("site in demo mode (config.js empty)", () => {
     expect($("#af").classList.contains("locked")).toBe(true);
     expect($("#af-go").disabled).toBe(true);
 
-    $("#af-auth [data-demo]").click();
+    const login = $("#af-auth [data-demo]");
+    login.focus();
+    login.click();
+    expect(document.activeElement).toBe($("#af-out"));
     expect($("#af").classList.contains("locked")).toBe(false);
     expect($("#top-auth").textContent).toContain("데모 참가자");
   });
@@ -145,6 +148,7 @@ describe("site in demo mode (config.js empty)", () => {
     $("#af-go").click();
     await new Promise((r) => setTimeout(r, 750));
     expect($("#af-done").classList.contains("on")).toBe(true);
+    expect(document.activeElement).toBe($("#af-done h3"));
     const recap = $("#af-done .af-recap").textContent;
     expect(recap).toContain("demo@example.com");
     expect(recap).toContain("octocat");

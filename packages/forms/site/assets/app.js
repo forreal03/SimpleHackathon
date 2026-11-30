@@ -238,6 +238,7 @@
 
     // 헤더 색을 배경 그라데이션의 현재 밝기에 맞춘다 (23 → 36) + 맨 위 진행 막대
     var bar = $('top-bar'), prog = $('progress'), root = document.documentElement;
+    if (window.ResizeObserver) new ResizeObserver(function () { root.style.setProperty('--header-height', bar.offsetHeight + 'px'); }).observe(bar);
     var lastTint = -1, ticking = false;
     function onScroll() {
       if (ticking) return;
@@ -390,7 +391,7 @@
         opts = opts || {};
         if (DEMO) {
           el.innerHTML = opts.compact
-            ? '<button class="tiny fill" type="button" data-demo="1">' + esc(opts.label || '로그인 (데모)') + '</button>'
+            ? '<button class="tiny" type="button" data-demo="1">' + esc(opts.label || '로그인 (데모)') + '</button>'
             : '<button class="btn btn-o" type="button" data-demo="1"><span>' + esc(opts.label || '데모 계정으로 시작하기') + '</span></button>';
           el.querySelector('[data-demo]').addEventListener('click', function () { Session.signIn(); });
           return;
@@ -599,7 +600,6 @@
   function demoBand(G) {
     var band = $('demo-band');
     if (!band || !DEMO) return;
-    band.textContent = '';
     band.appendChild(h('strong', '', '데모'));
     band.appendChild(document.createTextNode(' 로그인과 제출은 흉내만 내고 입력한 내용은 아무 데도 보내지 않습니다.' +
       (G && G.open ? ' 날짜와 상관없이 열려 있습니다.' : '')));
@@ -852,12 +852,10 @@
       '<span id="af-req" hidden>필수</span>';
 
     var flds = qsa('.fld', af);
-    var elN = $('af-n');
     var elF = $('af-f');
     var elGo = $('af-go');
     var elTip = $('af-tip');
     var elMsg = $('af-msg');
-    var elSend = $('af-send');
     var elAuth = $('af-auth');
     var elState = $('af-state');
     var elEdit = $('af-edit');
@@ -988,13 +986,13 @@
       });
       fieldErrors(v);
 
-      elN.textContent = done + ' / ' + SCHEMA.length;
+      $('af-n').textContent = done + ' / ' + SCHEMA.length;
       elF.style.width = Math.round(done / SCHEMA.length * 100) + '%';
 
       var ready = auth.on && done === SCHEMA.length;
       // 다 채우지 않아도 눌린다. 누르면 빠진 항목으로 데려가 까닭을 알려 준다 (D2)
       elGo.disabled = !auth.on || submitted || mode === 'view' || mode === 'loading';
-      elSend.classList.toggle('ready', ready && !submitted && mode !== 'view');
+      $('af-send').classList.toggle('ready', ready && !submitted && mode !== 'view');
 
       if (!auth.on) elTip.innerHTML = '먼저 <b>구글 로그인</b>을 해 주세요.';
       else if (mode === 'loading') elTip.innerHTML = UI.loading('신청 내역을 확인하는 중');
@@ -1218,6 +1216,7 @@
 
     function setAuth(u) {
       auth = { on: true, token: u.token, email: u.email, name: u.name || u.email, pic: u.pic || '' };
+      var hadFocus = elAuth.contains(document.activeElement);
       elAuth.innerHTML =
         '<div class="af-who">' +
           (auth.pic ? '<img src="' + esc(auth.pic) + '" alt="" referrerpolicy="no-referrer">' : '') +
@@ -1226,6 +1225,7 @@
         '</div>';
       $('af-out').addEventListener('click', signOut);
       af.classList.remove('locked');
+      if (hadFocus) $('af-out').focus();
 
       // 계정이 바뀌었을 수 있으니 항상 비우고 시작한다
       mine = null;
@@ -1422,7 +1422,7 @@
 
       afDone.innerHTML =
         '<span class="lab blue">' + (preview ? 'Demo' : 'Submitted') + '</span>' +
-        '<h3>' + (preview ? '데모 제출 완료' : esc(D.title || '신청이 접수되었습니다')) + '</h3>' +
+        '<h3 tabindex="-1">' + (preview ? '데모 제출 완료' : esc(D.title || '신청이 접수되었습니다')) + '</h3>' +
         '<p id="af-done-text"></p>' +
         '<div class="af-recap">' + rows.map(function (r) {
           return '<div><span class="lab">' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>';
@@ -1440,7 +1440,7 @@
         acts.insertBefore(a, acts.firstChild);
       });
       afDone.classList.add('on');
-      scrollTo(afDone, 'center');
+      afDone.querySelector('h3').focus();
 
       $('af-again').addEventListener('click', function () {
         submitted = false;
