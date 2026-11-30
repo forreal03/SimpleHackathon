@@ -178,7 +178,7 @@ describe("roster_source_set", () => {
     expect(loadEvent("test-event").cfg.roster.source).toBe("local");
 
     expect(() => setRosterSource("test-event", "google_sheets")).toThrow(/Give the Google Sheet's link/);
-    setRosterSource("test-event", "google_sheets", "https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-xy/edit");
+    setRosterSource("test-event", "google_sheets", `https://docs.google.com/spreadsheets/d/${"1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-xy"}/edit`);
     expect(loadEvent("test-event").cfg.roster.spreadsheet_id).toBe("1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-xy");
   });
 

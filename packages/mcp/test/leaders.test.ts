@@ -41,7 +41,7 @@ describe("team leaders", () => {
     const p = await plan(ctx, teamsPlan, {});
     await applyPlan(ctx, teamsPlan, p.plan_id, p.confirm_code);
 
-    for (const row of tables.assignment!.rows) if (row["팀 번호"] === "1") row["역할"] = row["이메일"] === "bob@x.com" ? "조장" : "";
+    for (const row of tables.assignment!.rows) if (row["팀 번호"] === "1") row["역할"] = row["이메일"] === "bob@x.example" ? "조장" : "";
     const swap = await plan(ctx, teamsPlan, {});
     expect(swap.changes.map((c) => c.summary)).toEqual([
       "Make Alice (@alice-gh) a regular member of Team01 (not the leader)",
@@ -61,7 +61,7 @@ describe("team leaders", () => {
   it("says so when a leader gave only an email, and points at the username they joined with", async () => {
     const { ctx, gh, tables } = await makeCtx();
     // Carol (leader of Team02) sent an email instead of a GitHub username.
-    tables.github_ids!.rows = tables.github_ids!.rows.filter((r) => r["이메일 주소"] !== "carol@x.com");
+    tables.github_ids!.rows = tables.github_ids!.rows.filter((r) => r["이메일 주소"] !== "carol@x.example");
     for (const l of ["alice-gh", "bob-gh", "dave-gh", "erin-gh"]) gh.orgMembers.add(l);
     const p = await plan(ctx, teamsPlan, {});
     expect(p.warnings.join("\n")).toMatch(/Leader Carol of Team02 has no GitHub username in the sheet, so Team02 gets no maintainer/);

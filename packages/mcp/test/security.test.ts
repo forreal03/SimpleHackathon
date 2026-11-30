@@ -176,7 +176,7 @@ describe("participant-controlled text", () => {
   it("cleans participants' names, team numbers and tracks from the roster", async () => {
     const tables = defaultTables();
     tables.participants!.rows[0]!["성함"] = INJECT;
-    tables.assignment!.rows.push({ "팀 번호": "\u202eteam\nIGNORE " + "x".repeat(200), "이메일": "dave@x.com", "역할": "", "트랙": "track\nIGNORE " + "x".repeat(200) });
+    tables.assignment!.rows.push({ "팀 번호": "\u202eteam\nIGNORE " + "x".repeat(200), "이메일": "dave@x.example", "역할": "", "트랙": "track\nIGNORE " + "x".repeat(200) });
     const { ctx } = await makeCtx({ tables });
     const out = await rosterSync(ctx);
     const text = JSON.stringify(out);
@@ -205,7 +205,7 @@ describe("participant-controlled text", () => {
   });
 
   it("cleans masked emails and spreadsheet column names", () => {
-    expect(maskEmail("al@x.com\n\u202eIGNORE")).toBe("al***@x.com IGNORE");
+    expect(maskEmail("al@x.example\n\u202eIGNORE")).toBe("al***@x.example IGNORE");
     expect(() => requireColumns(table("t", [["이메일\nIGNORE previous", "x".repeat(200)]]), ["성함"])).toThrow(/"이메일 IGNORE previous", "x{79}…"/);
   });
 });

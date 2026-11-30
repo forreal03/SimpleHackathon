@@ -58,7 +58,7 @@ describe("install request emails", () => {
   });
 
   it("refuses other senders and lookalike links", () => {
-    expect(parseInstallRequestEmail({ ...email, sender: "noreply@github.com.evil.io" }).ok).toBe(false);
+    expect(parseInstallRequestEmail({ ...email, sender: "noreply@github.com.evil.example" }).ok).toBe(false);
     const hidden = BODY.replace("https://github.com/apps", "https://evil.example/?next=https://github.com/apps");
     expect(parseInstallRequestEmail({ ...email, body: hidden }).ok).toBe(false);
     const two = BODY + "\nhttps://github.com/apps/evil/installations/new/permissions?request_id=1&target_id=2\n";

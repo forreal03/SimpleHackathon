@@ -13,8 +13,8 @@ const good = {
   "기술스택 및 개발 경험": "TypeScript", "팀 보유 여부 및 팀원": "없음", "참석 불가 일정": ["모든 일정 참석 가능"],
 };
 
-const A = token("a@x.com", "111");
-const B = token("b@x.com", "222");
+const A = token("a@x.example", "111");
+const B = token("b@x.example", "222");
 const TOK_A = jwt(A);
 const TOK_B = jwt(B);
 
@@ -34,13 +34,13 @@ describe("forms backend", () => {
 
   it("writes one row per account, e-mail from the token, GitHub id normalised, extra keys dropped", () => {
     const b = backend();
-    const res = b.post({ action: "submit", idToken: TOK_A, nonce: "n1", answers: { ...good, "이메일": "fake@evil.com", "새 열": "x" } });
+    const res = b.post({ action: "submit", idToken: TOK_A, nonce: "n1", answers: { ...good, "이메일": "fake@evil.example", "새 열": "x" } });
     expect(res).toEqual({ ok: true, updated: false });
     const sheet = b.sheets.get("웹신청");
     const [headers, row] = sheet.cells;
     expect(headers).not.toContain("새 열");
     const at = (h) => row[headers.indexOf(h)];
-    expect(at("이메일")).toBe("a@x.com");
+    expect(at("이메일")).toBe("a@x.example");
     expect(at("GitHub 아이디")).toBe("octocat");
     expect(at("소속")).toBe("동아리 A, 동아리 B");
     expect(at("계정 식별자")).toBe("111");
@@ -94,8 +94,8 @@ describe("forms backend", () => {
   });
 
   it("refuses tokens that are missing, for another site, or expired", () => {
-    const old = token("a@x.com", "1", { exp: "1000" });
-    const aud = token("c@x.com", "3", { aud: "other" });
+    const old = token("a@x.example", "1", { exp: "1000" });
+    const aud = token("c@x.example", "3", { aud: "other" });
     const b = backend({ tokens: known(old, aud) });
     expect(b.post({ answers: good }).error).toBe("AUTH_FAILED");
     expect(b.post({ idToken: jwt(aud), answers: good }).error).toBe("AUTH_FAILED");
@@ -106,14 +106,14 @@ describe("forms backend", () => {
 
   it("refuses a token Google rejects even when its payload looks right", () => {
     const b = backend();
-    const forged = jwt(token("a@x.com", "111", { email: "boss@x.com" })); // not in Google's list
+    const forged = jwt(token("a@x.example", "111", { email: "boss@x.example" })); // not in Google's list
     expect(b.post({ idToken: forged, answers: good }).error).toBe("AUTH_FAILED");
     expect(b.fetched).toHaveLength(1);
     expect(b.sheets.get("웹신청")).toBeUndefined();
   });
 
   it("asks Google only about tokens that could be valid, once per token (UrlFetch quota)", () => {
-    const b = loadBackend({ props: { CLIENT_ID: "cid", ALLOWED_DOMAIN: "x.com" }, tokens: known(A), gate: OPEN });
+    const b = loadBackend({ props: { CLIENT_ID: "cid", ALLOWED_DOMAIN: "x.example" }, tokens: known(A), gate: OPEN });
     const junk = [
       "not-a-token",
       "a.b",
@@ -121,17 +121,17 @@ describe("forms backend", () => {
       "a.b!.c",
       `x.${Buffer.from("not json").toString("base64url")}.y`,
       `x.${Buffer.from("[1]").toString("base64url")}.y`,
-      jwt(token("a@x.com", "1", { aud: "other" })),
-      jwt(token("a@x.com", "1", { iss: "https://evil.example" })),
-      jwt(token("a@x.com", "1", { email_verified: "false" })),
-      jwt(token("a@x.com", "1", { exp: String(Math.floor(Date.now() / 1000) - 60) })),
+      jwt(token("a@x.example", "1", { aud: "other" })),
+      jwt(token("a@x.example", "1", { iss: "https://evil.example" })),
+      jwt(token("a@x.example", "1", { email_verified: "false" })),
+      jwt(token("a@x.example", "1", { exp: String(Math.floor(Date.now() / 1000) - 60) })),
       jwt(token("a@other.example", "1")),
       jwt(token("", "1")),
     ];
     for (const t of junk) expect(b.post({ action: "me", idToken: t }).error, t).toBe("AUTH_FAILED");
     expect(b.fetched).toEqual([]);
 
-    const forged = jwt(token("z@x.com", "999"));
+    const forged = jwt(token("z@x.example", "999"));
     for (let i = 0; i < 3; i++) expect(b.post({ action: "me", idToken: forged }).error).toBe("AUTH_FAILED");
     expect(b.fetched).toHaveLength(1); // Google's "no" is remembered
 
@@ -142,11 +142,11 @@ describe("forms backend", () => {
   it("caps refused checks per minute, answers BUSY until the next minute, keeps known tokens working", () => {
     const b = backend();
     for (let i = 0; i < 10; i++) {
-      expect(b.post({ action: "me", idToken: jwt(token(`f${i}@x.com`, `f${i}`)) }).error).toBe("AUTH_FAILED");
+      expect(b.post({ action: "me", idToken: jwt(token(`f${i}@x.example`, `f${i}`)) }).error).toBe("AUTH_FAILED");
     }
     expect(b.fetched).toHaveLength(10);
     expect(b.post({ action: "me", idToken: TOK_B }).error).toBe("BUSY"); // not asked: a real sign-in waits too
-    expect(b.post({ action: "me", idToken: jwt(token("g@x.com", "g")) }).error).toBe("BUSY");
+    expect(b.post({ action: "me", idToken: jwt(token("g@x.example", "g")) }).error).toBe("BUSY");
     expect(b.fetched).toHaveLength(10);
 
     b.tick(60_000);
@@ -155,7 +155,7 @@ describe("forms backend", () => {
   });
 
   it("does not hold a Google outage against the token", () => {
-    const flaky = token("a@x.com", "111");
+    const flaky = token("a@x.example", "111");
     const b = loadBackend({ tokens: { [jwt(flaky)]: 503 }, gate: OPEN });
     expect(b.post({ action: "me", idToken: jwt(flaky) }).error).toBe("AUTH_FAILED");
     b.ctx.UrlFetchApp.fetch = () => ({ getResponseCode: () => 200, getContentText: () => JSON.stringify(flaky) });

@@ -3,7 +3,7 @@
   "kit": {
     "version": "0.1.0"
   },
-  "config_hash": "f5d5c53c38ae7201",
+  "config_hash": "0f99d707837305fb",
   "event": {
     "id": "example-2027",
     "name": "Example Hackathon 2027",
@@ -115,7 +115,7 @@
       "one_per_account": true,
       "email_domains": [
         "example.ac.kr",
-        "gmail.com"
+        "freemail.example"
       ],
       "github": {
         "required": true,

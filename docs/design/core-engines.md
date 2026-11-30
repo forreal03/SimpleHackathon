@@ -2858,7 +2858,7 @@ site:
   theme: { accent: "#3b6ef5", logo: assets/logo.svg }   # 1 KB 미만의 가짜 SVG를 profiles/assets/에 둠(V22)
 intake:
   identity:
-    email_domains: [example.ac.kr, gmail.com]
+    email_domains: [example.ac.kr, freemail.example]
 privacy:
   purpose: { ko: "참가 신청 확인, 팀 편성, 심사와 시상 연락" }
   # preset 두 개가 받는 질문 key와 증빙, 로그인 이메일을 모두 적습니다(V7).

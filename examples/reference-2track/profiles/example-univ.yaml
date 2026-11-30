@@ -15,7 +15,7 @@ site:
 
 intake:
   identity:
-    email_domains: [example.ac.kr, gmail.com]
+    email_domains: [example.ac.kr, freemail.example]
   consents:
     - { key: 개인정보, text: "개인정보 수집·이용에 동의합니다", version: v1 }
   # 이 학과의 해커톤은 재학생만 받습니다. preset은 질문만 두므로 자격 규칙은 profile이 적습니다.

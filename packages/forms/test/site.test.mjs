@@ -376,7 +376,7 @@ describe("site against a live backend", () => {
 
   async function signIn(google) {
     await vi.waitFor(() => expect(google.callback).toBeTypeOf("function"));
-    google.callback({ credential: jwt({ email: "a@x.com", name: "홍길동", sub: "111", exp: Math.floor(Date.now() / 1000) + 3600 }) });
+    google.callback({ credential: jwt({ email: "a@x.example", name: "홍길동", sub: "111", exp: Math.floor(Date.now() / 1000) + 3600 }) });
     await tick();
   }
 
@@ -438,7 +438,7 @@ describe("site against a live backend", () => {
 
   it("opens an earlier application read-only, with an edit button", async () => {
     fakeServer((req) => req.action === "me"
-      ? { ok: true, found: true, answers: { "제출시각": "2026-10-08T01:02:03.000Z", "이메일": "a@x.com", "성함": "홍길동", "GitHub 아이디": "octocat", "소속": ["동아리 B"], "학년": "2학년" } }
+      ? { ok: true, found: true, answers: { "제출시각": "2026-10-08T01:02:03.000Z", "이메일": "a@x.example", "성함": "홍길동", "GitHub 아이디": "octocat", "소속": ["동아리 B"], "학년": "2학년" } }
       : { ok: true });
     const google = fakeGoogle();
     await open({ config: (c) => { c.CLIENT_ID = "cid"; c.ENDPOINT = ENDPOINT; }, google });

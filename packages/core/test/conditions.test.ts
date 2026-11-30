@@ -65,23 +65,23 @@ describe("evaluateCondition: operators", () => {
   });
 
   it("domain_in matches a domain and the domains under it, ignoring case", () => {
-    expect(ok({ field: "email", domain_in: ["example.ac.kr", "gmail.com"] }, p)).toBe(true);
-    expect(ok({ field: "email", domain_in: ["gmail.com"] }, p)).toBe(false);
+    expect(ok({ field: "email", domain_in: ["example.ac.kr", "freemail.example"] }, p)).toBe(true);
+    expect(ok({ field: "email", domain_in: ["freemail.example"] }, p)).toBe(false);
     expect(ok({ field: "email", domain_in: ["example.com"] }, person({}, "Lee@Example.COM"))).toBe(true);
     expect(ok({ field: "email", domain_in: ["example.ac.kr"] }, person({}, "kim@cs.example.ac.kr"))).toBe(true);
     expect(ok({ field: "email", domain_in: ["EXAMPLE.ac.kr"] }, person({}, "kim@CS.Example.ac.kr"))).toBe(true);
     // A label boundary is needed: badexample.ac.kr is not under example.ac.kr.
-    expect(ok({ field: "email", domain_in: ["example.ac.kr"] }, person({}, "kim@badexample.ac.kr"))).toBe(false);
+    expect(ok({ field: "email", domain_in: ["example.ac.kr"] }, person({}, "kim@badexample.ac.kr"))).toBe(false); // brand-scan: allow (label boundary)
     expect(ok({ field: "email", domain_in: ["cs.example.ac.kr"] }, p)).toBe(false);
     expect(ok({ field: "학교", domain_in: ["example.ac.kr"] }, person({ 학교: "www.example.ac.kr" }))).toBe(true);
   });
 
   it("gives email and email_domain from the verified email, not from answers", () => {
-    const spoofed = person({ email: "admin@example.com", email_domain: "example.com" }, "kim@gmail.com");
-    expect(ok({ field: "email", eq: "kim@gmail.com" }, spoofed)).toBe(true);
-    expect(ok({ field: "email_domain", eq: "gmail.com" }, spoofed)).toBe(true);
+    const spoofed = person({ email: "admin@example.com", email_domain: "example.com" }, "kim@freemail.example");
+    expect(ok({ field: "email", eq: "kim@freemail.example" }, spoofed)).toBe(true);
+    expect(ok({ field: "email_domain", eq: "freemail.example" }, spoofed)).toBe(true);
     expect(ok({ field: "email_domain", in: ["example.com"] }, spoofed)).toBe(false);
-    expect(ok({ field: "email_domain", domain_in: ["GMAIL.com"] }, spoofed)).toBe(true);
+    expect(ok({ field: "email_domain", domain_in: ["FREEMAIL.example"] }, spoofed)).toBe(true);
   });
 
   it("reads hosted_domain from the ID token in lower case, with no answer when absent", () => {
@@ -127,7 +127,7 @@ describe("evaluateCondition: operators", () => {
   it("compares text with email_domain in lower case, as it reads the domain", () => {
     const p = person({}, "kim@Example.ac.kr");
     expect(ok({ field: "email_domain", eq: "Example.AC.kr" }, p)).toBe(true);
-    expect(ok({ field: "email_domain", in: ["gmail.com", "EXAMPLE.AC.KR"] }, p)).toBe(true);
+    expect(ok({ field: "email_domain", in: ["freemail.example", "EXAMPLE.AC.KR"] }, p)).toBe(true);
     expect(ok({ field: "email_domain", ne: "EXAMPLE.ac.kr" }, p)).toBe(false);
     expect(ok({ field: "email_domain", nin: ["Example.ac.kr"] }, p)).toBe(false);
   });
@@ -151,13 +151,13 @@ describe("evaluateCondition: multi answers", () => {
   });
 
   it("compares sizes and domains element by element, any one passing", () => {
-    const scores = person({ 점수: ["3", "8"], 메일: ["a@gmail.com", "b@Example.ac.kr"] });
+    const scores = person({ 점수: ["3", "8"], 메일: ["a@freemail.example", "b@Example.ac.kr"] });
     expect(ok({ field: "점수", gt: 5 }, scores)).toBe(true);
     expect(ok({ field: "점수", gt: 8 }, scores)).toBe(false);
     expect(ok({ field: "점수", lte: 3 }, scores)).toBe(true);
     expect(ok({ field: "점수", lt: 3 }, scores)).toBe(false);
     expect(ok({ field: "메일", domain_in: ["example.ac.kr"] }, scores)).toBe(true);
-    expect(ok({ field: "메일", domain_in: ["naver.com"] }, scores)).toBe(false);
+    expect(ok({ field: "메일", domain_in: ["othermail.example"] }, scores)).toBe(false);
   });
 
   it("leaves blank elements out, so an array of blanks is no answer", () => {

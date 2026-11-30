@@ -22,14 +22,14 @@ describe("roster", () => {
     const t = defaultTables();
     const assignment = table("assignment", [
       ["팀 번호", "이메일", "역할", "트랙"],
-      ["1", "alice@x.com", "조장", "해커톤"],
-      ["1", "ghost@x.com", "", "해커톤"],
-      ["2", "carol@x.com", "", "우주여행"],
-      ["2", "alice@x.com", "", "우주여행"],
+      ["1", "alice@x.example", "조장", "해커톤"],
+      ["1", "ghost@x.example", "", "해커톤"],
+      ["2", "carol@x.example", "", "우주여행"],
+      ["2", "alice@x.example", "", "우주여행"],
     ]);
     const githubIds = table("github_ids", [
       ["이메일 주소", "GitHub 아이디"],
-      ["alice@x.com", "not valid!"],
+      ["alice@x.example", "not valid!"],
     ]);
     const r = buildRoster(cfg, { participants: t.participants!, assignment, githubIds });
     const kinds = r.problems.map((p) => p.kind).sort();
@@ -37,13 +37,13 @@ describe("roster", () => {
       ["duplicate_assignment", "invalid_github_login", "leader_count", "missing_github_login", "not_in_participants_tab", "team_size", "team_size", "unassigned", "unknown_track"].sort(),
     );
     const text = JSON.stringify(r.problems);
-    expect(text).not.toContain("ghost@x.com");
-    expect(text).toContain("gh***@x.com");
+    expect(text).not.toContain("ghost@x.example");
+    expect(text).toContain("gh***@x.example");
   });
 
   it("names a missing column and lists the ones that exist", () => {
     const t = defaultTables();
-    const bad = table("assignment", [["팀", "이메일"], ["1", "alice@x.com"]]);
+    const bad = table("assignment", [["팀", "이메일"], ["1", "alice@x.example"]]);
     expect(() => buildRoster(cfg, { participants: t.participants!, assignment: bad })).toThrow(/no column "팀 번호".*Columns found: "팀", "이메일"/s);
   });
 });

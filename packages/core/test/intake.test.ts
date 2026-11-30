@@ -12,7 +12,7 @@ describe("checkApplicantEligibility", () => {
   ];
 
   it("returns the messages and indexes of every failed rule in order", () => {
-    expect(checkApplicantEligibility(rules, person({ "재학 상태": "휴학", 나이: 18 }, "kim@gmail.com"))).toEqual({
+    expect(checkApplicantEligibility(rules, person({ "재학 상태": "휴학", 나이: 18 }, "kim@freemail.example"))).toEqual({
       ok: false,
       messages: ["휴학생은 신청할 수 없습니다", "학교 메일로 신청해 주세요", "만 19세 이상만 신청할 수 있습니다"],
       failed: [0, 1, 2],
@@ -34,8 +34,8 @@ describe("checkFormat", () => {
     ["alnum", ["abc123", "A"], ["", "ab_c", "한글", "a b"]],
     [
       "email",
-      ["kim@example.com", "a.b+tag@cs.example.ac.kr", "x_y%z-1@a-b.co"],
-      ["", "kim", "kim@", "@example.com", "a@@example.com", ".kim@example.com", "kim.@example.com", "k..im@example.com", "kim@example", "kim@-example.com", "kim@example.c", "kim@example.c0m", "김@example.com", `${"a".repeat(65)}@example.com`, `a@${"b".repeat(64)}.com`],
+      ["kim@example.com", "a.b+tag@cs.example.ac.kr", "x_y%z-1@a-b.example"],
+      ["", "kim", "kim@", "@example.com", "a@@example.com", ".kim@example.com", "kim.@example.com", "k..im@example.com", "kim@example", "kim@-example.com", "kim@example.c", "kim@example.c0m", "김@example.com", `${"a".repeat(65)}@example.com`, `a@${"b".repeat(64)}.com`], // brand-scan: allow (malformed on purpose)
     ],
     [
       "url",

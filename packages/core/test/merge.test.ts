@@ -37,11 +37,11 @@ describe("merge: values and maps", () => {
 
 describe("merge: arrays without keys", () => {
   it("replaces with an array and appends with { append }", () => {
-    expect(merge({ intake: { identity: { email_domains: ["a.kr"] } } }, { intake: { identity: { email_domains: ["b.kr"] } } })).toEqual({
-      intake: { identity: { email_domains: ["b.kr"] } },
+    expect(merge({ intake: { identity: { email_domains: ["a.example"] } } }, { intake: { identity: { email_domains: ["b.example"] } } })).toEqual({
+      intake: { identity: { email_domains: ["b.example"] } },
     });
-    expect(merge({ intake: { identity: { email_domains: ["a.kr"] } } }, { intake: { identity: { email_domains: { append: ["b.kr"] } } } })).toEqual({
-      intake: { identity: { email_domains: ["a.kr", "b.kr"] } },
+    expect(merge({ intake: { identity: { email_domains: ["a.example"] } } }, { intake: { identity: { email_domains: { append: ["b.example"] } } } })).toEqual({
+      intake: { identity: { email_domains: ["a.example", "b.example"] } },
     });
     expect(merge({}, { intake: { eligibility: { append: [{ message: "m" }] } } })).toEqual({ intake: { eligibility: [{ message: "m" }] } });
   });

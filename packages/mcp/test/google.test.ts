@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { tableReader } from "../src/roster/sources.js";
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
-const sa = { type: "service_account", client_email: "reader@example-project.iam.gserviceaccount.com", private_key: privateKey.export({ type: "pkcs8", format: "pem" }).toString() };
+const sa = { type: "service_account", client_email: "reader@example-project.iam.example", private_key: privateKey.export({ type: "pkcs8", format: "pem" }).toString() };
 const ev = { dir: "/nowhere", cfg: { roster: { source: "google_sheets", spreadsheet_id: "sheet-1" } } } as never;
 
 afterEach(() => {

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Brand scan (SPEC 18.3, appendix F): organization traces in what the kit ships or copies into an event's folder.
-// Runs in CI and in `npm run release:check` (18.4 item 4). Exits 1 and lists file:line for each hit.
+// Runs in CI and in `npm run release:check` (18.4 item 4). Exits 1 and lists file:line for each hit. The test
+// folders are scanned too, so test data keeps to reserved names (0.3.0 release prep).
 //
 // It checks shapes, not a list of names: an email outside the example domains, a Google OAuth client ID, the ID
 // of a Google sheet, form, document or Drive folder, and the reference case's name and site address in runtime
@@ -19,10 +20,13 @@ const ls = (...patterns) => execFileSync('git', ['ls-files', '-z', '--', ...patt
 const RUNTIME = ['packages/*/src/**', 'packages/forms/site/**', 'packages/forms/apps-script/**'];
 /** Copied into an event's work folder or read as a template. Examples may name the reference case. */
 const TEMPLATES = ['config/**', 'examples/**'];
+/** Test data and fixtures: fake people get reserved names too (example.com, *.example, *.test), not real domains. */
+const TESTS = ['packages/*/test/**'];
 
 const EMAIL = /[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)/g;
-/** example.com and friends, *.example and example.<anything>, and service senders the code matches on. */
-const FAKE_DOMAIN = /^(?:[a-z0-9-]+\.)*example(?:\.[a-z.]+)?$|^(?:[a-z0-9-]+\.)*example$/i;
+/** example.com and friends, *.example and example.<anything>, the reserved *.test, *.invalid and *.localhost. */
+const FAKE_DOMAIN = /^(?:[a-z0-9-]+\.)*example(?:\.[a-z.]+)?$|^(?:[a-z0-9-]+\.)*(?:test|invalid|localhost)$/i;
+/** Service senders the code matches on. */
 const SERVICE_EMAIL = new Set(['noreply@github.com', 'noreply@anthropic.com']);
 const SHAPES = [
   ['Google OAuth client ID', /\b\d{6,}-[a-z0-9]{20,}\.apps\.googleusercontent\.com\b/],
@@ -49,11 +53,11 @@ function scan(files, shapes) {
 }
 // `endpoint` is an ordinary word in code, so only the reference case's own spelling and its site address count.
 scan(ls(...RUNTIME), [...SHAPES, ...REFERENCE]);
-scan(ls(...TEMPLATES), SHAPES);
+scan(ls(...TEMPLATES, ...TESTS), SHAPES);
 
 if (hits.length) {
   console.error(`brand scan: ${hits.length}건\n  ${hits.join('\n  ')}`);
   console.error('가짜 값(example.com 등)으로 바꿔 주세요. 꼭 필요한 줄이면 그 줄에 "brand-scan: allow"를 적습니다.');
   process.exit(1);
 }
-console.log(`brand scan: 통과 (${ls(...RUNTIME, ...TEMPLATES).length}개 파일)`);
+console.log(`brand scan: 통과 (${ls(...RUNTIME, ...TEMPLATES, ...TESTS).length}개 파일)`);

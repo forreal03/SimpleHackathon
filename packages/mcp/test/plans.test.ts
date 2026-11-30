@@ -53,7 +53,7 @@ describe("plan/apply engine", () => {
     const { ctx, tables, gh } = await makeCtx();
     const p = await plan(ctx, teamsPlan, {});
     gh.addUser("bob-new");
-    tables.github_ids!.rows.push({ "이메일 주소": "bob@x.com", "GitHub 아이디": "bob-new" });
+    tables.github_ids!.rows.push({ "이메일 주소": "bob@x.example", "GitHub 아이디": "bob-new" });
     await expect(applyPlan(ctx, teamsPlan, p.plan_id, p.confirm_code)).rejects.toThrow(/changed since this plan[\s\S]*bob-new/);
   });
 
@@ -73,7 +73,7 @@ describe("plan/apply engine", () => {
 
   it("refuses to plan while the roster has errors", async () => {
     const { ctx, tables } = await makeCtx();
-    tables.assignment!.rows.push({ "팀 번호": "3", 이메일: "nobody@x.com", 역할: "", 트랙: "해커톤" });
+    tables.assignment!.rows.push({ "팀 번호": "3", 이메일: "nobody@x.example", 역할: "", 트랙: "해커톤" });
     await expect(createPlan(ctx, teamsPlan, {})).rejects.toThrow(/roster has errors/);
   });
 
