@@ -23,16 +23,18 @@ divisions:
     name: 학생 인턴
     when: { field: 고용 형태, eq: 학생 인턴 }
     team_rule: all_members
+  # 마지막 부문은 조건 없이 두어 인턴부에 맞지 않는 팀을 모두 받습니다(V16).
   staff:
     name: 정직원
-    when: { field: 고용 형태, in: [정직원, 계약직] }
-    team_rule: any_member
+    when: {}
+    team_rule: all_members
 
 tracks:
   main:
     teams: ["01-12"]
     divisions: [intern, staff]
     division_mode: auto
+    division_as_of: submission  # 첫 최종 제출 때 부문을 고정합니다(팀 잠금 시각을 두지 않음)
     prizes:
       intern:
         - { place: 1, teams: 1, label: 인턴상 }

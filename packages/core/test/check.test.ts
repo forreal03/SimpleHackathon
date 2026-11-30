@@ -411,7 +411,7 @@ describe("V15: references", () => {
         k: { name: "K", team_rule: { at_least: 2 } },
         n: { name: "N", team_rule: "no_member" },
       },
-      tracks: { a: { divisions: ["s", "r", "k", "n"], division_as_of: "submission", prizes: { s: [{ place: 1, teams: 1 }] } } },
+      tracks: { a: { divisions: ["s", "n", "k", "r"], division_as_of: "submission", prizes: { s: [{ place: 1, teams: 1 }] } } },
       intake: { eligibility: [{ when: { field: "성함", exists: true }, message: "이름을 적어 주세요" }] },
       scoring: { overrides: [{ when: { track: "a", division: "s" }, precision: 1 }] },
     };
@@ -460,9 +460,98 @@ describe("V15: references", () => {
     expect(only("V15", run(over))).toEqual([["warning", "scoring.overrides[0].when", expect.stringContaining("어느 팀에도 쓰이지 않습니다")]]);
   });
 
-  it("warns that email addresses in a condition become public", () => {
-    const over = { intake: { eligibility: [{ when: { any: [{ field: "email", in: ["a@x.com", "b@y.com"] }, { field: "email", domain_in: ["example.com"] }] }, message: "m" }] } };
-    expect(only("V15", run(over))).toEqual([["warning", "intake.eligibility[0].when.any[0]", expect.stringContaining("공개되는 event.json에 그대로 실립니다")]]);
+});
+
+describe("V16: team rules and divisions", () => {
+  const field = (key: string, type: string, extra = {}) => ({ key, type, ...extra });
+
+  it("refuses pick on a question that is not single, number or date, and warns about at_least over the team size", () => {
+    const over = {
+      intake: { fields: [{ key: "성함", type: "text", roster: "name" }, field("학년", "single", { options: ["1", "2"] }), field("메모", "textarea")] },
+      divisions: {
+        a: { name: "A", team_rule: { pick: { by: "학년", order: "max" } } },
+        b: { name: "B", team_rule: { pick: { by: "메모", order: "max" } } },
+        c: { name: "C", team_rule: { pick: { by: "없음", order: "min" } } },
+        d: { name: "D", team_rule: { at_least: 11 } },
+      },
+    };
+    expect(only("V16", run(over))).toEqual([
+      ["error", "divisions.b.team_rule", '팀 정량자가 올바르지 않습니다: pick.by "메모"는 single, number, date 형식의 질문이어야 합니다.'],
+      ["error", "divisions.c.team_rule", '팀 정량자가 올바르지 않습니다: pick.by "없음"는 single, number, date 형식의 질문이어야 합니다.'],
+      ["warning", "divisions.d.team_rule", "팀원이 최대 10명이라 11명 이상은 만족할 수 없습니다."],
+    ]);
+  });
+
+  it("warns when the last division of a track does not take every team", () => {
+    const tracks = (divisions: string[], unit = "team") => ({ tracks: { a: { divisions, division_as_of: "application", unit } } });
+    const divisions = {
+      s: { name: "S", when: { field: "성함", exists: true } },
+      open: { name: "O", when: { all: [] } },
+      lead: { name: "L", team_rule: "leader" },
+      few: { name: "F", team_rule: { at_most: 9 } },
+      all: { name: "A", team_rule: { at_most: 10 } },
+      one: { name: "1", team_rule: { at_least: 1 } },
+    };
+    const warned = (list: string[], unit?: string) => only("V16", run({ divisions, ...tracks(list, unit) })).length > 0;
+    expect(warned(["s"])).toBe(true);
+    expect(warned(["s", "open"])).toBe(false);
+    expect(warned(["lead"])).toBe(true);
+    expect(warned(["few"])).toBe(true);
+    expect(warned(["all"])).toBe(false);
+    expect(warned(["one"])).toBe(false);
+    expect(warned(["lead"], "individual")).toBe(false);
+  });
+
+  it("notes a track that fixes divisions at team_lock without a team lock time", () => {
+    const over = { divisions: { g: { name: "G" } }, tracks: { a: { divisions: ["g"] } } };
+    expect(only("V16", run(over))).toEqual([["info", "tracks.a.division_as_of", "팀 잠금 시각이 없어 운영진이 팀을 잠글 때 부문을 고정합니다."]]);
+  });
+});
+
+describe("V21: unique identifiers", () => {
+  it("refuses resident registration numbers by word, key or mask, and warns about other identifiers", () => {
+    const q = (key: string, extra = {}) => ({ key, type: "text", ...extra });
+    const over = {
+      intake: {
+        fields: [
+          { key: "성함", type: "text", roster: "name" },
+          q("주민 등록 번호"),
+          q("user_rrn"),
+          q("생년월일", { placeholder: "900101-1******" }),
+          q("신분증", { label: "Jumin no." }),
+          q("여권", { label: "여권 번호" }),
+          q("학번", { placeholder: "20231234" }),
+        ],
+      },
+    };
+    expect(only("V21", run(over)).map(([severity, path]) => [severity, path])).toEqual([
+      ["error", "intake.fields[1]"],
+      ["error", "intake.fields[2]"],
+      ["error", "intake.fields[3]"],
+      ["error", "intake.fields[4]"],
+      ["warning", "intake.fields[5]"],
+    ]);
+    expect(only("V21", run(over))[0]![2]).toMatch(/^주민등록번호를 받는 것으로 보이는 질문입니다\(질문 "주민 등록 번호"\)\. 법령 근거 없이/);
+  });
+});
+
+describe("V23: the public event.json", () => {
+  it("refuses email and secret shapes anywhere in event.json except the public contact, without echoing them", () => {
+    const token = `ghp_${"a".repeat(30)}`;
+    const over = {
+      site: { tagline: "문의: someone@example.com", contact: { email: "staff@example.com" } },
+      intake: { eligibility: [{ when: { field: "email", in: ["kim@example.com"] }, message: token }] },
+      tracks: { a: { prizes: { "x@example.com": [{ place: 1, teams: 1 }] } } },
+    };
+    const v23 = only("V23", run(over));
+    expect(v23.map(([severity, path]) => [severity, path])).toEqual([
+      ["error", "event.json:site.tagline"],
+      ["error", "event.json:tracks.a.prizes.x@example.com"],
+      ["error", "event.json:intake.eligibility[0].when.in[0]"],
+      ["error", "event.json:intake.eligibility[0].message"],
+    ]);
+    expect(v23[3]![2]).toBe("공개 파일(event.json)에 비밀 모양 문자열이 있습니다(intake.eligibility[0].message). 공개 문의처는 site.contact에만 적어 주세요.");
+    expect(JSON.stringify(v23)).not.toMatch(/someone@|kim@|ghp_a/);
   });
 });
 

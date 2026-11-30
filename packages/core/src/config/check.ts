@@ -1,11 +1,11 @@
-// Validation rules V1–V15 and V24 (design doc 10.2). V13 (extends) is reported while loading, V9 by the server.
+// Validation rules V1–V16, V21, V23 and V24 (design doc 10.2). V13 (extends) is reported while loading, V9 by the server.
 import YAML from "yaml";
 import { addonEnabled, findAddon, listAddons } from "../addons/registry.js";
-import { compileScoring, toCriteria } from "../build/event-json.js";
+import { buildEventJson, compileScoring, toCriteria } from "../build/event-json.js";
 import { compileFormula } from "../formula/parse.js";
 import { isName } from "../runtime/formula/ast.js";
 import { maxTotal, overrideApplies, scoringVariables } from "../runtime/scoring.js";
-import type { Cond } from "../runtime/types.js";
+import type { Cond, TeamRule } from "../runtime/types.js";
 import { roundHalfAway } from "../runtime/util.js";
 import { displayPath, loadConfig, type LoadOptions, type SourceFile } from "./load.js";
 import { checkLockedKeys, type ConfigLayer } from "./locked.js";
@@ -45,6 +45,9 @@ export function checkConfig(resolved: ResolvedConfig, ctx: CheckContext): Diagno
     ...checkLocked(resolved, ctx.files),
     ...checkAddons(resolved),
     ...checkReferences(resolved),
+    ...checkDivisionRules(resolved),
+    ...checkIdentifiers(resolved),
+    ...checkPublic(resolved),
   ];
 }
 
@@ -64,6 +67,7 @@ export function checkFile(file: string, options: LoadOptions = {}): CheckedFile 
 
 const error = (id: string, path: string, message: string): Diagnostic => ({ id, severity: "error", path, message });
 const warning = (id: string, path: string, message: string): Diagnostic => ({ id, severity: "warning", path, message });
+const info = (id: string, path: string, message: string): Diagnostic => ({ id, severity: "info", path, message });
 
 // ── V1: times ────────────────────────────────────────────────────────────────────────────────
 
@@ -481,8 +485,8 @@ function checkAddons(c: ResolvedConfig): Diagnostic[] {
  * V15: tracks open defined divisions (and per-division prize tables name them), overrides name
  * defined tracks and divisions (and are warned about when they match no track × division),
  * conditions read question keys or email / email_domain / hosted_domain (verified.<key> needs
- * intake.proofs, not declarable yet). Email addresses in a condition are warned about: event.json is
- * public. V24: `matches` conditions and question `pattern` / `regex` keys are errors.
+ * intake.proofs, not declarable yet). Email addresses in a condition are V23 errors (event.json is
+ * public). V24: `matches` conditions and question `pattern` / `regex` keys are errors.
  */
 function checkReferences(c: ResolvedConfig): Diagnostic[] {
   const out: Diagnostic[] = [];
@@ -519,9 +523,6 @@ function checkReferences(c: ResolvedConfig): Diagnostic[] {
     } else if (!fields.has(cond.field)) {
       out.push(error("V15", `${at}.field`, `조건이 읽는 질문 "${cond.field}"가 intake.fields에 없습니다. 질문 key나 email, email_domain, hosted_domain을 적어 주세요.`));
     }
-    if (cond.field === "email" && [cond.eq, cond.ne, cond.in, cond.nin].some((v) => v !== undefined)) {
-      out.push(warning("V15", at, "조건에 적은 메일 주소는 공개되는 event.json에 그대로 실립니다. 사전 등록자처럼 개인 메일 명단은 조건 대신 시트 같은 비공개 명단으로 확인하세요."));
-    }
     if (Object.hasOwn(cond, "matches")) out.push(error("V24", `${at}.matches`, MATCHES_REMOVED));
   };
   for (const [id, d] of Object.entries(c.divisions)) walk(d.when, `divisions.${id}.when`);
@@ -537,3 +538,104 @@ function checkReferences(c: ResolvedConfig): Diagnostic[] {
 /** V24 for a `matches` condition, with what to write instead (design doc 10.2). */
 const MATCHES_REMOVED =
   "정규식 조건(matches)은 v0.5에서 없앴습니다. 형식 검사는 질문의 format(digits, alnum, email, url, github_login)과 길이 제한으로 하세요. 예: { field: student_id, matches: '^\\d{8}$' } 대신 질문 student_id에 format: digits를 적습니다.";
+
+// ── V16, V21, V23 ────────────────────────────────────────────────────────────────────────────
+
+/** Team size bounds until tracks can set team_size (design doc 7.4, D57). */
+const TEAM_SIZE = { min: 1, max: 10 } as const;
+
+/**
+ * V16: pick reads a single, number or date question; at_least cannot exceed the team size; the last
+ * division of a track takes every team; a track fixing divisions at team_lock has a time for it.
+ */
+function checkDivisionRules(c: ResolvedConfig): Diagnostic[] {
+  const out: Diagnostic[] = [];
+  for (const [id, d] of Object.entries(c.divisions)) {
+    const rule = d.team_rule;
+    const at = `divisions.${id}.team_rule`;
+    if (typeof rule === "string") continue;
+    if ("pick" in rule) {
+      const field = c.intake.fields.find((f) => f.key === rule.pick.by);
+      if (!field || !["single", "number", "date"].includes(field.type)) {
+        out.push(error("V16", at, `팀 정량자가 올바르지 않습니다: pick.by "${rule.pick.by}"는 single, number, date 형식의 질문이어야 합니다.`));
+      }
+    }
+    if ("at_least" in rule && rule.at_least > TEAM_SIZE.max) {
+      out.push(warning("V16", at, `팀원이 최대 ${TEAM_SIZE.max}명이라 ${rule.at_least}명 이상은 만족할 수 없습니다.`));
+    }
+  }
+  for (const [id, t] of Object.entries(c.tracks)) {
+    const last = t.divisions[t.divisions.length - 1];
+    if (last === undefined) continue;
+    if (t.division_as_of === "team_lock") out.push(info("V16", `tracks.${id}.division_as_of`, "팀 잠금 시각이 없어 운영진이 팀을 잠글 때 부문을 고정합니다."));
+    const def = Object.hasOwn(c.divisions, last) ? c.divisions[last] : undefined;
+    if (def && !takesEveryTeam(def.when, def.team_rule, t.unit === "individual")) {
+      out.push(warning("V16", `tracks.${id}.divisions`, "어느 부문에도 들어가지 못하는 팀이 생길 수 있습니다. 마지막 부문을 when: {}, team_rule: all_members로 두면 모든 팀이 들어갑니다."));
+    }
+  }
+  return out;
+}
+
+/** True for every team of 1 to 10 members: no condition, and a rule that a full pass always meets (design doc 10.2). */
+function takesEveryTeam(when: Cond, rule: TeamRule, individual: boolean): boolean {
+  const open = Object.keys(when).length === 0 || ("all" in when && when.all.length === 0);
+  if (!open || individual) return open;
+  if (typeof rule === "string") return ["all_members", "any_member", "majority"].includes(rule);
+  return "ratio" in rule || ("at_least" in rule && rule.at_least <= TEAM_SIZE.min) || ("at_most" in rule && rule.at_most >= TEAM_SIZE.max);
+}
+
+const RRN_WORDS = ["주민등록", "주민번호", "주민앞자리", "주민뒷자리", "residentregistration", "jumin"];
+const RRN_MASKS = [/[0-9#*xX○]{6}-[0-9#*xX○]{7}/, /-[1-4][#*xX○]{6}/];
+const OTHER_ID_WORDS = ["외국인등록", "여권번호", "운전면허번호", "passport"];
+
+/** V21: questions that look like they ask for a resident registration number, or another unique identifier (design doc 10.3). */
+function checkIdentifiers(c: ResolvedConfig): Diagnostic[] {
+  const out: Diagnostic[] = [];
+  c.intake.fields.forEach((f, i) => {
+    const raw = [f.key, f.label, f.placeholder, f.section, ...(f.options ?? [])].filter((x): x is string => typeof x === "string").join("\n");
+    const clean = raw.toLowerCase().replace(/[\s\-_·./]/g, "");
+    const words = f.key.toLowerCase().split(/[^a-z0-9]/);
+    const at = `intake.fields[${i}]`;
+    if (RRN_WORDS.some((w) => clean.includes(w)) || words.includes("rrn") || RRN_MASKS.some((re) => re.test(raw))) {
+      out.push(error("V21", at, `주민등록번호를 받는 것으로 보이는 질문입니다(질문 "${f.key}"). 법령 근거 없이 주민등록번호를 받을 수 없습니다(개인정보 보호법 제24조의2). 질문을 지우고, 나이가 필요하면 연령대를, 본인 확인은 Google 로그인을 쓰세요.`));
+    } else if (OTHER_ID_WORDS.some((w) => clean.includes(w))) {
+      out.push(warning("V21", at, `고유식별정보를 받는 것으로 보이는 질문입니다(질문 "${f.key}"). 별도 동의와 법적 근거가 필요합니다(개인정보 보호법 제24조). 꼭 필요한지 확인해 주세요.`));
+    }
+  });
+  return out;
+}
+
+/** An email address somewhere in a string: one local character, "@", a label, ".", a character (design doc 10.3). */
+const EMAIL_SHAPE = /[A-Za-z0-9._%+-]@[A-Za-z0-9-]+\.[A-Za-z0-9-]/;
+/** The public contact; the only place event.json may hold an email (org.contact and privacy.contact in config v2). */
+const PUBLIC_CONTACT = "site.contact";
+
+/**
+ * V23: every string value and map key of the public event.json, scanned for secret and email shapes.
+ * Skipped when event.json cannot be built because of other errors. Values are never echoed.
+ */
+function checkPublic(c: ResolvedConfig): Diagnostic[] {
+  let json: unknown;
+  try {
+    json = buildEventJson(c);
+  } catch {
+    return [];
+  }
+  const out: Diagnostic[] = [];
+  const scan = (text: string, path: string): void => {
+    const what = SECRETS.some(({ re }) => re.test(text)) ? "비밀" : EMAIL_SHAPE.test(text) && path !== PUBLIC_CONTACT && !path.startsWith(`${PUBLIC_CONTACT}.`) ? "이메일" : null;
+    if (what) out.push(error("V23", `event.json:${path}`, `공개 파일(event.json)에 ${what} 모양 문자열이 있습니다(${path}). 공개 문의처는 site.contact에만 적어 주세요.`));
+  };
+  const walk = (value: unknown, path: string): void => {
+    if (typeof value === "string") return scan(value, path);
+    if (Array.isArray(value)) return value.forEach((v, i) => walk(v, `${path}[${i}]`));
+    if (typeof value !== "object" || value === null) return;
+    for (const [k, v] of Object.entries(value)) {
+      const at = path === "" ? k : `${path}.${k}`;
+      scan(k, at);
+      walk(v, at);
+    }
+  };
+  walk(json, "");
+  return out;
+}

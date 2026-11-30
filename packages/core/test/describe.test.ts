@@ -42,7 +42,7 @@ describe("describeEvent", () => {
     expect(main.division_mode).toBe("auto");
     expect(main.divisions.map((d) => [d.id, d.team_rule])).toEqual([
       ["intern", "all_members"],
-      ["staff", "any_member"],
+      ["staff", "all_members"],
     ]);
     expect(main.places.map((p) => [p.division, p.method, p.tie_break])).toEqual([
       ["intern", "weighted_sum", ["crit.idea", "judge"]],

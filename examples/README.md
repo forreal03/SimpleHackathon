@@ -5,7 +5,7 @@
 | 예제 | 구조 |
 | --- | --- |
 | [`reference-2track`](reference-2track) | reference case(ENDPoinT 2026)와 같은 구조. `preset:standard-2track` + `preset:university-students` → `profiles/example-univ.yaml` → `events/example-2027/event.yaml`. 두 트랙, 인기투표, 점수식 `0.85 * judge + if(avg_votes > 0, 15 * sqrt(min(1, votes / (2 * avg_votes))), 0)` |
-| [`company-internal`](company-internal) | 사내 해커톤. `preset:single-track` + `preset:company-internal` → `profiles/example-corp.yaml` → `events/corp-hack-2027/event.yaml`. 트랙 하나, 부문 둘(학생 인턴 / 정직원, 자동 판정), GitHub·인기투표 없이 가중합 기본 점수 |
+| [`company-internal`](company-internal) | 사내 해커톤. `preset:single-track` + `preset:company-internal` → `profiles/example-corp.yaml` → `events/corp-hack-2027/event.yaml`. 트랙 하나, 부문 둘(학생 인턴 / 정직원, 자동 판정, 첫 최종 제출 때 고정), GitHub·인기투표 없이 가중합 기본 점수 |
 
 저장소 루트에서 빌드한 뒤 검사하고 `event.json`을 만듭니다.
 
