@@ -349,3 +349,53 @@ describe("prizes (SPEC 7.4, design doc 6.4–6.6)", () => {
     ]);
   });
 });
+
+describe("computeResults: input, row and panel warnings (design doc 4.3, 4.6, 6.1, 6.8)", () => {
+  const DIV = {
+    ...STAGED,
+    scoring: { criteria: [{ key: "x", name: "X", max: 10 }], tie_break: [], rank_groups: ["track", "division"] },
+    bonuses: {},
+    tracks: { a: { name: "A", teams: ["01-05"], order: 1, divisions: ["s", "g"] } },
+    divisions: { s: { name: "학생", when: { field: "소속", eq: "학생" } }, g: { name: "일반" } },
+    prizes: [{ id: "best", scope: { track: "a" }, method: "rank" }],
+  };
+  const sheet = (judge: string, t: string, x: number): ResultsSheet => ({ judge, team: t, scores: { x } });
+
+  it("blocks a team without a division, leaves it out of division ranks, and keeps it for the track's prize", () => {
+    const r = computeResults(resolve({}, DIV), { teams: [team("01", { division: "s" }), team("02", { division: null })], sheets: [sheet("j1", "01", 5), sheet("j1", "02", 9)] });
+    expect(r.blocking.map((b) => [b.code, b.team])).toEqual([["DIVISION_MISSING", "02"]]);
+    expect(r.final.find((t) => t.id === "02")).toMatchObject({ rank: null, excluded: "DIVISION_MISSING" });
+    expect(r.final.find((t) => t.id === "01")).toMatchObject({ rank: 1, excluded: null });
+    expect(r.prizes.find((p) => p.id === "best")!.awards.map((a) => a.team)).toEqual(["02"]); // a <track> pool keeps it
+    expect(r.publishable).toBe(false);
+  });
+
+  it("leaves out a team of an unknown track and treats an unknown division as none", () => {
+    const r = computeResults(resolve({}, DIV), { teams: [team("01", { division: "s" }), team("03", { track: "zz" }), team("04", { division: "nope" })], sheets: [sheet("j1", "01", 5), sheet("j1", "03", 5), sheet("j1", "04", 5)] });
+    expect(r.final.map((t) => t.id).sort()).toEqual(["01", "04"]);
+    expect(r.warnings.map((w) => [w.code, w.team]).filter(([c]) => c !== "UNSCORED")).toEqual(
+      expect.arrayContaining([["TEAM_UNKNOWN_TRACK", "03"], ["DIVISION_INVALID", "04"], ["DIVISION_MISSING", "04"]]),
+    );
+  });
+
+  it("names sheets it cannot count: unknown stage, unknown team, a team that did not advance, an unknown criterion", () => {
+    const sheets = [...SHEETS, { stage: "nope", judge: "j1", team: "01", scores: {} }, paper("j1", "99", 1, 5), pitch("j1", "04", 5, 5), { stage: "pitch", judge: "j2", team: "02", scores: { tech: 7, product: 7, luck: 3 } }];
+    const r = computeResults(resolve(), { teams: TEAMS, sheets });
+    expect(r.warnings.filter((w) => w.code.startsWith("ROW_")).map((w) => [w.code, w.team, w.judge])).toEqual([
+      ["ROW_UNKNOWN_STAGE", "01", "j1"],
+      ["ROW_UNKNOWN_TEAM", "99", "j1"],
+      ["ROW_NOT_ENTRANT", "04", "j1"],
+      ["ROW_UNKNOWN_CRITERION", "02", "j2"],
+    ]);
+    expect(r.problems).toEqual([]);
+  });
+
+  it("warns when fewer judges than judges_per_project were counted, and when a full panel makes normalizing moot", () => {
+    const config = resolve({ scoring: { stages: [{ id: "paper", rubric: "paper", advance: { top_n: 2 }, judges_per_project: 2, normalize: { method: "zscore", min_entries: 2 } }, { id: "pitch", rubric: "pitch" }] } });
+    const r = computeResults(config, { teams: TEAMS, sheets: SHEETS.filter((s) => !(s.stage === "paper" && s.team === "04" && s.judge === "j2")) });
+    expect(r.warnings.filter((w) => w.code === "FEWER_JUDGES").map((w) => w.message)).toEqual(["팀 04은 심사위원 2명 기준인데 1명만 집계되었습니다."]);
+    expect(r.warnings.filter((w) => w.code === "NORMALIZE_FULL_PANEL")).toEqual([]);
+    const full = computeResults(config, { teams: TEAMS, sheets: SHEETS });
+    expect(full.warnings.filter((w) => w.code === "NORMALIZE_FULL_PANEL").map((w) => w.stage)).toEqual(["paper"]);
+  });
+});

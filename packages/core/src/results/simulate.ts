@@ -34,19 +34,15 @@ export interface SimulationResult {
 }
 
 /**
- * Scores, ranks and prizes of `sample` under `resolved`. Teams whose track the config does not have, or whose
- * division is not one of the track's, are left out with a problem, as are sheets of teams not in the sample.
+ * Scores, ranks and prizes of `sample` under `resolved`. A team given twice and sheets of teams not in the sample
+ * are left out with a problem; unknown tracks and divisions are the engine's input warnings (design doc 6.8).
  */
 export function simulateResults(resolved: ResolvedConfig, sample: SimulationSample): SimulationResult {
   const problems: string[] = [];
   const teams: ResultsTeam[] = [];
   const seen = new Set<string>();
   for (const team of sample.teams) {
-    const track = Object.hasOwn(resolved.tracks, team.track) ? resolved.tracks[team.track] : undefined;
     if (seen.has(team.id)) problems.push(`팀 ${team.id}이(가) 두 번 있어 뒤의 것을 뺐습니다.`);
-    else if (!track) problems.push(`팀 ${team.id}의 트랙 ${team.track}이(가) 설정에 없어 뺐습니다.`);
-    else if (team.division !== null && !track.divisions.includes(team.division)) problems.push(`팀 ${team.id}의 부문 ${team.division}이(가) 트랙 ${team.track}에 없어 뺐습니다.`);
-    else if (team.division === null && track.divisions.length > 0) problems.push(`팀 ${team.id}은(는) 부문이 있는 트랙 ${team.track}에 있는데 부문이 없어 뺐습니다.`);
     else {
       teams.push({ id: team.id, track: team.track, division: team.division, ...(team.submitted !== undefined ? { submitted: team.submitted } : {}), ...(team.members ? { members: team.members } : {}), ...(team.opt_ins ? { opt_ins: team.opt_ins } : {}) });
       seen.add(team.id);

@@ -35,16 +35,17 @@ describe("simulateResults", () => {
   it("leaves out teams and sheets the config cannot place, and says why", () => {
     const result = simulateResults(config, {
       teams: [...sample.teams, { id: "99", track: "nope", division: null }, { id: "03", track: "hackathon", division: null }, { id: "98", track: "hackathon", division: "student" }],
-      sheets: [...sample.sheets, { judge: "j1", team: "77", scores: {} }],
+      sheets: [...sample.sheets, { judge: "j1", team: "77", scores: {} }, { judge: "j1", team: "01", scores: { nope: 3 } }],
       votes: sample.votes,
     });
-    expect(result.problems).toEqual([
-      "팀 99의 트랙 nope이(가) 설정에 없어 뺐습니다.",
-      "팀 03이(가) 두 번 있어 뒤의 것을 뺐습니다.",
-      "팀 98의 부문 student이(가) 트랙 hackathon에 없어 뺐습니다.",
-      "팀 77의 채점표는 그 팀이 표본에 없어 뺐습니다.",
-    ]);
-    expect(result.teams).toHaveLength(20);
+    expect(result.problems).toEqual(["팀 03이(가) 두 번 있어 뒤의 것을 뺐습니다.", "팀 77의 채점표는 그 팀이 표본에 없어 뺐습니다."]);
+    // The engine's input warnings (design doc 6.8): an unknown track leaves the team out, an unknown division is none.
+    const codes = result.warnings.map((w) => [w.code, w.team]);
+    expect(codes).toContainEqual(["TEAM_UNKNOWN_TRACK", "99"]);
+    expect(codes).toContainEqual(["DIVISION_INVALID", "98"]);
+    expect(codes).toContainEqual(["ROW_UNKNOWN_CRITERION", "01"]);
+    expect(result.teams.map((t) => t.id)).toContain("98");
+    expect(result.teams).toHaveLength(21);
   });
 
   it("does not use votes while popular_vote is off", () => {

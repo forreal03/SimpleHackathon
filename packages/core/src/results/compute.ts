@@ -28,6 +28,8 @@ export interface StagePlan {
   rubricOf: (team: TeamRef) => string;
   gateRule: GateRule | null;
   normalize: { method: "none" | "zscore" | "minmax"; minEntries: number };
+  /** Judges each team should have (FEWER_JUDGES when fewer are counted and there are no assignments). */
+  judgesPerProject?: number;
   advance: { top_n?: number; top_percent?: number; min_score?: number; per: RankGroupKey[] } | null;
   /** The base rubric's score criteria (for `<stage>.crit.*` variables). */
   criteria: Criterion[];
@@ -191,6 +193,7 @@ export function compilePlan(resolved: ResolvedConfig): { plan: ScoringPlan; erro
       },
       gateRule: st.gate_rule ?? (anyGate ? "majority" : null),
       normalize: { method: st.normalize.method, minEntries: st.normalize.min_entries },
+      ...(st.judges_per_project !== undefined ? { judgesPerProject: st.judges_per_project } : {}),
       advance: i === last ? null : st.advance ? { ...st.advance, per: [...st.advance.per] } : null,
       criteria: base.criteria,
       variables: allowed,
@@ -229,7 +232,7 @@ export interface ResultsInput {
   decisions?: readonly ResultsDecision[];
 }
 
-export type TeamStatus = "EXCLUDED" | "NOT_SUBMITTED" | "GATE_FAILED" | "UNSCORED";
+export type TeamStatus = "EXCLUDED" | "NOT_SUBMITTED" | "GATE_FAILED" | "UNSCORED" | "DIVISION_MISSING";
 
 export interface GateResult {
   judged: boolean;
@@ -274,12 +277,13 @@ export interface ResultsWarning {
   code: string;
   severity: "warning" | "info";
   team?: string;
+  judge?: string;
   prize?: string;
   stage?: string;
   message: string;
 }
 
-export type BlockingCode = "UNRESOLVED_TIE" | "UNSCORED" | "MANUAL_PRIZE_PENDING" | "PRIZE_UNFILLED" | "VOTES_MISSING";
+export type BlockingCode = "UNRESOLVED_TIE" | "UNSCORED" | "MANUAL_PRIZE_PENDING" | "PRIZE_UNFILLED" | "VOTES_MISSING" | "DIVISION_MISSING";
 export interface Blocking {
   code: BlockingCode;
   team?: string;
@@ -331,7 +335,30 @@ export function computeResults(resolved: ResolvedConfig, input: ResultsInput): R
   const decisions = input.decisions ?? [];
   const excludedAll = new Set(decisions.filter((d) => d.kind === "exclude" && d.scope === "all").map((d) => (d as { team: string }).team));
   const excludedPrizes = new Set(decisions.filter((d) => d.kind === "exclude" && d.scope === "prizes").map((d) => (d as { team: string }).team));
-  const known = new Set(input.teams.map((t) => t.id));
+  // Input checks (design doc 6.8): a team of an unknown track is left out, an unknown division becomes none, and a
+  // team without a division in a track that has divisions blocks publishing (DIVISION_MISSING, D78).
+  const missingDivision = new Set<string>();
+  const teams: ResultsTeam[] = [];
+  for (const t0 of input.teams) {
+    const track = Object.hasOwn(resolved.tracks, t0.track) ? resolved.tracks[t0.track]! : null;
+    if (!track) {
+      out.warnings.push({ code: "TEAM_UNKNOWN_TRACK", severity: "warning", team: t0.id, message: `팀 ${t0.id}의 트랙 "${t0.track}"가 설정에 없어 결과에서 뺐습니다.` });
+      continue;
+    }
+    let t = t0;
+    if (t.division !== null && !track.divisions.includes(t.division)) {
+      out.warnings.push({ code: "DIVISION_INVALID", severity: "warning", team: t.id, message: `팀 ${t.id}의 부문 "${t.division}"가 트랙에서 열리지 않아 부문 없음으로 봤습니다.` });
+      t = { ...t, division: null };
+    }
+    if (t.division === null && track.divisions.length > 0) {
+      const message = `팀 ${t.id}의 부문이 정해지지 않았습니다. 부문을 정하기 전에는 결과를 공개할 수 없습니다.`;
+      out.warnings.push({ code: "DIVISION_MISSING", severity: "warning", team: t.id, message });
+      out.blocking.push({ code: "DIVISION_MISSING", team: t.id, message });
+      missingDivision.add(t.id);
+    }
+    teams.push(t);
+  }
+  const known = new Set(teams.map((t) => t.id));
   for (const d of decisions) {
     if (d.kind === "exclude") {
       if (known.has(d.team)) out.decisions.applied.push(d);
@@ -343,17 +370,22 @@ export function computeResults(resolved: ResolvedConfig, input: ResultsInput): R
   const submitOn = resolved.modules.submit;
   const leftOut: FinalTeamResult[] = [];
   let entrants: ResultsTeam[] = [];
-  for (const t of input.teams) {
+  for (const t of teams) {
     const status: TeamStatus | null = excludedAll.has(t.id) ? "EXCLUDED" : submitOn && t.submitted === false ? "NOT_SUBMITTED" : null;
     if (status === "NOT_SUBMITTED") out.warnings.push({ code: "NOT_SUBMITTED", severity: "info", team: t.id, message: `팀 ${t.id}은 최종 제출이 없어 결과 계산에서 뺐습니다.` });
     if (status) leftOut.push(emptyFinal(t, status, plan));
     else entrants.push(t);
   }
-  const membersOf = new Map(input.teams.map((t) => [t.id, t.members ?? null]));
+  const membersOf = new Map(teams.map((t) => [t.id, t.members ?? null]));
   const stageIds = plan.stages.map((p) => p.id);
   const defaultStage = stageIds[stageIds.length - 1]!;
+  // Sheets the stage cannot count (design doc 4.3, ROW_*). Assignments and epochs (ROW_UNASSIGNED, ROW_STALE)
+  // come with the judging sheet (M4); the sample has neither.
+  const rowWarning = (code: string, sheet: ResultsSheet, why: string) =>
+    out.warnings.push({ code, severity: "warning", team: sheet.team, judge: sheet.judge, ...(sheet.stage ? { stage: sheet.stage } : {}), message: `원점수 행을 집계에서 뺐습니다: ${why}.` });
   for (const sheet of input.sheets) {
-    if (sheet.stage !== undefined && !stageIds.includes(sheet.stage)) out.problems.push(`채점표(심사위원 ${sheet.judge}, 팀 ${sheet.team})의 단계 ${sheet.stage}가 설정에 없어 뺐습니다.`);
+    if (sheet.stage !== undefined && !stageIds.includes(sheet.stage)) rowWarning("ROW_UNKNOWN_STAGE", sheet, `단계 ${sheet.stage}가 설정에 없습니다`);
+    else if (!known.has(sheet.team) && !input.teams.some((t) => t.id === sheet.team)) rowWarning("ROW_UNKNOWN_TEAM", sheet, `팀 ${sheet.team}이 입력 팀이 아닙니다`);
   }
 
   const earlier: Map<string, Record<string, number>> = new Map();
@@ -364,7 +396,18 @@ export function computeResults(resolved: ResolvedConfig, input: ResultsInput): R
   plan.stages.forEach((st, i) => {
     const isLast = i === plan.stages.length - 1;
     const ids = new Set(entrants.map((t) => t.id));
-    const sheets = input.sheets.filter((s) => (s.stage ?? defaultStage) === st.id && ids.has(s.team)).map((s) => scaled(st, entrants, s));
+    const entrantById = new Map(entrants.map((t) => [t.id, t]));
+    const mine = input.sheets.filter((s) => (s.stage ?? defaultStage) === st.id && known.has(s.team) && !excludedAll.has(s.team));
+    for (const s of mine) {
+      const team = entrantById.get(s.team);
+      if (!team) {
+        if (!leftOut.some((l) => l.id === s.team)) rowWarning("ROW_NOT_ENTRANT", s, `팀 ${s.team}은 ${st.id} 단계의 참가 팀이 아닙니다`);
+        continue;
+      }
+      const leaves = new Set(allNodes(criteriaFor(st.scoring, team)).filter((c) => !c.children?.length).map((c) => c.key));
+      for (const key of Object.keys(s.scores)) if (!leaves.has(key) && !(st.gates[st.rubricOf(team)] ?? []).includes(key)) rowWarning("ROW_UNKNOWN_CRITERION", s, `"${key}"은 팀 ${s.team}의 루브릭에 없는 기준입니다`);
+    }
+    const sheets = mine.filter((s) => ids.has(s.team)).map((s) => scaled(st, entrants, s));
     const bonuses = new Map(entrants.map((t) => [t.id, bonusFor(resolved, st.id, t, membersOf.get(t.id) ?? null, out)]));
     const normalized = normalizeJudges(st, entrants, sheets, out);
     const extra: ExtraVars = {
@@ -387,7 +430,12 @@ export function computeResults(resolved: ResolvedConfig, input: ResultsInput): R
       const gateOnly = criteriaFor(st.scoring, team).length === 0;
       const unscored = gateOnly ? !gate?.judged : sc.unscored;
       const status: TeamStatus | null = gate && gate.judged && !gate.passed ? "GATE_FAILED" : unscored ? "UNSCORED" : null;
-      return { team: team.id, judge, judges: sc.judges, bonus, score: sc.score, gate, status, advanced: isLast ? null : false, advance_reason: null };
+      if (st.judgesPerProject !== undefined && !unscored && sc.judges < st.judgesPerProject) {
+        out.warnings.push({ code: "FEWER_JUDGES", severity: "warning", team: team.id, stage: st.id, message: `팀 ${team.id}은 심사위원 ${st.judgesPerProject}명 기준인데 ${sc.judges}명만 집계되었습니다.` });
+      }
+      // A team without a division cannot advance in a division group (design doc 4.8, D78).
+      const noDivision = !status && !isLast && missingDivision.has(team.id) && st.advance?.per.includes("division");
+      return { team: team.id, judge, judges: sc.judges, bonus, score: sc.score, gate, status: noDivision ? ("DIVISION_MISSING" as const) : status, advanced: isLast ? null : false, advance_reason: null };
     });
     for (const [k, sc] of scores.entries()) {
       const r = results[k]!;
@@ -425,7 +473,8 @@ export function computeResults(resolved: ResolvedConfig, input: ResultsInput): R
     out.decisions.applied.push(d);
     for (const t of eligible) t.tieBreak.push(d.teams.includes(t.id) ? d.teams.length - d.teams.indexOf(t.id) : 0);
   }
-  const ranked = rankTeams(eligible, finalPlan.scoring.rankGroups);
+  const byDivision = finalPlan.scoring.rankGroups.includes("division");
+  const ranked = rankTeams(byDivision ? eligible.filter((t) => !missingDivision.has(t.id)) : eligible, finalPlan.scoring.rankGroups);
 
   const rankedById = new Map(ranked.map((t) => [t.id, t]));
   const stageById = new Map(finalStage.map((r) => [r.team, r]));
@@ -444,7 +493,7 @@ export function computeResults(resolved: ResolvedConfig, input: ResultsInput): R
       bonus: st.bonus,
       tie_break: s.tieBreak,
       votes: s.popularVote ? s.popularVote.votes : null,
-      excluded: st.status,
+      excluded: st.status ?? (byDivision && missingDivision.has(s.id) ? "DIVISION_MISSING" : null),
       no_prizes: excludedPrizes.has(s.id),
       warnings: s.warnings,
     };
@@ -458,7 +507,7 @@ export function computeResults(resolved: ResolvedConfig, input: ResultsInput): R
     scored: eligible,
     votes: addonEnabled(resolved, "popular_vote") ? (input.votes ?? null) : null,
     members: membersOf,
-    optIns: new Map(input.teams.map((t) => [t.id, t.opt_ins ?? []])),
+    optIns: new Map(teams.map((t) => [t.id, t.opt_ins ?? []])),
     noPrizes: excludedPrizes,
     decisions: decisions.filter((d): d is PrizeDecision => d.kind === "manual_award" || d.kind === "vacate"),
     unresolvedTie: plan.unresolvedTie,
@@ -573,6 +622,13 @@ function normalizeJudges(st: StagePlan, teams: readonly ResultsTeam[], sheets: r
     const list = units.get(unit) ?? [];
     list.push({ team: s.team, judge: s.judge, total: score.judge });
     units.set(unit, list);
+  }
+  // Every counted judge scored every team of the stage: normalizing changes almost nothing (design doc 4.6).
+  const counted = [...units.values()].flat();
+  const pairs = new Set(counted.map((e) => `${e.team}\u0000${e.judge}`));
+  const judges = new Set(counted.map((e) => e.judge));
+  if (teams.length > 1 && judges.size > 0 && [...judges].every((j) => teams.every((t) => pairs.has(`${t.id}\u0000${j}`)))) {
+    out.warnings.push({ code: "NORMALIZE_FULL_PANEL", severity: "warning", stage: st.id, message: `${st.id} 단계는 모든 심사위원이 모든 팀을 채점해 정규화의 효과가 거의 없습니다.` });
   }
   const fallback = new Set<string>();
   for (const [unit, entries] of units) {

@@ -21,6 +21,8 @@ export interface AddonDef {
   options: z.ZodType;
   /** Options for staff tools only (private repo names, deadline checks): kept out of the public event.json. */
   staffOnly: boolean;
+  /** First kit version holding every screen, sheet tab and tool in `adds`; null while it is not in the kit (D99). */
+  since: string | null;
 }
 
 interface Extra {
@@ -29,11 +31,12 @@ interface Extra {
   config?: string[];
   addons?: string[];
   staffOnly?: boolean;
+  since?: string;
 }
 
 function addon(id: string, name: string, modules: ModuleId[], adds: string, extra: Extra = {}): AddonDef {
-  const { status = "stable", options = z.strictObject({}), config = [], addons = [], staffOnly = false } = extra;
-  return { id, name, requires: { modules, config, addons }, adds, status, options, staffOnly };
+  const { status = "stable", options = z.strictObject({}), config = [], addons = [], staffOnly = false, since = null } = extra;
+  return { id, name, requires: { modules, config, addons }, adds, status, options, staffOnly, since };
 }
 
 const ADDONS: readonly AddonDef[] = [
@@ -53,6 +56,7 @@ const ADDONS: readonly AddonDef[] = [
   addon("github_ops", "GitHub org 운영", [], "MCP의 팀·repo·잠금 도구", {
     config: ["github"],
     staffOnly: true,
+    since: "0.3.0",
     options: z.strictObject({
       /** Pause between GitHub writes; at least one second (SPEC 15.3). */
       write_delay_ms: z.number().int().min(1000).default(1000),
@@ -61,6 +65,7 @@ const ADDONS: readonly AddonDef[] = [
     }),
   }),
   addon("integrity_check", "커밋 이력 점검", [], "팀 repo의 커밋 이력 점검 도구", {
+    since: "0.3.0",
     addons: ["github_ops"],
     staffOnly: true,
     options: z.strictObject({
@@ -70,7 +75,7 @@ const ADDONS: readonly AddonDef[] = [
       prep: z.strictObject({ from: z.string().nullable().default(null) }).nullable().default(null),
     }),
   }),
-  addon("apps_review", "GitHub 앱 설치 요청 심사", [], "GitHub 앱 설치 요청 심사 도구", { addons: ["github_ops"], staffOnly: true }),
+  addon("apps_review", "GitHub 앱 설치 요청 심사", [], "GitHub 앱 설치 요청 심사 도구", { addons: ["github_ops"], staffOnly: true, since: "0.3.0" }),
   addon("rsvp_waitlist", "참석 확정·대기자", ["apply"], "참석 확정 버튼, 대기자 탭", { status: "beta" }),
   addon("checkin", "QR 체크인", ["apply"], "체크인 페이지, 체크인 탭", { status: "beta" }),
   addon("gallery", "작품 갤러리", ["submit"], "작품 갤러리 페이지", { status: "beta" }),
@@ -90,6 +95,23 @@ export function listAddons(): AddonDef[] {
 /** The add-on with this id, or undefined for an unknown id. */
 export function findAddon(id: string): AddonDef | undefined {
   return ADDONS.find((a) => a.id === id);
+}
+
+/** Whether this kit version holds the add-on (D99): its `since` is set and not above `kitVersion` (numeric x.y.z). */
+export function addonShipped(id: string, kitVersion: string): boolean {
+  const since = findAddon(id)?.since;
+  if (!since) return false;
+  const num = (v: string) => v.split(/[.-]/).slice(0, 3).map(Number);
+  const [a, b] = [num(kitVersion), num(since)];
+  for (let i = 0; i < 3; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
+  return true;
+}
+
+/** The refusal text of design doc 9.1 for an add-on this kit version does not hold. */
+export function addonNotShippedMessage(id: string): string {
+  const a = findAddon(id);
+  const name = a ? `${a.name}(${id})` : id;
+  return a?.since ? `${name}은(는) 키트 ${a.since}부터 쓸 수 있습니다.` : `${name}은(는) 이 키트 버전에 아직 들어 있지 않습니다.`;
 }
 
 /** Whether an add-on is switched on: off unless `enabled: true` is written (design doc 5.1). */
