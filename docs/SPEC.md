@@ -1952,7 +1952,7 @@ v0.4의 GitHub template 저장소(downstream 저장소의 starter)는 만들지 
 
 - **main에 바로 push합니다**(소유자 결정). v0.4의 "단계마다 branch와 PR"은 폐기합니다. 대신 push하기 전에 로컬에서 테스트, 타입 검사, 빌드, smoke가 모두 통과해야 하고 CI가 실패하면 다음 작업보다 먼저 고칩니다.
 - 커밋 메시지의 첫 줄은 `영역: 요약`이나 `요구사항 ID: 요약` 꼴이고 영역 뒤에 요구사항 ID를 같이 적을 수 있습니다(예: `core: DIV-3 팀 정량자 추가`). 영역은 core, mcp, forms, site, backend, docs, examples, ci, build, test, chore, release입니다. 첫 줄 다음에는 빈 줄을 두고 no-reply 주소와 `example.com` 같은 예시용 주소 말고는 이메일 주소를 넣지 않습니다.
-- 이 진행 방식은 저장소가 직접 검사합니다. `npm install`이 이 clone에 git hook 두 개(`commit-msg`, `pre-push`)를 켭니다. `commit-msg`는 위 형식과 이메일 주소, Claude Code 안에서 만든 커밋의 공동 작성 표시를 확인하고 `pre-push`는 push할 커밋을 체크아웃한 깨끗한 작업 트리에서 테스트, 타입 검사, 빌드, smoke를 돌립니다. 외부 기여자 PR의 커밋 메시지와 PR 제목은 CI(`commits` job)가 다시 검사하고 저장소 루트의 `CLAUDE.md`가 Claude에게 같은 규칙을 알려 줍니다.
+- 이 진행 방식은 저장소가 직접 검사합니다. `npm install`이 이 clone에 git hook 두 개(`commit-msg`, `pre-push`)를 켭니다. `commit-msg`는 위 형식과 이메일 주소, Claude Code 안에서 만든 커밋의 공동 작성 표시를 확인하고 `pre-push`는 push할 커밋을 체크아웃한 깨끗한 작업 트리에서 테스트, 타입 검사, 빌드, smoke를 돌립니다. 외부 기여자 PR의 커밋 메시지와 PR 제목, main에 push된 커밋의 메시지는 CI(`commits` job)가 다시 검사하고 저장소 루트의 `CLAUDE.md`가 Claude에게 같은 규칙을 알려 줍니다.
 - spec이 바뀌면 `docs/SPEC.md`를 먼저 고치고 구현합니다. spec과 구현이 다르면 spec이 기준입니다.
 - locked invariants는 테스트를 먼저 씁니다.
 - 개인정보와 조직 고유 정보를 커밋에 넣지 않습니다. 커밋 작성자는 소유자 계정이고 Claude가 함께 작성한 커밋에는 공동 작성 표시를 붙입니다.

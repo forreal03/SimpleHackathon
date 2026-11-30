@@ -2,7 +2,7 @@
 // Checks commit messages against the commit rules in docs/SPEC.md 18.5.
 //
 //   node scripts/check-commit-msg.mjs <message-file>          used by .githooks/commit-msg
-//   node scripts/check-commit-msg.mjs --range <base>..<head>   used by CI for pull requests
+//   node scripts/check-commit-msg.mjs --range <base>..<head>   used by CI for pull requests and pushes to main
 //
 // Rules:
 //   1. The first line is "area: summary" (area from AREAS, optional "(scope)") or

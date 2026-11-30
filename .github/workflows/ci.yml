@@ -34,27 +34,45 @@ jobs:
       - if: matrix.node == 24
         run: node packages/mcp/scripts/audit-bundle.mjs
 
-  # Commit message rules from docs/SPEC.md 18.5, for the commits a pull request adds.
-  # Direct pushes to main are checked locally by .githooks/commit-msg.
+  # Commit message rules from docs/SPEC.md 18.5: the commits a pull request adds, and the commits a push
+  # to main adds. .githooks/commit-msg checks them before they are made, but a hook can be skipped
+  # (--no-verify, a moved clone), so main is checked again here after the push. That cannot stop the push;
+  # a failure here is fixed first, like any CI failure (CLAUDE.md).
   commits:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - run: node scripts/check-commit-msg.mjs --range "$BASE_SHA..$HEAD_SHA"
+      - if: github.event_name == 'pull_request'
+        run: node scripts/check-commit-msg.mjs --range "$BASE_SHA..$HEAD_SHA"
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       # A squash merge makes the PR title the first line of the commit on main.
-      - run: |
+      - if: github.event_name == 'pull_request'
+        run: |
           printf '%s\n' "$PR_TITLE" > "$RUNNER_TEMP/pr-title"
           GIT_EDITOR=: node scripts/check-commit-msg.mjs "$RUNNER_TEMP/pr-title"
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
+      # Merge commits are left out (--no-merges); the commits they bring in are checked.
+      - if: github.event_name == 'push'
+        run: |
+          case "$BEFORE" in
+            '' | *[!0]*) ;;
+            *) echo "New branch: no earlier commit to compare with, nothing to check."; exit 0 ;;
+          esac
+          if ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            echo "::warning::$BEFORE, the commit before this push, is not in the history (force push?). Commit messages were not checked."
+            exit 0
+          fi
+          node scripts/check-commit-msg.mjs --range "$BEFORE..$GITHUB_SHA"
+        env:
+          BEFORE: ${{ github.event.before }}
