@@ -1,3 +1,4 @@
+// The pre-publish check tests use fake secret-looking file names (.env, *.pem, adminsdk JSON); they are paths only, no real credentials.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { maskEmail, normLogin, normTeamNo, patternToRegExp, sha256 } from "../src/lib/util.js";
@@ -61,6 +62,8 @@ describe("csv", () => {
 
 describe("pre-publish checks", () => {
   it("finds secret-looking files but not examples", () => {
+    // Fake paths for testing the pre-public secret file scan (findSecretFiles). No file contents or real
+    // credentials are involved; do not add real secret values here.
     const hits = findSecretFiles([".env", "backend/.env.local", ".env.example", "keys/server.pem", "src/app.ts", "firebase-adminsdk-abc.json", "node_modules/x/test.pem"]);
     expect(hits.map((h) => h.path)).toEqual([".env", "backend/.env.local", "keys/server.pem", "firebase-adminsdk-abc.json"]);
   });

@@ -1,3 +1,5 @@
+// The V8 tests below use fake secret-shaped strings (tokens, keys) to test the config check's secret scan.
+// None of them is a real credential; they are assembled at runtime so secret scanners do not flag this file.
 import { describe, expect, it } from "vitest";
 import { buildEventJson } from "../src/build/event-json.js";
 import { checkConfig, type Diagnostic } from "../src/config/check.js";
@@ -279,8 +281,10 @@ describe("V7: retention", () => {
 });
 
 describe("V8: secrets", () => {
+  // Fake secrets for testing config check V8 (secret scan); none is a real credential.
   // Built at runtime so this public source file never holds a full token-shaped literal
-  // (secret scanners and push protection would flag it).
+  // (GitHub secret scanning and push protection would flag it). Do not replace them with
+  // real values or turn them back into single literals.
   const SECRETS = [
     "-----BEGIN RSA " + "PRIVATE KEY-----",
     "token: " + "ghp" + "_" + "aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789",
@@ -304,12 +308,15 @@ describe("V8: secrets", () => {
   });
 
   it("also finds other GitHub tokens, Google OAuth client secrets, quoted private_key keys and PGP keys", () => {
+    // Fake GitHub tokens and OAuth client secret for the V8 test, assembled at runtime like SECRETS above.
+    // Not real credentials; do not replace them with real values or turn them back into literals.
+    const fakeGitHub = (kind: string) => "gh" + kind + "_" + "16C7e42F292c6912E7710c838347Ae178B4a";
     const lines = [
-      "github: { org: x, token: gho_16C7e42F292c6912E7710c838347Ae178B4a }", // fake token for the V8 test; secret-scan: allow
-      "app: ghs_16C7e42F292c6912E7710c838347Ae178B4a", // fake token for the V8 test; secret-scan: allow
-      "user: ghu_16C7e42F292c6912E7710c838347Ae178B4a", // fake token for the V8 test; secret-scan: allow
-      "refresh: ghr_16C7e42F292c6912E7710c838347Ae178B4a", // fake token for the V8 test; secret-scan: allow
-      "oauth: { client_secret: GOCSPX-abcdefghijklmnopqrstuvwx12 }",
+      "github: { org: x, token: " + fakeGitHub("o") + " }",
+      "app: " + fakeGitHub("s"),
+      "user: " + fakeGitHub("u"),
+      "refresh: " + fakeGitHub("r"),
+      "oauth: { client_secret: " + "GOC" + "SPX-" + "abcdefghijklmnopqrstuvwx12 }",
       `repo: { 'private_key': "abc" }`,
       "-----BEGIN PGP PRIVATE KEY BLOCK-----",
     ];
@@ -319,6 +326,7 @@ describe("V8: secrets", () => {
   });
 
   it("leaves ordinary text alone", () => {
+    // Bare prefixes and look-alikes only: V8 must not flag them, and they are not secrets.
     const text = "note: ghp_ and gho_ tokens never go here\nemail: AIza@example.com\nGOCSPX- is the prefix\nmy_private_key_count: 1\n-----BEGIN PUBLIC KEY-----\n";
     expect(only("V8", run({}, [{ path: "a.yaml", text }]))).toEqual([]);
   });

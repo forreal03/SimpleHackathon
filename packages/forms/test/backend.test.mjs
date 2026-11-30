@@ -1,3 +1,4 @@
+// The sign-in tests use fake Google ID tokens built at runtime by gas-harness.mjs; none is a real credential.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { jwt, known, loadBackend, token } from "./gas-harness.mjs";

@@ -1,3 +1,5 @@
+// The visibility plan tests put fake secret-looking file names (.env, adminsdk JSON) in fake repos to test the
+// pre-public secret file scan; they are paths only, no real credentials.
 import { describe, expect, it } from "vitest";
 import { applyPlan, createPlan } from "../src/plans/engine.js";
 import { teamsPlan, moveMemberPlan } from "../src/plans/teams.js";
@@ -201,6 +203,7 @@ describe("deadline lock", () => {
     expect(u.changes.map((c) => c.op)).toEqual(["unarchive", "restore_team", "restore_user"]);
   });
 
+  // Fake secret-looking paths for testing the pre-public secret file scan. Paths only, never real credentials.
   it("goes public except repos with secret-looking files, and handles archived repos", async () => {
     const { ctx, gh } = await readyOrg();
     ctx.now = () => new Date("2026-11-15T00:00:00Z");
@@ -220,6 +223,7 @@ describe("deadline lock", () => {
     expect(forced.changes.map((c) => `${c.op} ${c.target}`)).toEqual(["set_visibility repo:Team02"]);
   });
 
+  // Fake secret-looking paths on several branches for testing the pre-public branch scan. Paths only, never real credentials.
   it("scans every branch before going public, since all of them become readable", async () => {
     const { ctx, gh } = await readyOrg();
     ctx.now = () => new Date("2026-11-15T00:00:00Z");

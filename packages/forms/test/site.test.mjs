@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // The page (site/index.html + assets/app.js) in jsdom: demo mode, the closed period, escaping,
 // and a live run against a fake Apps Script server and a fake Google sign-in.
+// The sign-in test uses a fake Google ID token built at runtime; it is not a real credential.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -312,6 +313,8 @@ describe("site in demo mode (config.js empty)", () => {
 
 describe("site against a live backend", () => {
   const ENDPOINT = "https://script.example/macros/s/x/exec";
+  // Fake Google ID token for testing the site's sign-in flow: built at runtime with a dummy signature, not a real
+  // credential. Do not replace it with a real token.
   const jwt = (claims) => ["e30", Buffer.from(JSON.stringify(claims)).toString("base64url"), "sig"].join(".");
 
   function fakeGoogle() {

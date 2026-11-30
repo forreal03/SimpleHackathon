@@ -1,4 +1,5 @@
 // Runs Config.gs + Code.gs in a sandbox with small fakes of the Apps Script services.
+// It also builds fake Google ID tokens for the sign-in tests; they carry a dummy signature and are not real credentials.
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import path from "node:path";
@@ -98,6 +99,9 @@ export function loadBackend({ props = { CLIENT_ID: "cid" }, tokens = {}, gate } 
     post: (body) => call("doPost", { postData: { contents: JSON.stringify(body) } }),
   };
 }
+
+// Fake Google ID tokens for testing the backend's sign-in check. They are built at runtime from test claims,
+// carry a dummy signature and are not real credentials; do not replace them with real tokens.
 
 /** What Google's tokeninfo answers for a valid ID token (strings, as tokeninfo sends them). */
 export const token = (email, sub, extra = {}) => ({
