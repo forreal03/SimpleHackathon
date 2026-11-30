@@ -870,6 +870,8 @@
       if (t === 'github') return githubLogin(s) || s;
       return s;
     }
+    /** data-k가 k인 칸들. 키를 CSS 선택자 문자열에 넣지 않으므로 따옴표나 역슬래시가 든 키도 그대로 찾는다 */
+    function byKey(k) { return qsa('[data-k]', af).filter(function (n) { return n.getAttribute('data-k') === k; }); }
     function read() {
       var v = {};
       qsa('[data-k]', af).forEach(function (n) {
@@ -914,7 +916,7 @@
     function githubCheck(v) {
       qsa('[data-gh]', af).forEach(function (p) {
         var k = p.getAttribute('data-gh');
-        var input = af.querySelector('[data-k="' + k.replace(/"/g, '\\"') + '"]');
+        var input = byKey(k)[0];
         var raw = input ? input.value.trim() : '';
         var login = githubLogin(raw);
         p.textContent = '';
@@ -969,7 +971,7 @@
 
       // 자유 입력란 빠른 선택 칩의 선택 상태 동기화
       qsa('.chipset', af).forEach(function (set) {
-        var input = af.querySelector('[data-k="' + set.getAttribute('data-for').replace(/"/g, '\\"') + '"]');
+        var input = byKey(set.getAttribute('data-for'))[0];
         var parts = ((input && input.value) || '').split(',').map(function (x) { return x.trim(); });
         qsa('.chipin', set).forEach(function (c) {
           c.setAttribute('aria-pressed', String(parts.indexOf(c.getAttribute('data-w')) !== -1));
@@ -1036,7 +1038,7 @@
       var n = e.target;
       // '모든 일정 참석 가능' 같은 배타 선택지 처리
       if (n.type === 'checkbox' && n.getAttribute('data-k')) {
-        var same = qsa('input[data-k]', af).filter(function (o) { return o.getAttribute('data-k') === n.getAttribute('data-k'); });
+        var same = byKey(n.getAttribute('data-k'));
         if (n.hasAttribute('data-solo') && n.checked) {
           same.forEach(function (o) { if (o !== n) o.checked = false; });
         } else if (n.checked) {
@@ -1056,8 +1058,7 @@
     af.addEventListener('click', function (e) {
       var c = e.target && e.target.closest ? e.target.closest('.chipin') : null;
       if (!c) return;
-      var key = c.parentNode.getAttribute('data-for');
-      var input = qsa('[data-k]', af).filter(function (n) { return n.getAttribute('data-k') === key; })[0];
+      var input = byKey(c.parentNode.getAttribute('data-for'))[0];
       if (!input) return;
       var w = c.getAttribute('data-w');
       var parts = (input.value || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);

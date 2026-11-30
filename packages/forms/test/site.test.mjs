@@ -129,6 +129,30 @@ describe("site in demo mode (config.js empty)", () => {
     expect(window.SHO.githubLogin("a".repeat(40))).toBeNull();
   });
 
+  it("finds fields whose keys hold quotes and backslashes", async () => {
+    // The keys never go into a CSS selector string, so a quote or backslash cannot break or redirect the lookup.
+    const GH = 'Git"Hub\\', ROLE = 'role\\"]', TEAM = 'team\\';
+    await open({
+      demo: (f) => {
+        f.sections[1].fields[0].key = GH;
+        f.sections[2].fields[0].key = TEAM;
+        f.sections[3].fields[0].key = ROLE;
+      },
+    });
+    $("#af-auth [data-demo]").click();
+    answer(GH, "@octocat");
+    expect($("[data-gh] a").getAttribute("href")).toBe("https://github.com/octocat");
+
+    const chip = [...document.querySelectorAll(".chipin")].find((c) => c.getAttribute("data-w") === "백엔드");
+    chip.click();
+    expect(inputs(ROLE)[0].value).toBe("백엔드");
+    expect(chip.getAttribute("aria-pressed")).toBe("true");
+
+    answer(TEAM, ["동아리 A"]);
+    answer(TEAM, ["소속 없음"]);
+    expect(inputs(TEAM).filter((n) => n.checked).map((n) => n.value)).toEqual(["소속 없음"]);
+  });
+
   it("points at the first unfinished section, then finishes with a recap", async () => {
     await open();
     expect($("#af-go").disabled).toBe(true);
