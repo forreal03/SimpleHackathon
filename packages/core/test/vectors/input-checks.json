@@ -1,0 +1,167 @@
+{
+  "_comment": [
+    "Input checks that three places implement separately: the MCP roster (packages/mcp/src/lib/util.ts normLogin),",
+    "the Apps Script backend (packages/forms/apps-script/Code.gs githubLogin_, validate_, maxLen_) and the application",
+    "page (packages/forms/site/assets/app.js githubLogin, PHONE, problem). Their tests all read this file so the three",
+    "answer the same. The code stays separate until M3 replaces it with core's rules bundle (SPEC 5.5).",
+    "Inputs are never blank: a blank answer is 'required' on the form and '' (not a login) in the MCP roster."
+  ],
+  "github": [
+    {
+      "input": "octocat",
+      "login": "octocat"
+    },
+    {
+      "input": "@octocat",
+      "login": "octocat"
+    },
+    {
+      "input": "  @octocat  ",
+      "login": "octocat"
+    },
+    {
+      "input": "OctoCat",
+      "login": "OctoCat"
+    },
+    {
+      "input": "https://github.com/Octo-Cat/",
+      "login": "Octo-Cat"
+    },
+    {
+      "input": "http://www.github.com/octocat",
+      "login": "octocat"
+    },
+    {
+      "input": "github.com/octocat?tab=repositories",
+      "login": "octocat"
+    },
+    {
+      "input": "https://github.com/octocat/hello-world",
+      "login": "octocat"
+    },
+    {
+      "input": "a",
+      "login": "a"
+    },
+    {
+      "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "login": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "login": null
+    },
+    {
+      "input": "-octocat",
+      "login": null
+    },
+    {
+      "input": "octocat-",
+      "login": null
+    },
+    {
+      "input": "octo--cat",
+      "login": null
+    },
+    {
+      "input": "octo_cat",
+      "login": null
+    },
+    {
+      "input": "@@octocat",
+      "login": null
+    },
+    {
+      "input": "not a login!",
+      "login": null
+    },
+    {
+      "input": "octocat@example.com",
+      "login": null
+    },
+    {
+      "input": "https://gitlab.com/octocat",
+      "login": null
+    },
+    {
+      "input": "github.com/",
+      "login": null
+    }
+  ],
+  "phone": [
+    {
+      "input": "010-1234-5678",
+      "ok": true
+    },
+    {
+      "input": "01012345678",
+      "ok": true
+    },
+    {
+      "input": "+82 10-1234-5678",
+      "ok": true
+    },
+    {
+      "input": "(02) 123-4567",
+      "ok": true
+    },
+    {
+      "input": "1234567",
+      "ok": true
+    },
+    {
+      "input": "01234567890123456789",
+      "ok": true
+    },
+    {
+      "input": "123456",
+      "ok": false
+    },
+    {
+      "input": "012345678901234567890",
+      "ok": false
+    },
+    {
+      "input": "abc",
+      "ok": false
+    },
+    {
+      "input": "010.1234.5678",
+      "ok": false
+    },
+    {
+      "input": "010-1234-5678 내선 3",
+      "ok": false
+    }
+  ],
+  "maxLength": {
+    "defaults": {
+      "text": 200,
+      "tel": 200,
+      "github": 200,
+      "textarea": 2000
+    },
+    "cases": [
+      {
+        "type": "text",
+        "length": 200,
+        "ok": true
+      },
+      {
+        "type": "text",
+        "length": 201,
+        "ok": false
+      },
+      {
+        "type": "textarea",
+        "length": 2000,
+        "ok": true
+      },
+      {
+        "type": "textarea",
+        "length": 2001,
+        "ok": false
+      }
+    ]
+  }
+}

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { maskEmail, normLogin, normTeamNo, patternToRegExp, sha256 } from "../src/lib/util.js";
 import { parseCsv } from "../src/roster/csv.js";
@@ -14,6 +15,15 @@ describe("util", () => {
     expect(normLogin("")).toBe("");
     expect(normLogin("not a login")).toBeNull();
     expect(normLogin("-bad")).toBeNull();
+  });
+
+  it("reads GitHub logins like the application form and its Apps Script backend", () => {
+    // One list of cases for the three places that check GitHub ids (see the file's _comment).
+    const vectors = JSON.parse(readFileSync(new URL("../../core/test/vectors/input-checks.json", import.meta.url), "utf8")) as {
+      github: { input: string; login: string | null }[];
+    };
+    expect(vectors.github.length).toBeGreaterThan(0);
+    for (const { input, login } of vectors.github) expect(normLogin(input), input).toBe(login);
   });
 
   it("pads team numbers", () => {

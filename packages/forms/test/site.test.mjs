@@ -8,6 +8,8 @@ import { fileURLToPath } from "node:url";
 import { loadBackend } from "./gas-harness.mjs";
 
 const site = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "site");
+// The same input checks as the MCP roster and the Apps Script backend (one shared list, see its _comment).
+const VECTORS = JSON.parse(readFileSync(path.resolve(site, "..", "..", "core", "test", "vectors", "input-checks.json"), "utf8"));
 const read = (f) => readFileSync(path.join(site, f), "utf8");
 const body = read("index.html").match(/<body>([\s\S]*)<\/body>/)[1].replace(/<script[\s\S]*?<\/script>/g, "");
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -236,6 +238,28 @@ describe("site in demo mode (config.js empty)", () => {
     await open({ url: "/?gate=after" });
     expect($("#demo-band").textContent).not.toContain("날짜와 상관없이");
     expect($("#af-gate .gatedev").textContent).toContain("?gate=after로 닫힌 모습");
+  });
+
+  it("checks GitHub ids, phone numbers and lengths like the shared vectors", async () => {
+    await open();
+    $("#af-auth [data-demo]").click();
+    for (const { input, login } of VECTORS.github) expect(window.SHO.githubLogin(input), input).toBe(login);
+
+    const phone = inputs("연락처")[0];
+    for (const { input, ok } of VECTORS.phone) {
+      answer("연락처", input);
+      expect(phone.hasAttribute("aria-invalid"), input).toBe(!ok);
+    }
+
+    // fields without their own max get the shared defaults
+    const fields = window.SHO_DEMO_FORM.sections.flatMap((s) => s.fields).filter((f) => f.type !== "single" && f.type !== "multi");
+    for (const f of fields.filter((f) => f.key !== "학번")) expect(f.max, f.key).toBe(VECTORS.maxLength.defaults[f.type]);
+    const sample = { text: "성함", textarea: "기타" };
+    for (const { type, length, ok } of VECTORS.maxLength.cases) {
+      const key = sample[type];
+      answer(key, "가".repeat(length));
+      expect(inputs(key)[0].hasAttribute("aria-invalid"), `${type} ${length}`).toBe(!ok);
+    }
   });
 
   it("shows the closed panel instead of the form, without a sign-in button", async () => {

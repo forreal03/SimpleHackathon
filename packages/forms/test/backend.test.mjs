@@ -1,5 +1,9 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { jwt, known, loadBackend, token } from "./gas-harness.mjs";
+
+// The same input checks as the MCP roster and the application page (one shared list, see its _comment).
+const VECTORS = JSON.parse(readFileSync(new URL("../../core/test/vectors/input-checks.json", import.meta.url), "utf8"));
 
 const OPEN = { openAt: "", closeAt: "" };
 const good = {
@@ -49,6 +53,23 @@ describe("forms backend", () => {
     b.post({ action: "submit", idToken: TOK_A, answers: { ...good, "기술스택 및 개발 경험": "=IMPORTXML(\"http://x\")" } });
     const [headers, row] = b.sheets.get("웹신청").cells;
     expect(row[headers.indexOf("기술스택 및 개발 경험")]).toBe("IMPORTXML(\"http://x\")");
+  });
+
+  it("checks GitHub ids, phone numbers and lengths like the shared vectors", () => {
+    const b = loadBackend({ gate: OPEN });
+    const reasons = (answers) => b.ctx.validate_({ ...good, ...answers }).errors.map((e) => e.reason);
+    for (const { input, login } of VECTORS.github) {
+      expect(b.ctx.githubLogin_(input), input).toBe(login);
+      const v = b.ctx.validate_({ ...good, "GitHub 아이디": input });
+      if (login) expect(v.clean["GitHub 아이디"], input).toBe(login);
+      else expect(v.errors, input).toEqual([{ key: "GitHub 아이디", reason: "not_a_github_username" }]);
+    }
+    for (const { input, ok } of VECTORS.phone) expect(reasons({ "연락처": input }), input).toEqual(ok ? [] : ["not_a_phone_number"]);
+    for (const [type, max] of Object.entries(VECTORS.maxLength.defaults)) expect(b.ctx.maxLen_({ type }), type).toBe(max);
+    const sample = { text: "성함", textarea: "기술스택 및 개발 경험" };
+    for (const { type, length, ok } of VECTORS.maxLength.cases) {
+      expect(reasons({ [sample[type]]: "가".repeat(length) }), `${type} ${length}`).toEqual(ok ? [] : ["too_long"]);
+    }
   });
 
   it("rejects bad input field by field", () => {
