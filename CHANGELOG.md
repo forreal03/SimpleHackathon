@@ -22,6 +22,7 @@ npm 패키지 [`simple-hackathon-ops-mcp`](https://www.npmjs.com/package/simple-
 - 0.1.0 사용자 안내: 도구 이름은 그대로입니다. `*_apply` 툴의 `confirm_code`는 필수에서 선택으로 바뀌었고(elicitation을 지원하는 클라이언트에서는 주지 않음), `repos_freeze`·`team_move_member`·`event_close`는 `plan_id`만으로도 적용 단계를 부를 수 있습니다. 적용할 수 있는 툴에는 `_meta`의 `anthropic/requiresUserInteraction` 표시가 붙습니다.
 - `schedule_set`이 마감을 끄거나 지우거나 앞당기면 바로 쓰지 않고 계획(`plan_id`)을 돌려줍니다. 사람이 승인한 뒤 `plan_id`(elicitation이 없으면 `confirm_code`도)로 다시 불러야 `event.yaml`에 저장됩니다. 새 선택 인자 `plan_id`, `confirm_code`가 생겼고 마감을 미루거나 새로 정하는 변경, 준비 기간과 시작 시각은 0.1.0처럼 바로 씁니다.
 - `repos_visibility_plan`이 마감을 알 수 없는 트랙을 마감 전으로 봅니다(SPEC GH-6). 0.1.0은 마감 판정이 꺼져 있거나 `freeze_at`이 없는 트랙의 repo를 언제든 public으로 바꾸고 다른 트랙이 아직 진행 중인지도 보지 않았습니다. 이제 그런 repo는 private으로 남기고, 그런 트랙이 하나라도 있으면 다른 트랙의 public 전환도 거절합니다. 마감 판정을 끈 트랙이 있는 대회는 공개할 때 `allow_while_running: true`를 주거나 `schedule_set`으로 마감을 다시 정해야 합니다. `event.yaml`을 고칠 필요는 없습니다.
+- `repos_freeze`가 설치된 GitHub App 목록을 읽지 못하면(권한 부족, 네트워크 오류, rate limit) 계획 경고에 "Could not check installed apps"와 그 이유를 남깁니다. 0.1.0은 이 실패를 조용히 넘겨 잠근 뒤에도 쓸 수 있는 앱이 없는 것처럼 보였습니다. `archive: true`면 모든 앱이 막히므로 확인하지 않습니다.
 - `app_requests_ingest`가 날짜(`date`)를 읽을 수 없는 메일을 `rejected`에 이유와 함께 넣고 건너뜁니다. 0.1.0은 그런 메일이 하나라도 있으면 호출 전체가 오류로 끝났습니다.
 - 바깥에서 들어온 글이 도구 결과에 실릴 때 제어 문자와 양방향 문자를 지우고 길이를 줄입니다(SPEC 12.3, MCP-8). 0.1.0은 브랜치 이름, 파일 경로, 팀 이름에만 이렇게 했습니다. 이제 공개 신청 폼에서 온 참가자 이름(40자)과 팀 번호·트랙 값, 가린 이메일, 거절한 메일 제목, 앱 설치 요청의 앱 이름, GitHub App 이름, 시트의 제목·탭·열 이름도 같은 처리를 거칩니다. 이름이 40자를 넘으면 결과에서 잘려 보입니다.
 - 서버가 알리는 버전을 `package.json`에서 읽습니다. 0.1.0까지는 코드에 적힌 숫자였습니다.

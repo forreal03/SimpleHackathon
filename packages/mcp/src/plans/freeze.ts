@@ -132,8 +132,13 @@ export const freezePlan: PlanKind<FreezeInput> = {
                 "or remove the team repos from those apps on GitHub. The submission tag and repos_activity show anything they push.",
             );
           }
-        } catch {
-          // listing installations needs org administration read; the lock itself does not
+        } catch (e) {
+          // Listing installations needs org administration read; the lock itself does not. Say that the check
+          // did not happen (permission, network or rate limit) instead of looking like "no apps can write".
+          warnings.push(
+            `Could not check installed apps (${untrusted(e instanceof Error ? e.message : e, 120)}), so apps that can still write ` +
+              "after this lock are unknown. Check Organization settings > GitHub Apps on GitHub, or archive (archive=true).",
+          );
         }
       }
     }

@@ -143,6 +143,20 @@ describe("deadline lock fairness and warnings", () => {
     const archived = await plan(ctx, freezePlan, { tag: false, archive: true });
     expect(archived.warnings.join("\n")).not.toMatch(/Installed apps can still write/);
   });
+
+  it("says so when it could not list the installed apps", async () => {
+    const { ctx, gh } = await readyOrg();
+    gh.listInstallations = async () => {
+      throw new Error("Resource not accessible by integration");
+    };
+    const f = await plan(ctx, freezePlan, { tag: false });
+    const text = f.warnings.join("\n");
+    expect(text).toMatch(/Could not check installed apps \(Resource not accessible by integration\)/);
+    expect(text).not.toMatch(/Installed apps can still write/);
+    // archiving stops every app, so there is nothing to check
+    const archived = await plan(ctx, freezePlan, { tag: false, archive: true });
+    expect(archived.warnings.join("\n")).not.toMatch(/Could not check installed apps/);
+  });
 });
 
 describe("participant-controlled text", () => {
