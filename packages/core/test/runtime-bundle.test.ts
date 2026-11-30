@@ -5,7 +5,7 @@ import vm from "node:vm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { buildRuntime } from "../scripts/build-runtime.mjs";
 import { compileFormula } from "../src/formula/parse.js";
-import { matchesProblem } from "../src/runtime/eligibility.js";
+import { evaluateCondition } from "../src/runtime/conditions.js";
 import { evaluate } from "../src/runtime/formula/evaluate.js";
 import { validateAst } from "../src/runtime/formula/validate.js";
 
@@ -46,7 +46,7 @@ describe("runtime bundle (dist/runtime.gs.js)", () => {
   it("keeps Korean messages readable and names modules relative to the package, wherever it is built", () => {
     expect(code).toContain("조건 형식이 올바르지 않습니다");
     expect(code).not.toMatch(/\\u[0-9a-fA-F]{4}/);
-    expect(code).toMatch(/^ *\/\/ src\/runtime\/eligibility\.ts$/m);
+    expect(code).toMatch(/^ *\/\/ src\/runtime\/conditions\.ts$/m);
     expect(code).not.toContain(pkgDir);
   });
 
@@ -57,30 +57,43 @@ describe("runtime bundle (dist/runtime.gs.js)", () => {
       expect.arrayContaining([
         "assignPrizes",
         "checkApplicantEligibility",
+        "checkFormat",
         "computeTeamScores",
+        "divisionNeedsReview",
         "evaluate",
         "evaluateCondition",
-        "matchesProblem",
+        "freezeDivision",
         "maxTotal",
         "overrideApplies",
         "prizesByTrack",
         "rankTeams",
-        "resolveTeamDivision",
+        "resolveDivision",
         "roundHalfAway",
         "scoringVariables",
-        "trackDivisionSpec",
+        "teamRuleHolds",
         "validateAst",
       ]),
     );
     expect(api).not.toContain("NODE_KINDS");
+    for (const gone of ["matchesProblem", "resolveTeamDivision", "trackDivisionSpec"]) expect(api).not.toContain(gone);
   });
 
-  it("refuses a dangerous matches pattern exactly like Node", () => {
-    const cond = { field: "이름", matches: "^([A-Za-z]+ ?)+$" };
-    const person = { email: "a@example.com", answers: { 이름: `${"A".repeat(28)}1` } };
-    ctx.input = JSON.stringify({ cond, person });
-    expect(() => vm.runInContext("SHK.evaluateCondition(JSON.parse(input).cond, JSON.parse(input).person)", ctx)).toThrow("조건의 정규식을 쓸 수 없습니다(맨 위).");
-    expect(inBundle("SHK.matchesProblem(input)", "^(\\w+\\s?)*$")).toBe(matchesProblem("^(\\w+\\s?)*$"));
+  it("refuses matches and oversized conditions with the same EngineError as Node", () => {
+    const person = { email: "a@example.com", answers: { 이름: "김" } };
+    const thrown = (f: () => unknown) => {
+      try {
+        f();
+      } catch (e) {
+        return { name: (e as Error).name, message: (e as Error).message };
+      }
+      return null;
+    };
+    for (const cond of [{ field: "이름", matches: "^김" }, { field: "이름", in: Array.from({ length: 201 }, (_, i) => i) }]) {
+      ctx.input = JSON.stringify({ cond, person });
+      const inside = thrown(() => vm.runInContext("SHK.evaluateCondition(JSON.parse(input).cond, JSON.parse(input).person)", ctx));
+      expect(inside).toEqual(thrown(() => evaluateCondition(cond as never, person)));
+      expect(inside?.name).toBe("EngineError");
+    }
   });
 
   it("evaluates formula ASTs exactly like Node", () => {

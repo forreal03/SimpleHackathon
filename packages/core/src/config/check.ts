@@ -1,10 +1,9 @@
-// Validation rules V1–V15 (design doc 7). V13 (extends) is reported while loading, V9 by the server.
+// Validation rules V1–V15 and V24 (design doc 10.2). V13 (extends) is reported while loading, V9 by the server.
 import YAML from "yaml";
 import { addonEnabled, findAddon, listAddons } from "../addons/registry.js";
 import { compileScoring, toCriteria } from "../build/event-json.js";
 import { compileFormula } from "../formula/parse.js";
 import { isName } from "../runtime/formula/ast.js";
-import { matchesProblem } from "../runtime/eligibility.js";
 import { maxTotal, overrideApplies, scoringVariables } from "../runtime/scoring.js";
 import type { Cond } from "../runtime/types.js";
 import { roundHalfAway } from "../runtime/util.js";
@@ -481,8 +480,9 @@ function checkAddons(c: ResolvedConfig): Diagnostic[] {
 /**
  * V15: tracks open defined divisions (and per-division prize tables name them), overrides name
  * defined tracks and divisions (and are warned about when they match no track × division),
- * conditions read question keys or email / email_domain, and every `matches` pattern passes
- * matchesProblem. Email addresses in a condition are warned about: event.json is public.
+ * conditions read question keys or email / email_domain / hosted_domain (verified.<key> needs
+ * intake.proofs, not declarable yet). Email addresses in a condition are warned about: event.json is
+ * public. V24: `matches` conditions and question `pattern` / `regex` keys are errors.
  */
 function checkReferences(c: ResolvedConfig): Diagnostic[] {
   const out: Diagnostic[] = [];
@@ -507,20 +507,33 @@ function checkReferences(c: ResolvedConfig): Diagnostic[] {
     }
   });
 
-  const fields = new Set(["email", "email_domain", ...c.intake.fields.map((f) => f.key)]);
+  const fields = new Set(["email", "email_domain", "hosted_domain", ...c.intake.fields.map((f) => f.key)]);
   const walk = (cond: Cond, at: string): void => {
     if ("all" in cond) return cond.all.forEach((child, i) => walk(child, `${at}.all[${i}]`));
     if ("any" in cond) return cond.any.forEach((child, i) => walk(child, `${at}.any[${i}]`));
     if ("not" in cond) return walk(cond.not, `${at}.not`);
     if (!("field" in cond)) return;
-    if (!fields.has(cond.field)) out.push(error("V15", `${at}.field`, `조건이 읽는 질문 "${cond.field}"가 intake.fields에 없습니다. 질문 key나 email, email_domain을 적어 주세요.`));
+    if (cond.field.startsWith("verified.")) {
+      // Proof keys come with intake.proofs (APP-6), which this config version cannot declare yet.
+      out.push(error("V15", `${at}.field`, `조건이 읽는 증빙 "${cond.field.slice(9)}"가 intake.proofs에 없습니다. 질문 key나 email, email_domain, hosted_domain을 적어 주세요.`));
+    } else if (!fields.has(cond.field)) {
+      out.push(error("V15", `${at}.field`, `조건이 읽는 질문 "${cond.field}"가 intake.fields에 없습니다. 질문 key나 email, email_domain, hosted_domain을 적어 주세요.`));
+    }
     if (cond.field === "email" && [cond.eq, cond.ne, cond.in, cond.nin].some((v) => v !== undefined)) {
       out.push(warning("V15", at, "조건에 적은 메일 주소는 공개되는 event.json에 그대로 실립니다. 사전 등록자처럼 개인 메일 명단은 조건 대신 시트 같은 비공개 명단으로 확인하세요."));
     }
-    const problem = cond.matches === undefined ? null : matchesProblem(cond.matches);
-    if (problem !== null) out.push(error("V15", `${at}.matches`, problem));
+    if (Object.hasOwn(cond, "matches")) out.push(error("V24", `${at}.matches`, MATCHES_REMOVED));
   };
   for (const [id, d] of Object.entries(c.divisions)) walk(d.when, `divisions.${id}.when`);
   c.intake.eligibility.forEach((rule, i) => walk(rule.when, `intake.eligibility[${i}].when`));
+  c.intake.fields.forEach((f, i) => {
+    for (const key of ["pattern", "regex"] as const) {
+      if (f[key] !== undefined) out.push(error("V24", `intake.fields[${i}].${key}`, "질문의 정규식(pattern, regex)은 쓸 수 없습니다. format 프리셋(digits, alnum, email, url, github_login)과 길이 제한(max)을 쓰세요."));
+    }
+  });
   return out;
 }
+
+/** V24 for a `matches` condition, with what to write instead (design doc 10.2). */
+const MATCHES_REMOVED =
+  "정규식 조건(matches)은 v0.5에서 없앴습니다. 형식 검사는 질문의 format(digits, alnum, email, url, github_login)과 길이 제한으로 하세요. 예: { field: student_id, matches: '^\\d{8}$' } 대신 질문 student_id에 format: digits를 적습니다.";

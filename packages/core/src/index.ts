@@ -10,5 +10,6 @@ export * from "./config/check.js";
 export * from "./addons/registry.js";
 export * from "./build/event-json.js";
 export * from "./describe/event.js";
+export * from "./describe/division.js";
 export * from "./build/diff.js";
 export * from "./results/simulate.js";

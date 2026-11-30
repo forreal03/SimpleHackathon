@@ -29,7 +29,7 @@ describe("buildEventJson: the examples (design doc 8.3)", () => {
 
   it("puts the runtime shapes of scoring and divisions in, formulas with their ASTs", () => {
     const { eventJson } = buildExample("company");
-    expect(eventJson.divisions.intern).toEqual({ name: "학생 인턴", when: { field: "고용 형태", eq: "학생 인턴" }, teamRule: "all_members" });
+    expect(eventJson.divisions.intern).toEqual({ name: "학생 인턴", when: { field: "고용 형태", eq: "학생 인턴" }, team_rule: "all_members" });
     expect(eventJson.scoring).toMatchObject({ formula: null, judgeAggregate: { method: "trimmed_mean", trim: 1 }, rankGroups: ["track", "division"] });
     expect(eventJson.scoring.overrides).toEqual([
       {
@@ -49,6 +49,21 @@ describe("buildEventJson: the examples (design doc 8.3)", () => {
         { key: "quality", name: "코드 품질", weight: 1, max: 20 },
       ],
     });
+  });
+
+  it("gives a pick rule the kind of its question, and a single question's option order", () => {
+    const { config: resolved } = buildExample("company");
+    const fields = [
+      { key: "학년", type: "single", options: ["1", "2", "3", "4"] },
+      { key: "경력", type: "number" },
+    ];
+    const changed = withChanges(resolved, {
+      intake: { fields: [...resolved.intake.fields, ...fields] },
+      divisions: { intern: { team_rule: { pick: { by: "학년", order: "max" } } }, senior: { name: "경력부", team_rule: { pick: { by: "경력", order: "min" } } } },
+    });
+    const { divisions } = buildEventJson(changed);
+    expect(divisions.intern!.team_rule).toEqual({ pick: { by: "학년", order: "max", kind: "rank", rank: ["1", "2", "3", "4"] } });
+    expect(divisions.senior!.team_rule).toEqual({ pick: { by: "경력", order: "min", kind: "number" } });
   });
 
   it("keeps only enabled add-ons, with option defaults filled in", () => {

@@ -4,7 +4,7 @@ import { findAddon, addonEnabled } from "../addons/registry.js";
 import { buildEventJson, KIT_VERSION, toCriteria } from "../build/event-json.js";
 import type { ResolvedConfig } from "../config/schema.js";
 import { maxTotal, overrideApplies } from "../runtime/scoring.js";
-import type { Cond, Criterion } from "../runtime/types.js";
+import type { Cond, Criterion, TeamRule } from "../runtime/types.js";
 import { roundHalfAway } from "../runtime/util.js";
 
 type Scoring = ResolvedConfig["scoring"];
@@ -46,7 +46,7 @@ export interface TrackView {
   name: string;
   teams: string[];
   division_mode: "declared" | "auto";
-  divisions: { id: string; name: string; team_rule: string; when: Cond }[];
+  divisions: { id: string; name: string; team_rule: TeamRule; when: Cond }[];
   prizes: ResolvedConfig["tracks"][string]["prizes"];
   places: PlaceScoring[];
 }

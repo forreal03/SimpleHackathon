@@ -3,7 +3,7 @@
   "kit": {
     "version": "0.1.0"
   },
-  "config_hash": "b2f4322bb2bda2ab",
+  "config_hash": "2ea84e5dcfa9d808",
   "event": {
     "id": "corp-hack-2027",
     "name": "사내 해커톤 2027",
@@ -48,6 +48,8 @@
         "staff"
       ],
       "division_mode": "auto",
+      "division_as_of": "team_lock",
+      "unit": "team",
       "prizes": {
         "intern": [
           {
@@ -78,7 +80,7 @@
         "field": "고용 형태",
         "eq": "학생 인턴"
       },
-      "teamRule": "all_members"
+      "team_rule": "all_members"
     },
     "staff": {
       "name": "정직원",
@@ -89,7 +91,7 @@
           "계약직"
         ]
       },
-      "teamRule": "any_member"
+      "team_rule": "any_member"
     }
   },
   "intake": {

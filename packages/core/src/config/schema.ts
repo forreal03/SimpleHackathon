@@ -2,7 +2,7 @@
 // header only, because layers may be partial and hold merge directives; the merged result is
 // checked in full by ResolvedConfigSchema, which also fills in the defaults.
 import { z } from "zod";
-import { COND_OPS } from "../runtime/eligibility.js";
+import { COND_LIMITS, COND_OPS } from "../runtime/conditions.js";
 import type { Cond } from "../runtime/types.js";
 import type { Diagnostic } from "./check.js";
 
@@ -28,10 +28,13 @@ export const ConfigFileSchema = z
   });
 export type ConfigFile = z.infer<typeof ConfigFileSchema>;
 
-// ── conditions (design doc 4.1) ──────────────────────────────────────────────────────────────
+// ── conditions (design doc 7.1) ──────────────────────────────────────────────────────────────
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const COND_KINDS = ["all", "any", "not", "field"];
+/** `matches` is accepted here so that V24 can say exactly what replaced it; the runtime refuses it. */
+const SCHEMA_OPS: readonly string[] = [...COND_OPS, "matches"];
+const LIMIT_TEXT = `조건은 중첩 ${COND_LIMITS.depth}단계, 조건 ${COND_LIMITS.nodes}개, 목록 ${COND_LIMITS.list}개, 글자 값 ${COND_LIMITS.text}자까지 적을 수 있습니다.`;
 const COND_SHAPES = "{}, { all: [...] }, { any: [...] }, { not: ... }, { field: ..., <연산자>: ... }";
 
 interface CondIssue {
@@ -39,17 +42,20 @@ interface CondIssue {
   message: string;
 }
 
-const isScalar = (v: unknown) => typeof v === "string" || (typeof v === "number" && Number.isFinite(v));
+const isScalar = (v: unknown) => typeof v === "string" || typeof v === "boolean" || (typeof v === "number" && Number.isFinite(v));
+const isList = (v: unknown, item: (x: unknown) => boolean) => Array.isArray(v) && v.length >= 1 && v.length <= COND_LIMITS.list && v.every(item);
 
 /** What is wrong with the value an operator got, or null. */
 function opValueProblem(op: string, value: unknown): string | null {
+  const long = (Array.isArray(value) ? value : [value]).some((v) => typeof v === "string" && v.length > COND_LIMITS.text);
+  if (long) return `글자 값은 ${COND_LIMITS.text}자까지 적을 수 있습니다.`;
   switch (op) {
     case "eq":
     case "ne":
-      return isScalar(value) ? null : "문자열이나 숫자를 적어야 합니다.";
+      return isScalar(value) ? null : "문자열, 숫자, true·false 중 하나를 적어야 합니다.";
     case "in":
     case "nin":
-      return Array.isArray(value) && value.every(isScalar) ? null : "문자열이나 숫자의 목록을 적어야 합니다.";
+      return isList(value, isScalar) ? null : `문자열, 숫자, true·false의 목록(1~${COND_LIMITS.list}개)을 적어야 합니다.`;
     case "gt":
     case "gte":
     case "lt":
@@ -62,11 +68,27 @@ function opValueProblem(op: string, value: unknown): string | null {
     case "exists":
       return typeof value === "boolean" ? null : "true나 false를 적어야 합니다.";
     default:
-      return Array.isArray(value) && value.every((d) => typeof d === "string") ? null : "도메인 목록을 적어야 합니다.";
+      return isList(value, (d) => typeof d === "string" && d !== "") ? null : `도메인 목록(1~${COND_LIMITS.list}개)을 적어야 합니다.`;
   }
 }
 
-function condIssues(value: unknown, path: (string | number)[]): CondIssue[] {
+/** Shape problems first; a condition over the limits gets one issue at its root (design doc 7.1). */
+function condProblems(value: unknown): CondIssue[] {
+  const issues = condIssues(value, [], 0);
+  if (issues.length > 0) return issues;
+  let nodes = 0;
+  const count = (c: unknown): void => {
+    nodes++;
+    const o = c as Record<string, unknown>;
+    for (const k of ["all", "any"]) if (Array.isArray(o[k])) (o[k] as unknown[]).forEach(count);
+    if (typeof o.not === "object") count(o.not);
+  };
+  count(value);
+  return nodes > COND_LIMITS.nodes ? [{ path: [], message: LIMIT_TEXT }] : [];
+}
+
+function condIssues(value: unknown, path: (string | number)[], depth: number): CondIssue[] {
+  if (depth > COND_LIMITS.depth) return [{ path, message: LIMIT_TEXT }];
   if (typeof value !== "object" || value === null || Array.isArray(value)) return [{ path, message: `조건은 ${COND_SHAPES} 중 하나로 적어야 합니다.` }];
   const obj = value as Record<string, unknown>;
   const keys = Object.keys(obj);
@@ -79,16 +101,17 @@ function condIssues(value: unknown, path: (string | number)[]): CondIssue[] {
   const kind = kinds[0]!;
   if (kind !== "field") {
     if (keys.length > 1) return [{ path, message: `${kind} 조건에는 다른 키를 함께 쓸 수 없습니다: ${keys.filter((k) => k !== kind).join(", ")}` }];
-    if (kind === "not") return condIssues(obj.not, [...path, "not"]);
+    if (kind === "not") return condIssues(obj.not, [...path, "not"], depth + 1);
     const list = obj[kind];
     if (!Array.isArray(list)) return [{ path: [...path, kind], message: `${kind}에는 조건의 목록을 적어야 합니다.` }];
-    return list.flatMap((c, i) => condIssues(c, [...path, kind, i]));
+    if (list.length > COND_LIMITS.list) return [{ path: [...path, kind], message: LIMIT_TEXT }];
+    return list.flatMap((c, i) => condIssues(c, [...path, kind, i], depth + 1));
   }
   const issues: CondIssue[] = [];
   if (typeof obj.field !== "string" || obj.field === "") issues.push({ path: [...path, "field"], message: "field에는 질문 key를 적어야 합니다." });
-  const unknown = keys.filter((k) => k !== "field" && !(COND_OPS as readonly string[]).includes(k));
+  const unknown = keys.filter((k) => k !== "field" && !SCHEMA_OPS.includes(k));
   if (unknown.length > 0) issues.push({ path, message: `알 수 없는 연산자입니다: ${unknown.join(", ")}. 쓸 수 있는 연산자: ${COND_OPS.join(", ")}` });
-  const ops = COND_OPS.filter((op) => keys.includes(op));
+  const ops = SCHEMA_OPS.filter((op) => keys.includes(op));
   if (ops.length !== 1 && unknown.length === 0) issues.push({ path, message: "field 조건에는 연산자를 정확히 하나 적어야 합니다." });
   for (const op of ops) {
     const problem = opValueProblem(op, obj[op]);
@@ -99,7 +122,7 @@ function condIssues(value: unknown, path: (string | number)[]): CondIssue[] {
 
 /** The condition language, checked by hand so every problem gets a precise Korean message. */
 export const CondSchema = z.custom<Cond>().superRefine((value, ctx) => {
-  for (const issue of condIssues(value, [])) ctx.addIssue({ code: "custom", path: issue.path, message: issue.message });
+  for (const issue of condProblems(value)) ctx.addIssue({ code: "custom", path: issue.path, message: issue.message });
 });
 
 // ── scoring (design doc 3.1) ─────────────────────────────────────────────────────────────────
@@ -185,15 +208,31 @@ const TrackSchema = z.strictObject({
   order: z.number().optional(),
   divisions: z.array(z.string()).default([]),
   division_mode: z.enum(["declared", "auto"]).default("declared"),
+  /** When a team's division is fixed (design doc 7.6). */
+  division_as_of: z.enum(["application", "team_lock", "submission"]).default("team_lock"),
+  /** individual: the one member's answers decide a division, without a team rule (D45). */
+  unit: z.enum(["team", "individual", "organization"]).default("team"),
   vote: z.strictObject({ from: z.string(), until: z.string() }).optional(),
   prizes: z.union([z.array(PrizeSchema), z.record(z.string(), z.array(PrizeSchema))]).default([]),
   submit_deadline: z.string().optional(),
 });
 
+/** At most six decimal places, like rubric scales (D43). */
+const sixDecimals = (x: number) => Math.abs(x * 1e6 - Math.round(x * 1e6)) < 1e-6;
+
+/** Team quantifiers of design doc 7.4. `pick.kind` and `pick.rank` are filled in by build. */
+const TeamRuleSchema = z.union([
+  z.enum(["all_members", "any_member", "no_member", "majority", "leader"]),
+  z.strictObject({ at_least: z.number().int().min(1) }),
+  z.strictObject({ at_most: z.number().int().min(0) }),
+  z.strictObject({ ratio: z.number().gt(0).max(1).refine(sixDecimals, "ratio는 소수 6자리까지 적습니다.") }),
+  z.strictObject({ pick: z.strictObject({ by: z.string().min(1), order: z.enum(["max", "min"]) }) }),
+]);
+
 const DivisionSchema = z.strictObject({
   name: z.string().min(1),
   when: CondSchema.default({}),
-  team_rule: z.enum(["all_members", "any_member", "leader", "majority"]).default("all_members"),
+  team_rule: TeamRuleSchema.default("all_members"),
 });
 
 const FieldSchema = z
@@ -204,6 +243,11 @@ const FieldSchema = z
     required: z.boolean().default(false),
     placeholder: z.string().optional(),
     max: z.number().int().min(1).optional(),
+    /** text only: a format checked character by character (design doc 7.8). */
+    format: z.enum(["digits", "alnum", "email", "url", "github_login"]).optional(),
+    /** Removed regular expressions; accepted here so that V24 can point at them. */
+    pattern: z.unknown().optional(),
+    regex: z.unknown().optional(),
     options: z.array(z.string()).optional(),
     /** multi only: choices that clear the others (e.g. "없음"). */
     solo: z.array(z.string()).optional(),
@@ -215,6 +259,7 @@ const FieldSchema = z
     const choice = f.type === "single" || f.type === "multi";
     if (choice && !f.options?.length) ctx.addIssue({ code: "custom", path: ["options"], message: `${f.type} 질문에는 보기(options)가 있어야 합니다.` });
     if (!choice && f.options) ctx.addIssue({ code: "custom", path: ["options"], message: "options는 single, multi 질문에만 씁니다." });
+    if (f.format && f.type !== "text") ctx.addIssue({ code: "custom", path: ["format"], message: "format은 text 질문에만 씁니다." });
     if (f.solo && f.type !== "multi") ctx.addIssue({ code: "custom", path: ["solo"], message: "solo는 multi 질문에만 씁니다." });
   });
 

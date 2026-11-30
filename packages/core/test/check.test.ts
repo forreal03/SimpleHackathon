@@ -26,6 +26,7 @@ function resolve(over: unknown = {}): ResolvedConfig {
 
 const run = (over: unknown = {}, files: SourceFile[] = []) => checkConfig(resolve(over), { files });
 const problems = (over: unknown = {}, files: SourceFile[] = []) => run(over, files).filter((d) => d.severity !== "info");
+const schemaErrors = (over: unknown) => parseResolved(merge(BASE, over)).diagnostics.map((d) => [d.id, d.path, d.message]);
 const only = (id: string, list: Diagnostic[]) => list.filter((d) => d.id === id).map((d) => [d.severity, d.path, d.message]);
 
 const POPULAR = { addons: { popular_vote: { enabled: true } } };
@@ -402,19 +403,24 @@ describe("V14: modules and add-ons", () => {
 });
 
 describe("V15: references", () => {
-  it("passes defined divisions, question fields, email fields and valid patterns", () => {
+  it("passes defined divisions, question fields, email fields, hosted_domain and every team rule", () => {
     const over = {
-      divisions: { s: { name: "S", when: { all: [{ field: "성함", matches: "^김" }, { field: "email_domain", eq: "example.ac.kr" }, { not: { field: "email", exists: false } }] } } },
-      tracks: { a: { divisions: ["s"], prizes: { s: [{ place: 1, teams: 1 }] } } },
+      divisions: {
+        s: { name: "S", when: { all: [{ field: "성함", exists: true }, { field: "email_domain", domain_in: ["example.ac.kr"] }, { not: { field: "email", exists: false } }, { field: "hosted_domain", eq: "example.ac.kr" }] } },
+        r: { name: "R", team_rule: { ratio: 0.5 } },
+        k: { name: "K", team_rule: { at_least: 2 } },
+        n: { name: "N", team_rule: "no_member" },
+      },
+      tracks: { a: { divisions: ["s", "r", "k", "n"], division_as_of: "submission", prizes: { s: [{ place: 1, teams: 1 }] } } },
       intake: { eligibility: [{ when: { field: "성함", exists: true }, message: "이름을 적어 주세요" }] },
       scoring: { overrides: [{ when: { track: "a", division: "s" }, precision: 1 }] },
     };
     expect(problems(over)).toEqual([]);
   });
 
-  it("refuses undefined divisions and tracks, unknown fields and patterns that do not compile", () => {
+  it("refuses undefined divisions and tracks, unknown fields and unknown proofs", () => {
     const over = {
-      divisions: { s: { name: "S", when: { any: [{ field: "학번", matches: "(" }, { not: { field: "성함", matches: "[" } }] } } },
+      divisions: { s: { name: "S", when: { any: [{ field: "학번", eq: "1" }, { not: { field: "verified.재학", exists: true } }] } } },
       tracks: { a: { divisions: ["s", "ghost"], prizes: { s: [], other: [] } } },
       intake: { eligibility: [{ when: { field: "재학", eq: "재학" }, message: "m" }] },
       scoring: { overrides: [{ when: { track: "b", division: "x" }, precision: 1 }] },
@@ -424,31 +430,62 @@ describe("V15: references", () => {
       ["tracks.a.prizes.other", '상금표의 부문 "other"는 트랙 a에서 열리지 않습니다.'],
       ["scoring.overrides[0].when.track", '덮어쓰기가 가리키는 트랙 "b"이 tracks에 없습니다.'],
       ["scoring.overrides[0].when.division", '덮어쓰기가 가리키는 부문 "x"이 divisions에 없습니다.'],
-      ["divisions.s.when.any[0].field", '조건이 읽는 질문 "학번"가 intake.fields에 없습니다. 질문 key나 email, email_domain을 적어 주세요.'],
-      ["divisions.s.when.any[0].matches", "정규식을 읽을 수 없습니다"],
-      ["divisions.s.when.any[1].not.matches", "정규식을 읽을 수 없습니다"],
-      ["intake.eligibility[0].when.field", '조건이 읽는 질문 "재학"가 intake.fields에 없습니다. 질문 key나 email, email_domain을 적어 주세요.'],
+      ["divisions.s.when.any[0].field", '조건이 읽는 질문 "학번"가 intake.fields에 없습니다. 질문 key나 email, email_domain, hosted_domain을 적어 주세요.'],
+      ["divisions.s.when.any[1].not.field", '조건이 읽는 증빙 "재학"가 intake.proofs에 없습니다. 질문 key나 email, email_domain, hosted_domain을 적어 주세요.'],
+      ["intake.eligibility[0].when.field", '조건이 읽는 질문 "재학"가 intake.fields에 없습니다. 질문 key나 email, email_domain, hosted_domain을 적어 주세요.'],
     ]);
   });
 
-  it("refuses patterns a crafted answer could keep busy, and syntax outside the subset", () => {
-    const rule = (matches: string) => ({ when: { field: "성함", matches }, message: "m" });
-    const over = { intake: { eligibility: [rule("^(\\w+\\s?)*$"), rule("^([A-Za-z]+ ?)+$"), rule(".*a.*a.*b"), rule("(?i:kim)"), rule("^[A-Za-z ]{1,50}$")] } };
-    expect(only("V15", run(over))).toEqual([
-      ["error", "intake.eligibility[0].when.matches", expect.stringMatching(/^반복\(\*, \+, \{n,\}\)이 붙은 그룹 안에는/)],
-      ["error", "intake.eligibility[1].when.matches", expect.stringMatching(/^반복\(\*, \+, \{n,\}\)이 붙은 그룹 안에는/)],
-      ["error", "intake.eligibility[2].when.matches", expect.stringMatching(/^반복이 너무 많아/)],
-      ["error", "intake.eligibility[3].when.matches", "그룹은 (...), (?:...), (?=...), (?!...)만 쓸 수 있습니다."],
+  it("refuses team rules and conditions of the wrong shape or over the limits as SCHEMA errors", () => {
+    const deep = Array.from({ length: 17 }).reduce<object>((c) => ({ not: c }), { field: "성함", exists: true });
+    const over = {
+      divisions: {
+        a: { name: "A", team_rule: { at_least: 0 } },
+        b: { name: "B", team_rule: { ratio: 0.1234567 } },
+        c: { name: "C", team_rule: "everyone" },
+        d: { name: "D", when: deep },
+        e: { name: "E", when: { field: "성함", in: Array.from({ length: 201 }, (_, i) => i) } },
+      },
+    };
+    expect(schemaErrors(over).map(([id, path]) => `${id} ${path}`)).toEqual([
+      "SCHEMA divisions.a.team_rule.at_least",
+      "SCHEMA divisions.b.team_rule.ratio",
+      "SCHEMA divisions.c.team_rule",
+      "SCHEMA divisions.d.when.not.not.not.not.not.not.not.not.not.not.not.not.not.not.not.not.not",
+      "SCHEMA divisions.e.when.in",
     ]);
   });
-
   it("warns about an override that matches no track × division", () => {
     const over = { divisions: { s: { name: "S" }, g: { name: "G" } }, tracks: { a: { divisions: ["g"] } }, scoring: { overrides: [{ when: { division: "s" }, precision: 1 }, { when: { track: "a", division: "g" }, precision: 0 }] } };
     expect(only("V15", run(over))).toEqual([["warning", "scoring.overrides[0].when", expect.stringContaining("어느 팀에도 쓰이지 않습니다")]]);
   });
 
   it("warns that email addresses in a condition become public", () => {
-    const over = { intake: { eligibility: [{ when: { any: [{ field: "email", in: ["a@x.com", "b@y.com"] }, { field: "email", matches: "@example\\.com$" }] }, message: "m" }] } };
+    const over = { intake: { eligibility: [{ when: { any: [{ field: "email", in: ["a@x.com", "b@y.com"] }, { field: "email", domain_in: ["example.com"] }] }, message: "m" }] } };
     expect(only("V15", run(over))).toEqual([["warning", "intake.eligibility[0].when.any[0]", expect.stringContaining("공개되는 event.json에 그대로 실립니다")]]);
+  });
+});
+
+describe("V24: regular expressions", () => {
+  it("refuses matches anywhere in a condition and pattern or regex on a question, saying what replaces them", () => {
+    const over = {
+      divisions: { s: { name: "S", when: { not: { field: "성함", matches: "^김" } } } },
+      intake: {
+        eligibility: [{ when: { all: [{ field: "성함", matches: "^(\\w+\\s?)*$" }] }, message: "m" }],
+        fields: [{ key: "학번", type: "text", pattern: "^\\d{8}$" }, { key: "메모", type: "text", regex: "." }, { key: "성함", type: "text", format: "alnum" }],
+      },
+    };
+    const v24 = only("V24", run(over));
+    expect(v24.map(([severity, path]) => [severity, path])).toEqual([
+      ["error", "divisions.s.when.not.matches"],
+      ["error", "intake.eligibility[0].when.all[0].matches"],
+      ["error", "intake.fields[0].pattern"],
+      ["error", "intake.fields[1].regex"],
+    ]);
+    expect(v24[0]![2]).toMatch(/^정규식 조건\(matches\)은 v0\.5에서 없앴습니다\. 형식 검사는 질문의 format/);
+  });
+
+  it("allows format on text questions only", () => {
+    expect(schemaErrors({ intake: { fields: [{ key: "점수", type: "number", format: "digits" }] } })).toEqual([["SCHEMA", "intake.fields[0].format", "format은 text 질문에만 씁니다."]]);
   });
 });

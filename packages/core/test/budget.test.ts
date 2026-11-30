@@ -43,9 +43,15 @@ const GROUPS: Group[] = [
   },
   {
     name: "부문 판정 runtime (SPEC 13.4)",
-    files: ["packages/core/src/runtime/eligibility.ts"],
-    ceiling: 336,
+    files: ["packages/core/src/runtime/conditions.ts", "packages/core/src/runtime/divisions.ts"],
+    ceiling: 200,
     spec: 200,
+  },
+  {
+    name: "신청서·제출 검사 (core contract 12)",
+    files: ["packages/core/src/runtime/intake.ts"],
+    ceiling: 180,
+    spec: 180,
   },
   {
     name: "사이트 core JS (SPEC 11.6)",

@@ -7,6 +7,14 @@ export function hasOwn(obj: object, key: string): boolean {
   return Object.prototype.hasOwnProperty.call(obj, key);
 }
 
+/** Names no id or key may take (design doc 0.2, D86); another table than the formula's forbidden parts. */
+export const FORBIDDEN_KEYS: readonly string[] = ["constructor", "prototype", "toString", "valueOf", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable", "toLocaleString"];
+
+/** A team or person id of design doc 0.2: no `@` or `.`, so an email can never be one. */
+export function isId(value: unknown): value is string {
+  return typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(value) && value.slice(0, 2) !== "__" && FORBIDDEN_KEYS.indexOf(value) < 0;
+}
+
 /** Fills `{name}` placeholders of a messages.ts template; a placeholder without a value stays empty. */
 export function fmt(template: string, args: Readonly<Record<string, string | number>> = {}): string {
   return template.replace(/\{(\w+)\}/g, (_, key: string) => (hasOwn(args, key) ? String(args[key]) : ""));

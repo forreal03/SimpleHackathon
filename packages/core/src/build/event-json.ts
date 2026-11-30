@@ -5,7 +5,7 @@ import { addonEnabled, findAddon } from "../addons/registry.js";
 import type { CriterionConfig, ResolvedConfig } from "../config/schema.js";
 import { compileFormula } from "../formula/parse.js";
 import { scoringVariables } from "../runtime/scoring.js";
-import type { CompiledFormula, Criterion, DivisionDef, JudgeAggregate, PopularNormalize, ScoringConfig, ScoringOverride } from "../runtime/types.js";
+import type { CompiledFormula, Criterion, DivisionDef, JudgeAggregate, TeamRule, PopularNormalize, ScoringConfig, ScoringOverride } from "../runtime/types.js";
 
 /**
  * Set by a bundler that inlines core (the MCP bundle defines it as the published package's version, SPEC 18.2).
@@ -57,7 +57,7 @@ export function buildEventJson(resolved: ResolvedConfig): EventJson {
     site: resolved.site,
     schedule: resolved.schedule,
     tracks: resolved.tracks,
-    divisions: Object.fromEntries(Object.entries(resolved.divisions).map(([id, d]) => [id, { name: d.name, when: d.when, teamRule: d.team_rule }])),
+    divisions: Object.fromEntries(Object.entries(resolved.divisions).map(([id, d]) => [id, { name: d.name, when: d.when, team_rule: teamRule(resolved, d.team_rule) }])),
     intake: resolved.intake,
     scoring: buildScoringConfig(resolved),
     modules: resolved.modules,
@@ -66,6 +66,15 @@ export function buildEventJson(resolved: ResolvedConfig): EventJson {
   };
   const { schema, kit, ...sections } = structuredClone(body);
   return { schema, kit, config_hash: configHash(body), ...sections };
+}
+
+/** A team rule as the runtime reads it: `pick` gets the kind of its question, and for a single question its option order (design doc 7.4). */
+function teamRule(resolved: ResolvedConfig, rule: TeamRule): TeamRule {
+  if (typeof rule === "string" || !("pick" in rule)) return rule;
+  const field = resolved.intake.fields.find((f) => f.key === rule.pick.by);
+  if (field?.type === "single") return { pick: { ...rule.pick, kind: "rank", rank: [...(field.options ?? [])] } };
+  if (field?.type === "number" || field?.type === "date") return { pick: { ...rule.pick, kind: field.type } };
+  return rule;
 }
 
 /** sha256 of the JSON with keys sorted at every level, first 16 hex chars. */

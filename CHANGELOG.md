@@ -18,6 +18,7 @@ npm 패키지 [`simple-hackathon-ops-mcp`](https://www.npmjs.com/package/simple-
 - `audit_query`가 대회 폴더의 감사 기록만 읽어 v2 설정 대회에서도 동작합니다.
 - 도구가 36개가 됩니다. 0.2.0의 33개는 이름과 인자가 그대로입니다. 출판 전에 SPEC 12.4대로 기본 도구를 20개 이하로 합칩니다.
 - 점수 식이 SPEC 7.3의 규칙을 따릅니다(SPEC 7.6 #1–#4). `^`는 지수로 0부터 4까지의 정수만 받고 `a^2^2`나 괄호 없는 `-a^2`는 오류이며, 이름은 영문 소문자로 세 마디(`screening.crit.idea`)까지 쓰고 함수 인자는 16개까지입니다. 기준 key도 영문 소문자로 시작해야 합니다(V3). 0으로 나누기와 음수의 제곱근은 지금처럼 0으로 계산하지만 이제 시뮬레이션의 팀 경고에 `DIV0: 최종 점수 식에서 …($.b.a[1])`처럼 코드와 식 안의 위치가 남습니다. 반올림은 부동소수 오차를 15자리로 정리한 뒤 하므로 `round(0.03 * 7.5, 2)`가 0.22가 아니라 0.23입니다. 식 오류에는 코드(`F_POW_CHAIN` 등)가 붙고 오타에는 가까운 이름을 제안합니다("jduge" → "judge").
+- 조건과 부문이 SPEC 7.1을 따릅니다(SPEC 7.6 #5–#7). 정규식 조건 `matches`는 없앴고 설정에 남아 있으면 V24 오류입니다. 질문의 `pattern`·`regex`도 V24 오류이고 형식 검사는 text 질문의 `format`(`digits`, `alnum`, `email`, `url`, `github_login`)으로 합니다. 조건은 true·false 값과 Google 계정 도메인 `hosted_domain`을 읽고 `domain_in`은 하위 도메인까지 맞습니다(`kim@cs.example.ac.kr`은 `example.ac.kr`에 맞음). 조건은 중첩 16단계, 조건 100개, 목록 200개, 글자 값 200자까지 적을 수 있습니다. 부문의 `team_rule`에 `no_member`, `{ at_least: k }`, `{ at_most: k }`, `{ ratio: x }`, `{ pick: { by, order } }`를 더하고 트랙에 `division_as_of`(기본 `team_lock`)와 `unit`(기본 `team`)을 더합니다. 팀원이 없는 팀은 어떤 규칙도 만족하지 않습니다. 공개 `event.json`의 부문 규칙 키는 `teamRule`에서 `team_rule`로 바뀝니다. `division_mode`의 기본값은 아직 `declared`입니다.
 - 시뮬레이션의 미채점 팀과 상 경계 동점은 core 1차 구현대로 처리하고(미채점 팀은 0점으로 순위에 듦, 경계 동점은 공동 수상) 결과의 `engine_notes`에 그 사실을 적습니다. SPEC 19.4 Q15의 결정에 따라 바뀔 수 있습니다.
 
 ## 0.2.0 (2026-12-01)

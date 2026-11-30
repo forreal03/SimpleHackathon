@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { buildRuntime } from "../scripts/build-runtime.mjs";
 import type { EventJson } from "../src/build/event-json.js";
 import * as runtime from "../src/runtime/index.js";
-import type { JudgeSheet, TeamForDivision, TeamMember, TeamRef, TeamVotes } from "../src/runtime/types.js";
+import type { DivisionInput, JudgeSheet, TeamMember, TeamRef, TeamVotes } from "../src/runtime/types.js";
 import { buildExample, referenceCase } from "./examples.js";
 
 /** mulberry32: deterministic numbers in [0, 1), so the fixtures are the same on every run. */
@@ -28,7 +28,6 @@ function teamIds(ranges: readonly string[]): string[] {
 }
 
 /** A track as event.json carries it; both sides convert it with trackDivisionSpec and prizesByTrack. */
-type EventTrack = Parameters<typeof runtime.trackDivisionSpec>[0];
 
 interface Fixture {
   name: string;
@@ -37,7 +36,7 @@ interface Fixture {
   sheets: JudgeSheet[];
   votes: TeamVotes | null;
   tracks: EventJson["tracks"];
-  divisions: { track: EventTrack; defs: Record<string, runtime.DivisionDef>; team: TeamForDivision }[];
+  divisions: DivisionInput[];
 }
 
 const leavesOf = (list: readonly runtime.Criterion[]): runtime.Criterion[] => list.flatMap((c) => (c.children?.length ? leavesOf(c.children) : [c]));
@@ -67,7 +66,7 @@ function referenceFixtures(): Fixture[] {
   const votes = Object.fromEntries(teams.map((t) => [t.id, t.id === "02" ? 0 : Math.floor(next() * 40)]));
   votes["02"] = votes["01"]!;
   const golden = referenceCase(eventJson);
-  const noDivisions = { track: eventJson.tracks.hackathon!, defs: {}, team: { members: [] } };
+  const noDivisions: DivisionInput = { track: eventJson.tracks.hackathon!, divisions: {}, members: [] };
   const { scoring, tracks } = eventJson;
   return [
     { name: "reference, random sheets", scoring, teams, sheets: randomSheets(scoring, teams, next), votes, tracks, divisions: [noDivisions] },
@@ -84,12 +83,14 @@ function companyFixture(): Fixture {
   const divisionCases: Fixture["divisions"] = [];
   const teams = teamIds(main.teams).map((id): TeamRef => {
     const members: TeamMember[] = Array.from({ length: 2 + Math.floor(next() * 3) }, (_, i) => ({
+      id: `${id}-m${i}`,
       role: i === 0 ? "leader" : "member",
       person: { email: `member${i}@example.com`, answers: { "고용 형태": kinds[Math.floor(next() * kinds.length)]! } },
     }));
-    const team = { members };
-    divisionCases.push({ track: main, defs, team }, { track: { ...main, division_mode: "declared" }, defs, team: { ...team, declared: "intern" } });
-    return { id, track: "main", division: runtime.resolveTeamDivision(runtime.trackDivisionSpec(main), defs, team).division };
+    const input: DivisionInput = { track: main, divisions: defs, members };
+    divisionCases.push(input, { ...input, track: { ...main, division_mode: "declared" }, declared: "intern" });
+    if (id.endsWith("3")) divisionCases.push({ ...input, override: { division: "staff", reason: "운영진 확인" } });
+    return { id, track: "main", division: runtime.resolveDivision(input).division };
   });
   return { name: "company", scoring: eventJson.scoring, teams, sheets: randomSheets(eventJson.scoring, teams, next), votes: null, tracks: eventJson.tracks, divisions: divisionCases };
 }
@@ -133,8 +134,10 @@ describe("runtime parity: dist/runtime.gs.js vs Node", () => {
 
     if (fixture.divisions.length === 0) continue;
     it(`resolves divisions like Node: ${fixture.name}`, () => {
-      const expected = fixture.divisions.map((c) => runtime.resolveTeamDivision(runtime.trackDivisionSpec(c.track), c.defs, c.team));
-      expect(inBundle("input.map((c) => SHK.resolveTeamDivision(SHK.trackDivisionSpec(c.track), c.defs, c.team))", fixture.divisions)).toEqual(json(expected));
+      const expected = fixture.divisions.map((c) => runtime.resolveDivision(c));
+      expect(inBundle("input.map((c) => SHK.resolveDivision(c))", fixture.divisions)).toEqual(json(expected));
+      const frozen = fixture.divisions.map((c) => runtime.freezeDivision(c, "team_lock", "2027-03-02T09:00:00+09:00", 3));
+      expect(inBundle("input.map((c) => SHK.freezeDivision(c, 'team_lock', '2027-03-02T09:00:00+09:00', 3))", fixture.divisions)).toEqual(json(frozen));
     });
   }
 });

@@ -310,11 +310,11 @@ export interface PrizeAward {
   tieExpanded: boolean;
 }
 
-// ── eligibility ──────────────────────────────────────────────────────────────────────────────
+// ── conditions, eligibility, divisions (design doc 7) ────────────────────────────────────────
 
-export type CondScalar = string | number;
+export type CondScalar = string | number | boolean;
 
-export type CondOp = "eq" | "ne" | "in" | "nin" | "gt" | "gte" | "lt" | "lte" | "matches" | "exists" | "domain_in";
+export type CondOp = "eq" | "ne" | "in" | "nin" | "gt" | "gte" | "lt" | "lte" | "exists" | "domain_in";
 
 /** `{}`: always true. */
 export type AlwaysCond = Record<string, never>;
@@ -332,9 +332,9 @@ export interface NotCond {
 }
 
 /**
- * A check on one field, with exactly one operator (design doc 4.1). `field` is a question key, or
- * `email` / `email_domain` for the verified email. On a multi answer (an array) `eq`/`in` pass when
- * any element matches and `nin` passes when none does.
+ * A check on one field, with exactly one operator (design doc 7.1). `field` is a question key or a
+ * special name: `email`, `email_domain`, `hosted_domain`, `verified.<key>`. On a multi answer (an
+ * array) `eq`/`in` pass when any element matches and `nin` passes when none does.
  */
 export interface FieldCond {
   field: string;
@@ -347,31 +347,34 @@ export interface FieldCond {
   gte?: CondScalar;
   lt?: CondScalar;
   lte?: CondScalar;
-  /** Regular expression; the input is cut to 200 characters first. */
-  matches?: string;
   exists?: boolean;
+  /** Domains; a value matches a domain or any domain under it. */
   domain_in?: string[];
 }
 
-/** Condition language of design doc 4.1, written in YAML/JSON. */
+/** Condition language of design doc 7.1, written in YAML/JSON. */
 export type Cond = AlwaysCond | AllCond | AnyCond | NotCond | FieldCond;
 
 /** A form answer: multi answers are arrays, dates are "YYYY-MM-DD". */
-export type Answer = string | number | string[] | null;
+export type Answer = string | number | boolean | string[] | null;
 
-/** What conditions are evaluated against. */
+/** What conditions are evaluated against (design doc 7.2). */
 export interface Person {
   /** Verified email from the Google ID token, never a form answer. Also gives `email_domain`. */
   email: string;
+  /** `hd` of the ID token (Google Workspace accounts only). */
+  hosted_domain?: string | null;
   /** Answers by question key. */
   answers: Readonly<Record<string, Answer>>;
+  /** Proof keys staff have checked, read as `verified.<key>`. */
+  verified?: Readonly<Record<string, boolean>>;
 }
 
 /** Why a condition failed: condition-side facts only, never anyone's answer. */
 export interface CondFailure {
   /** Location in the condition, e.g. "all[1]" or "any[0].not"; "" for the root. */
   path: string;
-  /** The question key the failed check read; null for a group that failed as a whole. */
+  /** The field the failed check read; null for a group that failed as a whole. */
   field: string | null;
   /** The failed operator, or the group that failed as a whole. */
   op: CondOp | "all" | "any" | "not";
@@ -382,55 +385,144 @@ export interface CondResult {
   failed: CondFailure[];
 }
 
-/** One `intake.eligibility` entry. */
-export interface EligibilityRule {
+/** One `intake.eligibility` entry. `M` is the message type (text, or Localized in config v2). */
+export interface EligibilityRule<M = string> {
   when: Cond;
   /** Shown to the applicant when `when` fails. */
-  message: string;
+  message: M;
 }
 
-export interface EligibilityResult {
+export interface EligibilityResult<M = string> {
   ok: boolean;
   /** Messages of the failed rules, in rule order. */
-  messages: string[];
+  messages: M[];
+  /** Indexes of the failed rules. */
+  failed: number[];
 }
 
-/** How a team qualifies for a division from its members. */
-export type TeamRule = "all_members" | "any_member" | "leader" | "majority";
+/** Text formats a question can require (design doc 7.8), checked character by character. */
+export type FormatPreset = "digits" | "alnum" | "email" | "url" | "github_login";
 
-/** `divisions.<id>`. */
+/** `pick`: the members with the largest (max) or smallest (min) `by` answer are the ones that count. */
+export interface PickRule {
+  by: string;
+  order: "max" | "min";
+  /** Filled in by build from the question type: single → rank (by option order), number, date. */
+  kind?: "rank" | "number" | "date";
+  /** For kind rank: the option values, later ones larger. */
+  rank?: string[];
+}
+
+/** How a team qualifies for a division from its members (design doc 7.4). */
+export type TeamRule =
+  | "all_members"
+  | "any_member"
+  | "no_member"
+  | "majority"
+  | "leader"
+  | { at_least: number }
+  | { at_most: number }
+  | { ratio: number }
+  | { pick: PickRule };
+
+/** A team member. `id` is an internal id (never an email). */
+export interface TeamMember {
+  id: string;
+  role: "leader" | "member";
+  person: Person;
+}
+
+/** teamRuleHolds result: counts only, no sentences (design doc 7.4, 7.7). */
+export interface QuantifierResult {
+  ok: boolean;
+  /** "all_members", "at_least", "pick", "individual", ... */
+  rule: string;
+  /** Members who meet `when` (for pick and leader: among the members that count). */
+  passed: number;
+  /** Members judged (for pick: the members that count; for leader: the leaders). */
+  total: number;
+  /** Members needed, when the rule has such a number. */
+  need: number | null;
+  /** Failures of the members judged, merged (first occurrence order). */
+  failed: CondFailure[];
+}
+
+/** `divisions.<id>` as event.json carries it. */
 export interface DivisionDef {
   name: string;
   when: Cond;
-  teamRule: TeamRule;
+  team_rule: TeamRule;
 }
 
 /** declared: the team picks and the server checks; auto: the first division in order that fits. */
 export type DivisionMode = "declared" | "auto";
 
-/** A track's division settings. */
-export interface TrackDivisionSpec {
-  /** Division ids open in this track; order is display and auto-assignment order. Empty: no divisions. */
-  divisions: string[];
-  divisionMode: DivisionMode;
+/** When a team's division is fixed (design doc 7.6). */
+export type DivisionAsOf = "application" | "team_lock" | "submission";
+
+/** A track's division settings as event.json carries them. */
+export interface DivisionTrack {
+  /** Division ids open in this track, in order. Empty: no divisions. */
+  divisions: readonly string[];
+  division_mode: DivisionMode;
+  /** individual: the one member's answers decide, without a quantifier. */
+  unit?: "team" | "individual" | "organization";
 }
 
-export interface TeamMember {
-  role: "leader" | "member";
-  person: Person;
-}
-
-/** A team as division resolution sees it. */
-export interface TeamForDivision {
-  /** Division id the team chose (declared mode). */
+export interface DivisionInput {
+  track: DivisionTrack;
+  divisions: Readonly<Record<string, DivisionDef>>;
+  members: readonly TeamMember[];
+  /** The division the team chose (declared mode). */
   declared?: string | null;
-  members: TeamMember[];
+  /** Staff override; `reason` (1–500 characters) is never put into results. */
+  override?: { division: string; reason: string } | null;
 }
+
+/** Why a team did or did not fit one division: codes and counts, no sentences (design doc 7.5). */
+export interface DivisionReason {
+  division: string;
+  ok: boolean;
+  rule: string;
+  /** k of at_least / at_most. */
+  k: number | null;
+  /** R = round(x × 1000000) of ratio. */
+  ratio_ppm: number | null;
+  pick: { by: string; order: "max" | "min" } | null;
+  passed: number;
+  total: number;
+  need: number | null;
+  failed: CondFailure[];
+}
+
+export type DivisionProblem = "NO_MATCH" | "NOT_DECLARED" | "DECLARED_NOT_OPEN" | "DECLARED_NOT_MET" | "OVERRIDE_NOT_OPEN";
 
 export interface DivisionResult {
-  /** The team's division, or null when none fits (or the track has none). */
+  division: string | null;
+  /** False blocks the team lock. */
+  ok: boolean;
+  source: "auto" | "declared" | "override" | "none";
+  reasons: DivisionReason[];
+  /** Set only when `ok` is false. */
+  problem: DivisionProblem | null;
+}
+
+/** A division fixed at `as_of` (design doc 7.6). */
+export interface DivisionRecord {
   division: string | null;
   ok: boolean;
-  /** Why the team was rejected or got no division (Korean; never another member's answers). */
-  reasons: string[];
+  reasons: DivisionReason[];
+  /** Member ids when fixed, ascending. */
+  members: string[];
+  as_of: DivisionAsOf;
+  at: string;
+  rule_revision: number;
+  source: DivisionResult["source"];
+  /** Never published. */
+  override_reason: string | null;
+}
+
+export interface DivisionReview {
+  review: boolean;
+  reasons: ("MEMBERS_CHANGED" | "DIVISION_CHANGED" | "NOT_ELIGIBLE" | "OVERRIDE_NOT_OPEN")[];
 }

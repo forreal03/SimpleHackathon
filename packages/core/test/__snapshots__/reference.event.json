@@ -3,7 +3,7 @@
   "kit": {
     "version": "0.1.0"
   },
-  "config_hash": "02796d24a84621ea",
+  "config_hash": "c8bfc051e2fc0661",
   "event": {
     "id": "example-2027",
     "name": "Example Hackathon 2027",
@@ -63,6 +63,8 @@
       "order": 1,
       "divisions": [],
       "division_mode": "declared",
+      "division_as_of": "team_lock",
+      "unit": "team",
       "vote": {
         "from": "2027-04-04T12:12:00+09:00",
         "until": "2027-04-04T12:27:00+09:00"
@@ -90,6 +92,8 @@
       "order": 2,
       "divisions": [],
       "division_mode": "declared",
+      "division_as_of": "team_lock",
+      "unit": "team",
       "vote": {
         "from": "2027-04-04T14:15:00+09:00",
         "until": "2027-04-04T14:25:00+09:00"
