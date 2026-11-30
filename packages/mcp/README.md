@@ -310,7 +310,8 @@ src/
   apps/       앱 정책 판정, 설치 요청 메일 파싱
   ops/        읽기 전용 툴과 앱 툴
   state/      대회별 SQLite (plan, 감사 로그, 앱 결정, 요청)
-  server.ts   MCP 툴 등록
+  tools/      영역별 작업 정의(설정, 현황, 대회 설정, GitHub, 앱)
+  server.ts   instructions, 작업을 도구 12개로 묶는 표, 승인 묻기(input_required)
 scripts/
   bundle.mjs         src/index.ts → dist/index.js (esbuild, Node 내장 모듈만 밖에 두는 ESM 파일 하나)
   third-party.mjs    번들의 metafile(build/metafile.json) → THIRD_PARTY_LICENSES, dist/sbom.cdx.json

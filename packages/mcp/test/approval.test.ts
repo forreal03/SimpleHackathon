@@ -209,6 +209,8 @@ describe("the server's tools", () => {
     expect(instructions.length).toBeLessThanOrEqual(4096);
     const { tools } = await client.listTools();
     expect(tools.length).toBeLessThanOrEqual(20);
+    // MCP-7: the descriptions a client loads up front stay within 4,096 characters together.
+    expect(tools.reduce((n, t) => n + (t.description ?? "").length, 0)).toBeLessThanOrEqual(4096);
     for (const { tool } of Object.values(OLD_TOOL_NAMES)) expect(tools.map((t) => t.name)).toContain(tool);
   });
 });
