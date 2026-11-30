@@ -902,8 +902,10 @@ function checkImages(assets: readonly AssetRef[] | undefined): Diagnostic[] {
     }
     if (a.value.startsWith("data:")) {
       const comma = a.value.indexOf(",");
-      const body = comma < 0 ? "" : a.value.slice(comma + 1).replace(/=+$/, "");
-      size = Math.floor((body.length * 3) / 4);
+      // Trailing "=" padding counted with a loop, not /=+$/ (polynomial backtracking on long "=" runs).
+      let end = a.value.length;
+      while (comma >= 0 && end > comma + 1 && a.value.charCodeAt(end - 1) === 61) end--;
+      size = Math.floor(((comma < 0 ? 0 : end - comma - 1) * 3) / 4);
     } else {
       if (!a.file) continue;
       if (!IMAGE_EXT.test(a.value)) {
