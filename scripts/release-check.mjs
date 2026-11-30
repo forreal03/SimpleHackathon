@@ -209,7 +209,7 @@ if (process.env.RELEASE_TAG) {
 }
 
 // 8. Publishing waits for the owner (SPEC 18.5, REL-11).
-record(8, '소유자 승인', 'manual', 'npm publish, 태그 push, GitHub Release는 소유자 승인 뒤에만(release workflow의 npm environment).');
+record(8, '소유자 승인', 'manual', '소유자가 태그 push, release workflow의 npm environment 승인, npmjs.com Staged Packages의 2FA 승인(단계 출판)을 합니다. GitHub Release도 소유자 승인 뒤에만.');
 report();
 
 function report() {

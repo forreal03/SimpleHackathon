@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | 상태 | **초안 v0.5** (검토 중. core 엔진 1차 구현은 진행됨, 7.6 참고) |
-| 작성일 | 2026-11-17 (2026-11-18 갱신: 19장 소유자 결정 Q2·Q8 반영(11.5 테마와 SITE-11 포함)과 그에 맞춘 1.5·4.2의 꾸미기 목록(글꼴), Q1·Q4·Q5 설명 보강(8.7의 U12 포함), core 구현 계약서 검토에 따른 2장, 5장부터 7장까지, 11장부터 15장까지, 17장의 문서 수정, 열린 질문 Q13·Q14·Q15 추가, M1 단일 파일 번들 반영(3.2와 13.3의 실측값과 source map을 싣지 않는 결정, 13.4의 npm 번들 크기 예산, 17장의 지금 상태), GitHub에서 취소선으로 보이던 물결표 범위 표기 정리. 같은 날 오후: 문서 방향을 19.2에 기록하고 5.5·18.1·18.4·REL-10을 그에 맞춤, 다시 읽으며 찾은 어긋남 정리(MCP-1과 LEAN-5, GH 표와 ADD-13, SET-9의 Q9 표시, V9를 뺀 규칙 수, D3 시점, U 항목의 실험 시점, 15.4의 Q1 표시, NG2·REL-12·17장의 Q10·Q5 표시, 7.6과 Q15, 식과 가산점, 6.4의 심각도, 4.1·8.2·8.3·10.5·12.1·13.2·16·19.1·19.3의 문구, 11장의 U26·꾸미기 범위·CI 가드, 3.2의 측정값 설명, 5분 요약의 M1 상태). 그 뒤 소유자 답에 따라 사이트 문구를 결정 반영 대상에 더하고(19.2, 5분 요약·10장·10.3·10.4 함께), 맡겨진 U12 대안과 Node 없는 PC의 처리를 19.3에 정하고(8.2·8.4·8.7·9.4·PROV-1·Q1·Q4 함께), 18.5의 진행 방식을 git hook·CI·루트 `CLAUDE.md`로 검사하게 함. 저장소 이름을 `SimpleHackathon`으로 바꿈(Q6 해결, 19.2·19.1·Q5 함께). 0.2.0 출판 준비(release:check, CHANGELOG, 출판 workflow, Dependabot과 번들 감사)를 17장 지금 상태에 적음. 한국어 문서의 문체를 im-not-ai(Humanize KR) 규칙에 맞춰 다듬고 그 규칙을 19.2에 기록함. 2026-12-01: 소유자 결정으로 보안 수정과 옛 커밋 d98de95를 0.2.0에 넣음(17장, 19.2), 12.4에 `status_report` 행을 더함. 같은 날 12.2에 서버가 직접 묻는 승인(elicitation)과 0.2.0의 도구 이름, `schedule_set`의 승인을 적고 MCP-11을 그에 맞춤. GH-6과 15.1에 마감을 알 수 없으면 공개 전환을 막는다고 적음. 12.2에 틀린 확인 코드 5번이면 계획을 무효로 한다고 적음) |
+| 작성일 | 2026-11-17 (2026-11-18 갱신: 19장 소유자 결정 Q2·Q8 반영(11.5 테마와 SITE-11 포함)과 그에 맞춘 1.5·4.2의 꾸미기 목록(글꼴), Q1·Q4·Q5 설명 보강(8.7의 U12 포함), core 구현 계약서 검토에 따른 2장, 5장부터 7장까지, 11장부터 15장까지, 17장의 문서 수정, 열린 질문 Q13·Q14·Q15 추가, M1 단일 파일 번들 반영(3.2와 13.3의 실측값과 source map을 싣지 않는 결정, 13.4의 npm 번들 크기 예산, 17장의 지금 상태), GitHub에서 취소선으로 보이던 물결표 범위 표기 정리. 같은 날 오후: 문서 방향을 19.2에 기록하고 5.5·18.1·18.4·REL-10을 그에 맞춤, 다시 읽으며 찾은 어긋남 정리(MCP-1과 LEAN-5, GH 표와 ADD-13, SET-9의 Q9 표시, V9를 뺀 규칙 수, D3 시점, U 항목의 실험 시점, 15.4의 Q1 표시, NG2·REL-12·17장의 Q10·Q5 표시, 7.6과 Q15, 식과 가산점, 6.4의 심각도, 4.1·8.2·8.3·10.5·12.1·13.2·16·19.1·19.3의 문구, 11장의 U26·꾸미기 범위·CI 가드, 3.2의 측정값 설명, 5분 요약의 M1 상태). 그 뒤 소유자 답에 따라 사이트 문구를 결정 반영 대상에 더하고(19.2, 5분 요약·10장·10.3·10.4 함께), 맡겨진 U12 대안과 Node 없는 PC의 처리를 19.3에 정하고(8.2·8.4·8.7·9.4·PROV-1·Q1·Q4 함께), 18.5의 진행 방식을 git hook·CI·루트 `CLAUDE.md`로 검사하게 함. 저장소 이름을 `SimpleHackathon`으로 바꿈(Q6 해결, 19.2·19.1·Q5 함께). 0.2.0 출판 준비(release:check, CHANGELOG, 출판 workflow, Dependabot과 번들 감사)를 17장 지금 상태에 적음. 한국어 문서의 문체를 im-not-ai(Humanize KR) 규칙에 맞춰 다듬고 그 규칙을 19.2에 기록함. 2026-12-01: 소유자 결정으로 보안 수정과 옛 커밋 d98de95를 0.2.0에 넣음(17장, 19.2), 12.4에 `status_report` 행을 더함. 같은 날 12.2에 서버가 직접 묻는 승인(elicitation)과 0.2.0의 도구 이름, `schedule_set`의 승인을 적고 MCP-11을 그에 맞춤. GH-6과 15.1에 마감을 알 수 없으면 공개 전환을 막는다고 적음. 12.2에 틀린 확인 코드 5번이면 계획을 무효로 한다고 적음. 같은 날 소유자 결정으로 npm 출판을 단계 출판으로 바꾸고 17장, 18.4, 19.2, Q5를 그에 맞춤) |
 | 대상 | 이 저장소(`SimpleHackathon`, 2026-11-18까지 이름은 `SimpleHackathon-ops-mcp`)를 누구나 받아 쓰는 해커톤 운영 OSS 키트로 재구성합니다. 특정 대회(ENDPoinT 포함)에 한정되지 않고 공개 배포를 전제로 합니다. |
 | 근거 | ENDPoinT 2026 운영 경험(첫 번째 reference case), 해커톤 형식·기존 OSS·Google Apps Script·MCP 사양·심사 방식에 대한 1차 자료 조사(2026-11-17), 현재 코드의 측정값. 비공개 자료는 구조만 요약했고 이름·금액·개인정보는 넣지 않았습니다. |
 | 관련 문서 | `docs/design/core-engines.md`(core 엔진 구현 계약서), 조사 보고서(이 문서의 2장·부록 E에 요약) |
@@ -1878,7 +1878,7 @@ CI가 막는 것: 크기 초과(코드줄 수, 사이트의 gzip 크기, npm 번
 
 **지금 상태(2026-11-18).** core 엔진 1차 구현(M2의 일부)이 먼저 들어갔습니다. 소유자가 요구한 부문·점수·식이 모든 단계의 기반이라서 순서를 앞당겼습니다. M1의 단일 파일 번들은 2026-11-18에 main에 들어갔습니다. 기존 테스트와 저장소의 smoke(MCP SDK 클라이언트로 도구 32개의 이름과 결과 비교)는 Node 22.13·22.23·24·26에서 통과했습니다(24는 CI와 24.22.3). 빈 폴더에 tarball을 설치해 npm 패키지가 하나만 깔리는지 보고 설치된 실행 파일을 stdio로 띄워 도구 목록과 도구 호출, 종료를 확인했는데, 이 검사도 같은 네 버전(22.13.0, 22.23.5, 24.22.3, 26.13.0)에서 통과했습니다. M1 완료 조건 가운데 MCP Inspector와 Claude Code로 띄워 보는 smoke는 아직 하지 않았습니다. 0.2.0 출판 준비는 2026-11-18에 들어갔습니다. 서버가 알리는 버전은 이제 `package.json`에서 읽고 smoke가 두 값이 같은지 확인합니다. CI의 감사(REL-9, `audit-bundle.mjs`)는 번들에 든 라이브러리에 moderate 이상의 권고가 나오면 실패하고 개발 도구의 권고나 번들의 low 권고는 경고로만 남깁니다. 그날 기준으로 테스트 도구 쪽에 high 권고가 하나 있었고(picomatch의 GHSA-fc5q-39xc-vjpf. npm audit는 이것을 picomatch·fdir·tinyglobby·vite·vitest 다섯 패키지의 취약점으로 셉니다), 번들의 56개 패키지에는 권고가 없었습니다. Dependabot은 매주 직접 의존성의 새 버전을 올립니다.
 
-출판 workflow(`release.yml`, REL-12)는 `vX.Y.Z` 태그가 올라오면 돕니다. 게시 권한이 없는 job이 `release:check`를 통과시키고 tarball을 만들면, 소유자 승인을 받은 job이 의존 코드를 돌리지 않고 그 tarball만 trusted publishing으로 게시합니다. `release:check`(REL-5)는 18.4의 검사를 한 번에 돌리면서 CHANGELOG의 날짜와 "설정 영향"(REL-3)도 봅니다. 코드가 아직 없는 검사는 "아직 없음"으로 표시됩니다. 13.4의 코드줄 예산은 core의 `budget.test.ts`가 지금 값을 상한으로 두어 더 커지지 않게만 막습니다(수식 엔진 517/400, 부문 판정 336/200, 사이트 core JS 1,272/1,200). 상한을 SPEC 값으로 내리는 일은 엔진을 다시 쓰는 M2에서 합니다. locked invariants 테스트는 M2에서, brand scan과 대회 값 lint는 LEAN-7과 함께, 백엔드 번들 sha256 목록은 M3에서 생깁니다.
+출판 workflow(`release.yml`, REL-12)는 `vX.Y.Z` 태그가 올라오면 돕니다. 게시 권한이 없는 job이 `release:check`를 통과시키고 tarball을 만들면, 소유자 승인을 받은 job이 의존 코드를 돌리지 않고 그 tarball만 trusted publishing의 단계 출판(`npm stage publish`)으로 올립니다. 올린 버전은 소유자가 npmjs.com에서 2FA로 승인해야 공개됩니다(18.4의 8번, Q5). `release:check`(REL-5)는 18.4의 검사를 한 번에 돌리면서 CHANGELOG의 날짜와 "설정 영향"(REL-3)도 봅니다. 코드가 아직 없는 검사는 "아직 없음"으로 표시됩니다. 13.4의 코드줄 예산은 core의 `budget.test.ts`가 지금 값을 상한으로 두어 더 커지지 않게만 막습니다(수식 엔진 517/400, 부문 판정 336/200, 사이트 core JS 1,272/1,200). 상한을 SPEC 값으로 내리는 일은 엔진을 다시 쓰는 M2에서 합니다. locked invariants 테스트는 M2에서, brand scan과 대회 값 lint는 LEAN-7과 함께, 백엔드 번들 sha256 목록은 M3에서 생깁니다.
 
 출판까지 남은 일에는 사람 손이 필요합니다. MCP Inspector와 Claude Code로 띄워 보는 smoke를 직접 해 봐야 하고 소유자가 GitHub environment `npm`(Required reviewers에 소유자)을 먼저 만든 뒤 npm trusted publishing을 등록해야 합니다(Q5). 저장소 설정에서 Dependabot alerts와 security updates가 켜져 있는지도 봐야 합니다. 번들의 간접 의존성 48개는 security updates로만 갱신 PR이 오기 때문입니다. 그다음 출판 커밋에서 버전 숫자와 README의 고정 버전, "아직 출판 전"·"예정" 문구, CHANGELOG 날짜를 고치고 소유자 승인을 받아 태그를 push합니다. 각 릴리스의 npm publish는 소유자 승인 뒤에만 합니다.
 
@@ -1940,7 +1940,7 @@ v0.4의 GitHub template 저장소(downstream 저장소의 starter)는 만들지 
 5. 문서 링크가 모두 살아 있는지
 6. `npm pack --dry-run` 내용과 백엔드 번들 sha256 목록
 7. CHANGELOG의 "설정 영향"(없음, 자동 변환, 수동 조치)
-8. **소유자 승인.** npm publish, 태그, GitHub Release는 이 승인 뒤에만 합니다.
+8. **소유자 승인.** npm publish, 태그, GitHub Release는 이 승인 뒤에만 합니다. npm 출판은 단계 출판이라 workflow가 `npm stage publish`로 올려 둔 버전을 소유자가 npmjs.com의 Staged Packages 탭에서 2FA로 Approve하거나 `npm stage approve <stage-id>`를 해야 공개됩니다(Q5).
 
 잘못 공개하면 `unpublish`를 기대하지 않고 해당 버전을 deprecate하고 patch 버전을 냅니다. 비밀이나 개인정보가 올라갔으면 소유자에게 바로 알리고 그 값을 회전·폐기하는 것이 먼저입니다.
 
@@ -2020,6 +2020,7 @@ v0.4의 GitHub template 저장소(downstream 저장소의 starter)는 만들지 
 | 문서 | SPEC을 PDF로 만들거나 보고서를 따로 쓰지 않습니다. 저장소 설명은 디렉터리마다 instruction 파일(`CLAUDE.md`)로 넣고 M2부터 디렉터리를 만들거나 크게 바꿀 때 함께 씁니다. | 2026-11-18 |
 | 문서 문체 | 한국어 문서는 [im-not-ai](https://github.com/epoko77-ai/im-not-ai)(Humanize KR)의 규칙에 맞춰 사람이 쓴 문장처럼 씁니다. 문장을 다듬을 때는 사실, 고유명사, 숫자, ID, 코드, 링크, 제목, 표 모양, 번호 목록, 따옴표로 옮긴 말, 코드와 검사 스크립트가 글자 그대로 쓰는 문구를 그대로 두고 의무·허용·추측 표현("해야 합니다", "반드시", "할 수 있습니다", "…로 보입니다")의 강도도 바꾸지 않습니다. 소유자에게 하는 설명과 보고도 같은 문체로 합니다. 2026-11-18에 문서를 다듬을 때는 v2.4.7 규칙을 썼습니다. 자세한 규칙은 루트 `CLAUDE.md`의 "문서 문체" 절에 있습니다. im-not-ai와 다른 점은 그 절을 따릅니다. | 2026-11-18 |
 | 0.2.0 범위 | 보안 수정(확인 코드 우회, prompt injection, 마감 판정)과 옛 커밋 d98de95(`status_report`, 모든 브랜치 비밀 검사, 조장 아이디 경고)를 0.2.0에 넣음(17장) | 2026-12-01 |
+| npm 출판 방식 | 단계 출판(staged publishing). Trusted Publisher는 `npm stage publish`만 허용하고 workflow가 올린 버전을 소유자가 npmjs.com에서 2FA로 승인해야 공개됨(18.4의 8번, Q5) | 2026-12-01 |
 
 ### 19.3 권장안으로 정한 것 (바꿀 수 있음)
 
@@ -2081,6 +2082,8 @@ Tier 0 템플릿 시트는 키트가 미리 만들어 두는 원본 Google 시�
 
 **Q5. npm trusted publishing으로 바꿔도 되나?**
 
+결정됨(2026-12-01): 0.2.0부터 trusted publishing으로 출판하고 소유자 결정으로 단계 출판(staged publishing)만 허용합니다(19.2). workflow는 `npm stage publish`로 버전을 올려 두기만 하고 소유자가 npmjs.com의 Staged Packages 탭에서 2FA로 Approve하거나 `npm stage approve <stage-id>`를 해야 공개됩니다. 그래서 GitHub environment `npm`의 승인과 npm의 2FA 승인을 모두 거쳐야 출판됩니다. Staged Packages 화면에서는 npm의 자동 검사가 끝나기 전(validating)에는 Approve가 꺼져 있을 수 있고 검사가 끝난 뒤 새로 고치면 켜집니다. 소유자는 2026-12-01에 아래 4번의 값으로 Trusted Publisher를 등록했습니다. 새 연결은 2일 안에 첫 출판이 성공해야 하고 그러지 못하면 만료되어 지우고 다시 만들어야 합니다.
+
 권장: 0.2.0부터 적용합니다. 아래는 소유자가 할 일이며 소유자만 할 수 있습니다. 패키지 Settings 화면에 들어갈 수 있으면 그 자체로 소유가 확인되므로 `npm whoami`는 따로 하지 않아도 됩니다.
 1. 저장소 이름 변경(Q6)을 먼저 정합니다(2026-11-18에 `SimpleHackathon`으로 바꿈). 등록 값(owner, 저장소, workflow 파일 이름)은 대소문자까지 정확히 맞아야 하고 `package.json`의 `repository.url`과도 같아야 합니다. 등록 값은 고칠 수 없어서 지우고 다시 만들어야 합니다. npm은 저장할 때 검사하지 않습니다.
 2. npm 계정의 2FA를 켭니다.
@@ -2090,15 +2093,15 @@ Tier 0 템플릿 시트는 키트가 미리 만들어 두는 원본 Google 시�
    - Repository: `SimpleHackathon`
    - Workflow filename: `release.yml`
    - Environment: `npm`
-   - 허용 동작: `npm publish`
+   - 허용 동작(Allowed actions): 체크하지 않음. `npm stage publish`는 늘 허용되므로 이 연결로는 단계 출판만 할 수 있습니다.
 
-   npm 11.15.0 이상이 있으면 `npm trust github simple-hackathon-ops-mcp --file release.yml --repo forreal03/SimpleHackathon --env npm --allow-publish`로도 등록할 수 있습니다.
-5. 첫 trusted publish가 성공하면 Publishing access를 "Require two-factor authentication and disallow tokens"로 바꿉니다.
+   npm 11.15.0 이상이 있으면 `npm trust github simple-hackathon-ops-mcp --file release.yml --repo forreal03/SimpleHackathon --env npm --allow-stage-publish`로도 등록할 수 있습니다.
+5. 첫 단계 출판을 승인해 공개되면 Publishing access를 "Require two-factor authentication and disallow tokens"로 바꿉니다.
 
 키트 쪽에서는 `release.yml`을 만듭니다.
 - 권한은 `id-token: write`를 줍니다.
-- Node 24를 씁니다. trusted publishing에 npm 11.5.1 이상과 Node 22.14 이상이 필요하기 때문입니다.
-- build, test, smoke를 통과한 뒤에 게시합니다.
+- Node 24를 씁니다. 단계 출판에 npm 11.15.0 이상과 Node 22.14 이상이 필요하기 때문입니다(trusted publishing만이면 npm 11.5.1 이상).
+- build, test, smoke를 통과한 뒤에 `npm stage publish`로 올립니다. 공개 저장소에서 trusted publishing으로 올리면 provenance가 저절로 붙지만 그 조건 검사가 실패하면 말없이 빠지므로 `--provenance`를 함께 줍니다.
 - README에 `npm audit signatures`를 적습니다(REL-12).
 
 **Q6. 저장소 이름에서 `-mcp`를 뗄까?** (v0.4 Q4) — 결정됨(2026-11-18): 권장안대로 GitHub 저장소 이름을 `SimpleHackathon`으로 바꾸고 npm 이름 `simple-hackathon-ops-mcp`는 유지합니다(19.2). GitHub는 옛 주소의 웹·git 요청을 새 주소로 넘겨 주지만 GitHub Pages 주소는 넘겨 주지 않으므로, 공개 데모 주소는 `https://forreal03.github.io/SimpleHackathon/`으로 바뀝니다. 0.2.0과 trusted publishing 등록(Q5)보다 먼저 정해서 링크 정리가 한 번으로 끝납니다.

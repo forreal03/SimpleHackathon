@@ -1,16 +1,20 @@
 name: release
 
-# Publishes simple-hackathon-ops-mcp to npm (SPEC 18.4, REL-12).
+# Stages simple-hackathon-ops-mcp on npm for the owner to approve (SPEC 18.4, REL-12, staged publishing).
 # Starts when a tag vX.Y.Z is pushed; pushing a tag needs the owner's approval (SPEC 18.5).
 # The publish job uses the GitHub environment "npm", created on 2026-12-01 with the owner as the
-# required reviewer and deployments limited to tags matching v*, so every publish waits for the owner
+# required reviewer and deployments limited to tags matching v*, so every run waits for the owner
 # (SPEC 19.4 Q5). Keep that environment: a run that names a missing environment creates it with no
 # protection rule. npm trusted publishing must name this workflow (file release.yml, environment npm).
 #
+# The publish job runs `npm stage publish`, not `npm publish`: the trusted publisher allows staging only,
+# so the version is not public until the owner approves it with 2FA in the Staged Packages tab on
+# npmjs.com (or `npm stage approve <stage-id>`). Approval is the last step of every release.
+#
 # Dry run: run this workflow by hand (Actions > release > Run workflow, or `gh workflow run release.yml`).
 # The check job runs as for a tag, then the dry-run job takes the same tarball through
-# `npm publish --dry-run` without the npm environment and without an OIDC token. The publish job does
-# not run, so nothing is published.
+# `npm stage publish --dry-run` without the npm environment and without an OIDC token. The publish job
+# does not run, so nothing is staged or published.
 
 on:
   push:
@@ -58,7 +62,8 @@ jobs:
           if-no-files-found: error
 
   # Only this job can get the npm OIDC token, it waits for the owner's approval after the checks pass,
-  # and it runs no dependency code. It runs for a pushed tag only, never for a dry run.
+  # and it runs no dependency code: it stages the check job's tarball as it is (npm runs package scripts
+  # only for a directory, never for a .tgz). It runs for a pushed tag only, never for a dry run.
   publish:
     needs: check
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
@@ -72,13 +77,14 @@ jobs:
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
-      # Trusted publishing needs npm 11.5.1 or later (SPEC 19.4 Q5). Node 24 brings a newer one, so use it
-      # as it is instead of installing npm from the registry in a job that holds the OIDC token.
-      - name: npm 11.5.1 or later
+      # Staged publishing needs npm 11.15.0 or later (trusted publishing alone needs 11.5.1; SPEC 19.4 Q5).
+      # Node 24 brings a newer one (11.19.1 on 2026-12-01), so use it as it is instead of installing npm from
+      # the registry in a job that holds the OIDC token. If this fails, install one exact npm version here.
+      - name: npm 11.15.0 or later
         run: |
           v=$(npm --version)
-          if ! printf '%s\n' 11.5.1 "$v" | sort --version-sort --check=quiet; then
-            echo "::error::npm $v is older than 11.5.1, which trusted publishing needs."
+          if ! printf '%s\n' 11.15.0 "$v" | sort --version-sort --check=quiet; then
+            echo "::error::npm $v is older than 11.15.0, which npm stage publish needs."
             exit 1
           fi
           echo "npm $v"
@@ -86,7 +92,21 @@ jobs:
         with:
           name: package
           path: package
-      - run: npm publish ./package/*.tgz --provenance
+      # With trusted publishing from a public repository npm adds provenance by itself, but it skips it
+      # silently when one of its checks fails. --provenance makes that an error instead of a release
+      # without provenance.
+      - name: npm stage publish
+        run: |
+          set -o pipefail
+          npm stage publish ./package/*.tgz --provenance | tee "$RUNNER_TEMP/stage.txt"
+          {
+            echo "### Staged, not published yet"
+            echo
+            grep -E '^\+ ' "$RUNNER_TEMP/stage.txt" || true
+            echo
+            echo "Approve it with 2FA in the Staged Packages tab on npmjs.com, or run \`npm stage approve <stage-id>\`."
+            echo "Approve may stay disabled while the staged version is validating; refresh the page when it is done."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # The publish job's steps with --dry-run, for a run started by hand. No environment, no id-token.
   dry-run:
@@ -98,11 +118,11 @@ jobs:
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
-      - name: npm 11.5.1 or later
+      - name: npm 11.15.0 or later
         run: |
           v=$(npm --version)
-          if ! printf '%s\n' 11.5.1 "$v" | sort --version-sort --check=quiet; then
-            echo "::error::npm $v is older than 11.5.1, which trusted publishing needs."
+          if ! printf '%s\n' 11.15.0 "$v" | sort --version-sort --check=quiet; then
+            echo "::error::npm $v is older than 11.15.0, which npm stage publish needs."
             exit 1
           fi
           echo "npm $v"
@@ -113,7 +133,7 @@ jobs:
       # npm refuses even a dry run for a version that is already on npm. Before the release commit the
       # package still has the last published version, so then a copy gets a prerelease version and goes
       # through the same command; the tarball from the check job stays as it is.
-      - name: npm publish --dry-run
+      - name: npm stage publish --dry-run
         run: |
           set -- package/*.tgz
           [ "$#" = 1 ] || { echo "::error::expected one tarball, found $#"; exit 1; }
@@ -121,12 +141,12 @@ jobs:
           name=$(manifest "$1" name)
           version=$(manifest "$1" version)
           if [ -z "$(npm view "$name@$version" version 2>/dev/null || true)" ]; then
-            npm publish "$1" --dry-run
+            npm stage publish "$1" --dry-run
           else
             echo "::notice::$name@$version is already on npm; dry-running a copy as $version-dryrun.$GITHUB_RUN_NUMBER"
             mkdir copy
             tar -xzf "$1" -C copy
             cd copy/package
             npm pkg set version="$version-dryrun.$GITHUB_RUN_NUMBER"
-            npm publish . --dry-run --ignore-scripts --tag dry-run
+            npm stage publish . --dry-run --ignore-scripts --tag dry-run
           fi
