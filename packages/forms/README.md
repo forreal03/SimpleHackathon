@@ -21,7 +21,7 @@
 site/
 ├── index.html        화면 뼈대 (헤더 · 페이지 머리 · 신청 과정 · 유의사항 · 신청서 · 푸터)
 ├── config.js         대회마다 고치는 글
-├── demo-form.js      미리보기용 질문 (Config.gs 기본값과 같음, 테스트가 확인)
+├── demo-form.js      데모용 질문 (Config.gs 기본값과 같음, 테스트가 확인)
 └── assets/
     ├── theme.css     ENDPoinT 테마
     └── app.js        로그인 · 모집 기간 · 신청서 (ENDPoinT 신청 스크립트를 옮긴 것)
@@ -53,9 +53,9 @@ site/
 
 다른 시트에 쓰려면(스크립트를 시트에 붙이지 않을 때) 스크립트 속성 `SHEET_ID`를 넣고 `appsscript.json`의 `spreadsheets.currentonly`를 `spreadsheets`로 바꿉니다.
 
-## 미리보기
+## 데모 모드
 
-`config.js`의 `CLIENT_ID`나 `ENDPOINT`가 비어 있으면 **데모 모드**로 열립니다. 아무 데도 보내지 않고, `demo-form.js`의 질문으로 화면과 검사를 확인할 수 있습니다(제출 내용은 개발자 도구 콘솔에 찍힘). 이 `site/`를 그대로 올린 [공개 데모](https://forreal03.github.io/SimpleHackathon/)도 데모 모드라 아무 데도 보내지 않습니다(main의 `site/`가 바뀌면 [`pages.yml`](../../.github/workflows/pages.yml)이 다시 올림).
+`config.js`의 `CLIENT_ID`나 `ENDPOINT`가 비어 있으면 **데모 모드**로 열립니다. 아무 데도 보내지 않고 `demo-form.js`의 질문으로 화면과 검사를 확인할 수 있습니다. 헤더 아래에 데모라는 안내 띠가 늘 보이고, 제출하면 완료 화면에 보냈을 내용을 요약해 보입니다(전체는 개발자 도구 콘솔에 찍힘). 이 `site/`를 그대로 올린 [공개 데모](https://forreal03.github.io/SimpleHackathon/)도 데모 모드라 아무 데도 보내지 않습니다(main의 `site/`가 바뀌면 [`pages.yml`](../../.github/workflows/pages.yml)이 다시 올림).
 
 ```bash
 cd packages/forms/site && python -m http.server 8000   # http://localhost:8000

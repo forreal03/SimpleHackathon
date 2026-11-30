@@ -215,6 +215,28 @@ describe("site in demo mode (config.js empty)", () => {
     expect(fields()[1].classList.contains("bad")).toBe(false);
   });
 
+  it("says on every screen that the demo sends nothing", async () => {
+    await open();
+    const band = $("#demo-band");
+    expect(band.hidden).toBe(false);
+    expect(band.textContent).toBe("데모 로그인과 제출은 흉내만 내고 입력한 내용은 아무 데도 보내지 않습니다. 날짜와 상관없이 열려 있습니다.");
+    expect(band.closest("header")).toBe($("#top-bar"));
+    expect($("#af-auth").textContent).toBe("데모 계정으로 시작하기");
+    expect(document.body.textContent).not.toContain("미리보기");
+
+    $("#af-auth [data-demo]").click();
+    fillAll();
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    $("#af-go").click();
+    await new Promise((r) => setTimeout(r, 750));
+    expect($("#af-done h3").textContent).toBe("데모 제출 완료");
+    expect($("#af-done").textContent).toContain("아무 데도 보내지 않았습니다");
+
+    await open({ url: "/?gate=after" });
+    expect($("#demo-band").textContent).not.toContain("날짜와 상관없이");
+    expect($("#af-gate .gatedev").textContent).toContain("?gate=after로 닫힌 모습");
+  });
+
   it("shows the closed panel instead of the form, without a sign-in button", async () => {
     await open({ url: "/?gate=closed" });
     expect($("#af").hidden).toBe(true);
@@ -322,6 +344,8 @@ describe("site against a live backend", () => {
     expect(document.activeElement).toBe(gh);
     expect(gh.getAttribute("aria-invalid")).toBe("true");
     expect(described(gh).at(-1).textContent).toBe("GitHub 아이디 형식이 아닙니다");
+    // in a live deployment there is no demo band
+    expect($("#demo-band").hidden).toBe(true);
     expect(posts[1]).toMatchObject({ action: "submit", answers: { "GitHub 아이디": "octocat", "소속": ["동아리 A", "동아리 B"] } });
     expect(posts[1].nonce).toBeTruthy();
 

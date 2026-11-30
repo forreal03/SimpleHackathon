@@ -4,7 +4,7 @@
  * ENDPoinT 2026 사이트(2026endpoint.github.io)의 신청서를 그대로 옮기고, 대회마다 바뀌는 것만 떼어 냈다.
  *   - 화면 문구·브랜드는 config.js (window.SHO_CONFIG)
  *   - 질문과 모집 기간은 서버(apps-script/Config.gs)가 GET ?form=1 로 내려 준다
- *   - config.js 가 비어 있으면 demo-form.js 의 질문으로 미리보기(데모) 모드
+ *   - config.js 가 비어 있으면 demo-form.js 의 질문으로 데모 모드 (아무 데도 보내지 않는다)
  *
  * 순서: 페이지 글 채우기 → 움직임 → 로그인(SHOSession) → 질문 받기 → 모집 기간 판정 → 신청서
  */
@@ -391,7 +391,7 @@
         if (DEMO) {
           el.innerHTML = opts.compact
             ? '<button class="tiny fill" type="button" data-demo="1">' + esc(opts.label || '로그인 (데모)') + '</button>'
-            : '<button class="btn btn-o" type="button" data-demo="1"><span>' + esc(opts.label || '미리보기 모드로 열기') + '</span></button>';
+            : '<button class="btn btn-o" type="button" data-demo="1"><span>' + esc(opts.label || '데모 계정으로 시작하기') + '</span></button>';
           el.querySelector('[data-demo]').addEventListener('click', function () { Session.signIn(); });
           return;
         }
@@ -583,13 +583,27 @@
     // 로컬에서 작업할 때만 보이는 안내
     if (G.local || DEMO) {
       var dev = h('div', 'gatedev');
-      dev.innerHTML = '<b>미리보기</b> — 지금 <code>?gate=' + esc(G.forced || 'real') + '</code> 로 닫힌 모습을 보고 있습니다. ' +
-        '주소에서 <code>?gate=…</code> 를 떼면 미리보기에서는 다시 열립니다.';
+      dev.innerHTML = '<strong>' + (DEMO ? '데모' : '로컬 확인') + '</strong> — 지금 <code>?gate=' + esc(G.forced || 'real') + '</code>로 닫힌 모습을 보고 있습니다. ' +
+        '주소에서 <code>?gate=…</code>를 떼면 ' + (DEMO ? '데모' : '로컬') + '에서는 다시 열립니다.';
       box.appendChild(dev);
     }
     box.hidden = false;
     // 스크롤 등장 효과를 기다리지 않고 바로 보이게 둔다 (안내가 안 보이는 것이 가장 나쁘다)
     box.classList.add('in');
+  }
+
+  /**
+   * 데모일 때 헤더 아래에 늘 보이는 안내 띠 (D4). 무엇이 진짜가 아닌지 한 줄로 말한다.
+   * 닫힌 모습(?gate=…)을 볼 때는 '날짜와 상관없이 열림' 문장을 뺀다.
+   */
+  function demoBand(G) {
+    var band = $('demo-band');
+    if (!band || !DEMO) return;
+    band.textContent = '';
+    band.appendChild(h('strong', '', '데모'));
+    band.appendChild(document.createTextNode(' 로그인과 제출은 흉내만 내고 입력한 내용은 아무 데도 보내지 않습니다.' +
+      (G && G.open ? ' 날짜와 상관없이 열려 있습니다.' : '')));
+    band.hidden = false;
   }
 
   /** 헤더 오른쪽 로그인 위젯 — 로그인 전엔 구글 버튼, 후엔 사진·이름·로그아웃 */
@@ -1246,7 +1260,7 @@
 
     function mountLogin() {
       elAuth.innerHTML = '';
-      S.mountButton(elAuth, '미리보기 모드로 열기');
+      S.mountButton(elAuth, '데모 계정으로 시작하기');
     }
 
     /* ============================== 제출 ============================== */
@@ -1302,7 +1316,7 @@
       msg(editing ? '수정 내용을 저장하는 중입니다...' : '신청서를 보내는 중입니다...', '');
 
       if (DEV) {
-        if (window.console) console.log('[미리보기 모드] 실제 전송 없이 아래 내용이 시트로 갑니다:', v);
+        if (window.console) console.log('[데모] 실제 사이트였다면 아래 내용이 시트로 갑니다:', v);
         setTimeout(function () { finish(v, true); }, 700);
         return;
       }
@@ -1406,8 +1420,8 @@
       }));
 
       afDone.innerHTML =
-        '<span class="lab blue">' + (preview ? 'Preview' : 'Submitted') + '</span>' +
-        '<h3>' + (preview ? '미리보기 제출 완료' : esc(D.title || '신청이 접수되었습니다')) + '</h3>' +
+        '<span class="lab blue">' + (preview ? 'Demo' : 'Submitted') + '</span>' +
+        '<h3>' + (preview ? '데모 제출 완료' : esc(D.title || '신청이 접수되었습니다')) + '</h3>' +
         '<p id="af-done-text"></p>' +
         '<div class="af-recap">' + rows.map(function (r) {
           return '<div><span class="lab">' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>';
@@ -1416,8 +1430,8 @@
           '<button class="btn btn-o" type="button" id="af-again"><span>신청서 다시 열기</span></button>' +
         '</div>';
       rich($('af-done-text'), preview
-        ? '설정(config.js)이 비어 있어 실제 시트에는 기록되지 않았습니다. 개발자 도구 콘솔에서 전송될 내용을 확인할 수 있습니다.'
-        : (D.text || '신청해주셔서 감사합니다.'), true);
+        ? '데모라서 아무 데도 보내지 않았습니다. 실제 사이트였다면 아래 내용이 시트에 기록됩니다(전화번호는 화면에 다시 띄우지 않습니다).'
+        : (D.text || '신청해 주셔서 감사합니다.'), true);
       var acts = $('af-done-acts');
       (D.links || []).forEach(function (l) {
         var a = link(l.href, '', 'btn');
@@ -1461,6 +1475,7 @@
     ready = loadForm().then(function (form) {
       var G = makeGate(form.gate);
       setVars({ period: G.period, open: mdhm(G.openAt) || G.period, close: mdhm(G.closeAt) || G.period });
+      demoBand(G);
       if (!G.open) { closeGate(G); return G; }
       headerAuth();
       startForm(form);

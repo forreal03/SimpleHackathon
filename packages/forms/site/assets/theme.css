@@ -195,7 +195,7 @@ footer a:hover{color:#fff}
 .gatebox p{font-size:14px;color:var(--dim);font-weight:300;max-width:58ch}
 .gatebox .when{font-size:12.5px;color:var(--dim-2);letter-spacing:.04em}
 .gatebox .row{margin-top:10px}
-/* 로컬에서만 보이는 미리보기 안내 (배포된 사이트에는 뜨지 않는다) */
+/* 로컬·데모에서만 보이는 닫힌 모습 안내 (실제 배포 사이트에는 뜨지 않는다) */
 .gatedev{margin-top:14px;padding:12px 14px;border:1px dashed rgba(106,163,240,.45);font-size:12.5px;color:var(--dim);line-height:1.8}
 .gatedev code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:var(--blue)}
 
@@ -586,3 +586,9 @@ label.lab{cursor:pointer}
 .qerr{font-size:13px;font-weight:400;line-height:1.7;color:var(--red);margin-top:2px}
 /* 묶음(보기) 아래 까닭 줄은 보기와 조금 띄운다 */
 .opts+.qerr{margin-top:6px}
+
+/* 데모 안내 띠 — 헤더 안에 두어 스크롤해도 늘 보인다 */
+.demo-band{margin:0;padding:7px var(--gut);border-top:1px solid rgba(106,163,240,.28);background:rgba(106,163,240,.1);
+  font-size:13px;font-weight:400;line-height:1.6;color:var(--fg);text-align:center}
+.demo-band strong{color:var(--blue);font-weight:500;margin-right:6px}
+@media (max-width:720px){.demo-band{font-size:12px;padding-block:6px;text-align:left}}
