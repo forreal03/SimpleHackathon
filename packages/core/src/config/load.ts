@@ -121,6 +121,16 @@ function readLayers(loader: Loader, file: string, chain: readonly string[], targ
     loader.diagnostics.push({ id: "YAML", severity: "error", path: displayPath(file), message: `YAML 문법 오류입니다. ${(e as Error).message}` });
     return null;
   }
+  if (isV010(data)) {
+    loader.diagnostics.push({
+      id: "SCHEMA",
+      code: "V010_FORMAT",
+      severity: "error",
+      path: displayPath(file),
+      message: "MCP 0.1.0 형식의 event.yaml입니다. v2 형식으로 옮겨야 합니다.",
+    });
+    return null;
+  }
   const header = ConfigFileSchema.safeParse(data ?? {}, KOREAN_ERRORS);
   if (!header.success) {
     loader.diagnostics.push(...schemaDiagnostics(header.error.issues, [], displayPath(file)));
@@ -147,6 +157,15 @@ function readLayers(loader: Loader, file: string, chain: readonly string[], targ
   const own = Object.fromEntries(Object.entries(data as Record<string, unknown>).filter(([k]) => !(HEADER_KEYS as readonly string[]).includes(k)));
   layers.push({ file, data: own });
   return { kind: header.data.kind, layers };
+}
+
+/**
+ * An MCP 0.1.0 event.yaml: no `schema`, and `event_id` at the top (design doc 8.4). Reported as one
+ * diagnostic instead of dozens of unknown keys.
+ */
+function isV010(data: unknown): boolean {
+  if (typeof data !== "object" || data === null || Array.isArray(data)) return false;
+  return !Object.hasOwn(data, "schema") && Object.hasOwn(data, "event_id");
 }
 
 /** `preset:<name>@<major>`, `profile:<name>`, or a path relative to the referring file. */

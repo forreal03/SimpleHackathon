@@ -17,6 +17,8 @@ export type Severity = "error" | "warning" | "info";
 export interface Diagnostic {
   /** Rule id, e.g. "V4". */
   id: string;
+  /** Finer code inside the rule, when a caller needs to tell cases apart (e.g. "V010_FORMAT"). */
+  code?: string;
   severity: Severity;
   path: string;
   message: string;

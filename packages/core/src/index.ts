@@ -9,3 +9,4 @@ export * from "./config/locked.js";
 export * from "./config/check.js";
 export * from "./addons/registry.js";
 export * from "./build/event-json.js";
+export * from "./describe/event.js";

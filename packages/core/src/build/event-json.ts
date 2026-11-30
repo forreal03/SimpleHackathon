@@ -7,8 +7,20 @@ import { compileFormula } from "../formula/parse.js";
 import { scoringVariables } from "../runtime/scoring.js";
 import type { CompiledFormula, Criterion, DivisionDef, JudgeAggregate, PopularNormalize, ScoringConfig, ScoringOverride } from "../runtime/types.js";
 
-/** Version of this kit (the core package), written into event.json and the runtime bundle banner. */
-export const KIT_VERSION: string = (JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version: string }).version;
+/**
+ * Set by a bundler that inlines core (the MCP bundle defines it as the published package's version, SPEC 18.2).
+ * Never declared at runtime otherwise, so `typeof` is the only safe way to read it.
+ */
+declare const __SHK_KIT_VERSION__: string | undefined;
+
+/**
+ * Version of this kit, written into event.json. Inside the MCP bundle it is the npm package's version (one
+ * package, one version); from source or core's own dist it is the core package's version.
+ */
+export const KIT_VERSION: string =
+  typeof __SHK_KIT_VERSION__ === "string"
+    ? __SHK_KIT_VERSION__
+    : (JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version: string }).version;
 
 type Resolved<K extends keyof ResolvedConfig> = ResolvedConfig[K];
 
