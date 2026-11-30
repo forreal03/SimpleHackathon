@@ -13,9 +13,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PACKAGE_VERSION = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).version;
 // The 0.1.0 tool surface plus status_report (SPEC 12.4) and the 0.3.0 scoring-engine tools added so far
 // (SPEC 17, M2). Change it together with the tools.
-const EXPECTED_TOOLS = 34;
+const EXPECTED_TOOLS = 36;
 const EXPECTED_TOOL_NAMES = [
-  "event_get", "event_init", "org_check", "org_settings_plan", "org_settings_apply", "schedule_get", "schedule_set",
+  "event_get", "event_plan", "plan_apply", "event_init", "org_check", "org_settings_plan", "org_settings_apply", "schedule_get", "schedule_set",
   "roster_source_set", "roster_sources", "roster_sync", "github_handles_check", "teams_list", "teams_plan",
   "teams_apply", "team_move_member", "repos_plan", "repos_apply", "repos_freeze", "repos_visibility_plan",
   "repos_visibility_apply", "repos_activity", "reviewer_set", "reviewer_remove", "reviewers_list",
@@ -93,6 +93,21 @@ async function smoke(entry, { cwd, env = process.env, print = () => {} }) {
     expect(!got.isError && view.format === "v2" && view.check.errors === 0, "event_get did not read the reference example without errors");
     expect(view.view.kit_version === PACKAGE_VERSION, `event_get reports kit ${view.view.kit_version}, package.json is ${PACKAGE_VERSION}`);
     expect(hackathon?.max_total === 100, "event_get did not compute max_total 100 for the reference example");
+
+    // The scoring engine on the golden case: team 03 judged 76 and 84 with 27 of 180 votes scores 80.99.
+    const sheet = (judge, total) => ({ judge, team: "03", scores: { idea: total / 4, done: total / 4, ux: total / 4, arch: total / 4 } });
+    const votes = [80, 36, 27, 18, 9, 3, 0, 4, 2, 1];
+    const sample = {
+      teams: votes.map((_, i) => ({ id: String(i + 1).padStart(2, "0"), track: "hackathon" })),
+      scores: [sheet("j1", 76), sheet("j2", 84)],
+      votes: Object.fromEntries(votes.map((v, i) => [String(i + 1).padStart(2, "0"), v])),
+    };
+    const planned = await call("event_plan", { event: "example-2027", sample });
+    const plan = planned.isError ? null : JSON.parse(planned.text);
+    const top = plan?.info?.simulation?.after?.teams?.[0];
+    log(`event_plan: ${planned.isError ? "ERROR " + planned.text : `revision ${plan.info.target.revision}, ${plan.changes.length} change, top ${top?.id} ${top?.score}`}`);
+    expect(!planned.isError && plan.plan_id && plan.info.target.revision === 1, "event_plan did not plan revision 1 of the reference example");
+    expect(top?.id === "03" && top?.score === 80.99, "event_plan's trial did not give team 03 the golden score 80.99");
 
     const badId = await call("audit_query", { event: "../etc" });
     log(`path traversal refused: ${badId.isError}`);

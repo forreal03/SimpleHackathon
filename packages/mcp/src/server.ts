@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import os from "node:os";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { EVENT_ID_RE, loadEvent } from "./config/load.js";
+import { EVENT_ID_RE, eventDir, loadEvent } from "./config/load.js";
 import { githubFor } from "./github/octokit.js";
 import { errorMessage, type GhApi } from "./github/api.js";
 import { openState } from "./state/db.js";
@@ -22,6 +22,9 @@ import { describeSchedule, editSchedule, liftedDeadlines, setSchedule } from "./
 import { setRosterSource } from "./ops/rostersource.js";
 import { statusReport } from "./ops/status.js";
 import { eventGet } from "./event/get.js";
+import { eventPlan, type EventCtx } from "./event/plan.js";
+import { existsSync } from "node:fs";
+import path from "node:path";
 
 /**
  * The version the server reports, read from package.json so that it cannot drift from the published one.
@@ -40,7 +43,9 @@ const INSTRUCTIONS = `hackathon-ops manages one GitHub organization per hackatho
 Every tool except event_init takes "event": the folder name under events/ that holds event.yaml.
 
 Scoring engine (0.3.0, in progress): event_get reads a v2 event.yaml (schema: 2) and shows the checked config with
-leaf weights, formulas, divisions and the timeline. The GitHub tools below still read the 0.1.0 event.yaml format.
+leaf weights, formulas, divisions and the timeline. event_plan diffs that file against the applied revision and, given
+sample raw scores, tries the scoring engine (scores, ranks, prizes); plan_apply applies an event_plan after the
+operator approves. The GitHub tools below still read the 0.1.0 event.yaml format.
 
 Typical order: event_init -> org_check -> org_settings_plan/apply
 -> roster: roster_source_set (local CSV files or a Google Sheet) -> roster_sources -> roster_sync (repeat until no errors) -> github_handles_check -> teams_plan/apply -> repos_plan/apply
@@ -93,6 +98,28 @@ async function ctxFor(eventId: string, online = true, approver?: Approver): Prom
   return { ev, gh, db, actor: operator(), ...(approver ? { approver } : {}) };
 }
 
+/** Context for plans on the v2 config: no 0.1.0 event.yaml and no GitHub client needed. */
+async function eventCtxFor(eventId: string, approver?: Approver): Promise<EventCtx> {
+  const dir = eventDir(eventId);
+  if (!existsSync(path.join(dir, "event.yaml"))) throw new UserError(`No config for event "${eventId}" (looked for events/${eventId}/event.yaml).`);
+  const db = await openState(dir);
+  return { ev: { id: eventId, cfg: { write_delay_ms: 0 } }, dir, db, actor: operator(), ...(approver ? { approver } : {}) };
+}
+
+/** Plan kinds plan_apply applies. The 0.2.0 kinds keep their own apply tools until SPEC 12.4 merges them. */
+const PLAN_APPLY_KINDS = { event: eventPlan } as const;
+const OWN_APPLY_TOOL: Record<string, string> = {
+  teams: "teams_apply",
+  team_move: "team_move_member",
+  repos: "repos_apply",
+  freeze: "repos_freeze",
+  visibility: "repos_visibility_apply",
+  reviewers: "reviewers_apply",
+  org_settings: "org_settings_apply",
+  schedule: "schedule_set",
+  event_close: "event_close",
+};
+
 /** How long a person has to answer the approval prompt. */
 const APPROVAL_TIMEOUT_MS = 10 * 60 * 1000;
 const APPROVAL_SCHEMA = {
@@ -110,6 +137,8 @@ const failure = (err: unknown) => ({
 const eventArg = z.string().regex(EVENT_ID_RE).describe('Event id: the folder name under events/, e.g. "endpoint-2026".');
 const teamNosArg = z.array(z.string()).optional().describe('Team numbers, e.g. ["01", "07"]. Omit for all teams.');
 const planIdArg = z.string().describe("plan_id returned by the matching plan step.");
+/** Team and judge ids of a scoring sample: the id rule of core (contract 0.2), so no emails or free text. */
+const teamIdArg = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/, "Ids are letters, digits, _ and -, up to 64 characters (no emails).");
 const confirmArg = z
   .string()
   .describe("confirm_code returned by the plan step, only when the client has no elicitation. Only pass it after the operator approved the plan.");
@@ -260,6 +289,74 @@ export function createServer(): McpServer {
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     async (a) => eventGet(a.event),
+  );
+
+  const sampleArg = z
+    .object({
+      teams: z
+        .array(
+          z.object({
+            id: teamIdArg,
+            track: z.string().min(1).max(32),
+            division: z.string().min(1).max(32).nullable().optional().describe("Division id, or omit for a track without divisions."),
+          }),
+        )
+        .min(1)
+        .max(500),
+      scores: z
+        .array(
+          z.object({
+            judge: teamIdArg.describe("Judge id (no emails)."),
+            team: teamIdArg,
+            scores: z.record(z.string().max(64), z.number().finite().nullable()).describe("Leaf criterion key -> entered score; null or missing = not entered."),
+          }),
+        )
+        .max(5000)
+        .default([]),
+      votes: z.record(teamIdArg, z.number().int().min(0)).optional().describe("Valid votes per team id (popular_vote only)."),
+    })
+    .describe("Sample raw scores to try the scoring engine on: teams, one sheet per judge x team, votes. Ids, not names or emails.");
+
+  tool(
+    "event_plan",
+    {
+      title: "Plan a config change",
+      description:
+        "Plans applying events/<event>/event.yaml (v2) as a new revision: the config check (stops on errors), a JSON Patch diff against the " +
+        "applied revision, and with `sample` a trial of the scoring engine: per team score, rank and prizes under the new config, and what " +
+        "moved since the applied one. Changes nothing; apply with plan_apply after the operator approves. Until SPEC M3 the applied revision " +
+        "is applied/_config.json and applied/event.json in the event folder.",
+      input: { event: eventArg, sample: sampleArg.optional() },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async (a, extra) => {
+      const ctx = await eventCtxFor(a.event, approverFor(extra));
+      return createPlan(ctx, eventPlan, a.sample ? { sample: { teams: a.sample.teams.map((t) => ({ id: t.id, track: t.track, division: t.division ?? null })), sheets: a.sample.scores, ...(a.sample.votes ? { votes: a.sample.votes } : {}) } } : {});
+    },
+  );
+
+  tool(
+    "plan_apply",
+    {
+      title: "Apply a plan",
+      description:
+        "Applies a plan made by event_plan. Only call after the operator confirmed that plan; if the client supports elicitation the server " +
+        "asks them again directly. Refused if the plan expired or the config or the applied revision changed. Plans of the 0.2.0 GitHub " +
+        "tools are still applied with their own apply tools.",
+      input: { event: eventArg, plan_id: planIdArg, confirm_code: confirmArg.optional() },
+      annotations: apply(true),
+      _meta: NEEDS_PERSON,
+    },
+    async (a, extra) => {
+      const ctx = await eventCtxFor(a.event, approverFor(extra));
+      const plan = ctx.db.getPlan(a.plan_id);
+      if (!plan) throw new UserError(`Unknown plan "${a.plan_id}".`);
+      if (!Object.hasOwn(PLAN_APPLY_KINDS, plan.kind)) {
+        const own = OWN_APPLY_TOOL[plan.kind];
+        throw new UserError(`Plan ${a.plan_id} is a ${plan.kind} plan. Apply it with ${own ?? "the tool that made it"} (plan_apply takes event_plan plans for now).`);
+      }
+      return applyPlan(ctx, PLAN_APPLY_KINDS[plan.kind as keyof typeof PLAN_APPLY_KINDS], a.plan_id, a.confirm_code);
+    },
   );
 
   // ---------------------------------------------------------------- schedule
@@ -611,7 +708,8 @@ export function createServer(): McpServer {
       },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async (a) => (await ctxFor(a.event, false)).db.queryAudit({ since: a.since ? new Date(a.since).toISOString() : undefined, tool: a.tool, limit: a.limit }),
+    // Only the local state: works for a 0.1.0 event.yaml and for a v2 one (event_plan, plan_apply) alike.
+    async (a) => (await eventCtxFor(a.event)).db.queryAudit({ since: a.since ? new Date(a.since).toISOString() : undefined, tool: a.tool, limit: a.limit }),
   );
 
   twoPhase(

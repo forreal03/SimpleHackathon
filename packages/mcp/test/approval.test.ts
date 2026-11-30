@@ -140,7 +140,7 @@ describe("the server's tools", () => {
     const { tools } = await client.listTools();
     const marked = tools.filter((t) => t._meta?.["anthropic/requiresUserInteraction"] === true).map((t) => t.name).sort();
     expect(marked).toEqual(
-      ["event_close", "org_settings_apply", "repos_apply", "repos_freeze", "repos_visibility_apply", "reviewers_apply", "schedule_set", "team_move_member", "teams_apply"].sort(),
+      ["event_close", "org_settings_apply", "plan_apply", "repos_apply", "repos_freeze", "repos_visibility_apply", "reviewers_apply", "schedule_set", "team_move_member", "teams_apply"].sort(),
     );
   });
 

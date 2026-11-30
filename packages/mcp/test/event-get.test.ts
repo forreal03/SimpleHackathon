@@ -1,37 +1,9 @@
 // event_get: the v2 config through core, over the MCP protocol (SPEC 12.1, tool contract tests of SPEC 16).
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { createServer } from "../src/server.js";
 import { EVENT_YAML } from "./helpers.js";
-
-const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-
-/** A home folder holding the reference example (event example-2027, profile example-univ). */
-export function exampleHome(): string {
-  const home = mkdtempSync(path.join(tmpdir(), "hackathon-ops-v2-"));
-  cpSync(path.join(REPO, "examples", "reference-2track"), home, { recursive: true });
-  return home;
-}
-
-export async function connectTo(home: string) {
-  const previous = process.env.HACKATHON_OPS_HOME;
-  process.env.HACKATHON_OPS_HOME = home;
-  const server = createServer();
-  const client = new Client({ name: "test", version: "0.0.0" });
-  const [a, b] = InMemoryTransport.createLinkedPair();
-  await Promise.all([server.connect(a), client.connect(b)]);
-  const call = async (name: string, args: Record<string, unknown>) => {
-    const res = await client.callTool({ name, arguments: args });
-    const text = (res.content as { text: string }[])[0]?.text ?? "";
-    return { isError: !!res.isError, text, json: res.isError ? null : JSON.parse(text) };
-  };
-  return { client, call, restore: () => (previous === undefined ? delete process.env.HACKATHON_OPS_HOME : (process.env.HACKATHON_OPS_HOME = previous)) };
-}
+import { connectTo, exampleHome } from "./v2-helpers.js";
 
 describe("event_get", () => {
   let home: string;

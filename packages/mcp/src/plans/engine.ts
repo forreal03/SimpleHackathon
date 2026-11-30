@@ -18,16 +18,24 @@ export interface Approver {
   ask(message: string): Promise<Approval>;
 }
 
-export interface Ctx {
-  ev: LoadedEvent;
-  gh: GhApi;
+/**
+ * What the plan engine itself needs: the event's id and write pause, its local state and the person asking. The
+ * 0.2.0 GitHub plans run with the fuller Ctx; plans on the v2 config (event_plan) need no 0.1.0 event.yaml.
+ */
+export interface PlanCtx {
+  ev: { id: string; cfg: { write_delay_ms: number } };
   db: StateDb;
   actor: string;
   /** Set when the client can show the server's own approval prompt; otherwise plans fall back to a confirm code. */
   approver?: Approver;
+  now?: () => Date;
+}
+
+export interface Ctx extends PlanCtx {
+  ev: LoadedEvent;
+  gh: GhApi;
   /** Override for tests; defaults to the configured sheet/CSV reader. */
   read?: TableReader;
-  now?: () => Date;
 }
 
 export interface PlanResult<Op extends string = string> {
@@ -41,14 +49,14 @@ export interface PlanResult<Op extends string = string> {
  * A kind of plan. `Op` is the union of the ops its compute makes; execute switches over it and ends with
  * `unknownOp(change.op)`, so an op without a case fails the type check instead of at apply time.
  */
-export interface PlanKind<I, Op extends string = string> {
+export interface PlanKind<I, Op extends string = string, C extends PlanCtx = Ctx> {
   kind: string;
   codePrefix: string;
-  compute(ctx: Ctx, input: I): Promise<PlanResult<Op>>;
+  compute(ctx: C, input: I): Promise<PlanResult<Op>>;
   /** Pause between writes for this kind, capped by write_delay_ms (freeze goes faster so all teams lock together). */
   writeDelayMs?: number;
   /** Scratch is shared across one apply run (e.g. team ids created earlier in the run). */
-  execute(ctx: Ctx, change: Change<Op>, scratch: Map<string, unknown>): Promise<string | void>;
+  execute(ctx: C, change: Change<Op>, scratch: Map<string, unknown>): Promise<string | void>;
 }
 
 /** The default of an execute switch: a compile error when a case is missing, a runtime error for a stored op it does not know. */
@@ -69,7 +77,7 @@ export const UNVERIFIED_APPROVAL =
 const MAX_PROMPT_CHANGES = 40;
 
 /** The text a person reads in the approval prompt. */
-function approvalPrompt(ctx: Ctx, kind: string, planId: string, changes: Change[], warnings: string[]): string {
+function approvalPrompt(ctx: PlanCtx, kind: string, planId: string, changes: Change[], warnings: string[]): string {
   const shown = changes.slice(0, MAX_PROMPT_CHANGES).map((c) => `- ${c.summary}`);
   if (changes.length > shown.length) shown.push(`- ... ${changes.length - shown.length}건 더`);
   const warn = warnings.length ? ["", "경고:", ...warnings.map((w) => `- ${w}`)] : [];
@@ -83,7 +91,7 @@ function approvalPrompt(ctx: Ctx, kind: string, planId: string, changes: Change[
   ].join("\n");
 }
 
-export async function createPlan<I>(ctx: Ctx, kind: PlanKind<I>, input: I) {
+export async function createPlan<I, C extends PlanCtx>(ctx: C, kind: PlanKind<I, string, C>, input: I) {
   const result = await kind.compute(ctx, input);
   const now = ctx.now?.() ?? new Date();
   const base = { kind: kind.kind, warnings: result.warnings, ...(result.info ? { info: result.info } : {}) };
@@ -129,7 +137,7 @@ export async function createPlan<I>(ctx: Ctx, kind: PlanKind<I>, input: I) {
  * Applies a plan. With an approver the person approves in a prompt the model cannot answer (confirmCode is ignored);
  * without one the confirm code is checked and the result and audit log say that no person's approval was verified.
  */
-export async function applyPlan<I>(ctx: Ctx, kind: PlanKind<I>, planId: string, confirmCode?: string) {
+export async function applyPlan<I, C extends PlanCtx>(ctx: C, kind: PlanKind<I, string, C>, planId: string, confirmCode?: string) {
   const plan = ctx.db.getPlan(planId);
   if (!plan) throw new UserError(`Unknown plan "${planId}".`);
   if (plan.kind !== kind.kind) throw new UserError(`Plan ${planId} is a ${plan.kind} plan, not ${kind.kind}.`);
@@ -160,7 +168,7 @@ export async function applyPlan<I>(ctx: Ctx, kind: PlanKind<I>, planId: string, 
     const want = new Set(remaining.map(key));
     const got = new Set(fresh.changes.map(key));
     throw new UserError(
-      "GitHub or the sheet changed since this plan was made, so it was not applied. Make a new plan.\n" +
+      "GitHub, the sheet or the config changed since this plan was made, so it was not applied. Make a new plan.\n" +
         JSON.stringify({ no_longer_needed: [...want].filter((k) => !got.has(k)), newly_needed: [...got].filter((k) => !want.has(k)) }, null, 2),
     );
   }
