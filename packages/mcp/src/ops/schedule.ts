@@ -59,8 +59,8 @@ export interface ScheduleChange {
   track?: string;
 }
 
-/** Edits the schedule in event.yaml (comments kept), validates the result, then saves. */
-export function setSchedule(ev: LoadedEvent, change: ScheduleChange) {
+/** The edited event.yaml text and its parsed config, validated but not saved. Nothing changed: changed is empty. */
+export function editSchedule(ev: LoadedEvent, change: ScheduleChange) {
   const file = path.join(eventDir(ev.id), "event.yaml");
   const doc = YAML.parseDocument(readFileSync(file, "utf8"));
   const tz = ev.cfg.timezone;
@@ -89,7 +89,7 @@ export function setSchedule(ev: LoadedEvent, change: ScheduleChange) {
     put(["schedule", "freeze_at"], time(change.freeze_at));
   }
 
-  if (changed.length === 0) return { changed: [], schedule: describeSchedule(ev.cfg) };
+  if (changed.length === 0) return { file, text: null, cfg: ev.cfg, changed };
 
   const text = doc.toString();
   const cfg = parseEventYaml(text, file);
@@ -99,6 +99,27 @@ export function setSchedule(ev: LoadedEvent, change: ScheduleChange) {
     const d = deadlineOf(cfg, k);
     if (d && s.start_at && new Date(d) <= new Date(s.start_at)) throw new UserError(`The ${k ? `${k} ` : ""}deadline (${d}) must be after start_at (${s.start_at}).`);
   }
-  writeFileSync(file, text);
-  return { changed, schedule: describeSchedule(cfg) };
+  return { file, text, cfg, changed };
+}
+
+/** Edits the schedule in event.yaml (comments kept), validates the result, then saves. */
+export function setSchedule(ev: LoadedEvent, change: ScheduleChange) {
+  const edit = editSchedule(ev, change);
+  if (edit.text !== null) writeFileSync(edit.file, edit.text);
+  return { changed: edit.changed, schedule: describeSchedule(edit.cfg) };
+}
+
+/**
+ * Deadlines a change turns off, removes or moves earlier, for the event (key "(event)") and each track.
+ * Those re-open what waits for a deadline (going public, SPEC 15.1), so they need a person's approval (SPEC 12.2).
+ */
+export function liftedDeadlines(before: EventConfig, after: EventConfig): { scope: string; before: string; after: string | null }[] {
+  const out: { scope: string; before: string; after: string | null }[] = [];
+  for (const k of [null, ...Object.keys(before.tracks)]) {
+    const was = deadlineOf(before, k);
+    if (!was) continue;
+    const now = deadlineOf(after, k);
+    if (now === null || new Date(now).getTime() < new Date(was).getTime()) out.push({ scope: k ?? "(event)", before: was, after: now });
+  }
+  return out;
 }

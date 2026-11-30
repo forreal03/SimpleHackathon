@@ -1,0 +1,189 @@
+// A person approves every apply (SPEC 12.2): through the server's own prompt (MCP elicitation) when the client
+// supports it, otherwise through the confirm code, with the result and the audit log saying it was not verified.
+import { afterAll, describe, expect, it } from "vitest";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { ElicitRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { applyPlan, createPlan, type Approval } from "../src/plans/engine.js";
+import { teamsPlan } from "../src/plans/teams.js";
+import { liftedDeadlines } from "../src/ops/schedule.js";
+import { parseEventYaml } from "../src/config/load.js";
+import { createServer } from "../src/server.js";
+import { EVENT_YAML, makeCtx } from "./helpers.js";
+
+type Planned = { plan_id: string; confirm_code?: string; approval: string; approval_note?: string; next: string };
+
+function approver(answer: Approval | Error) {
+  const asked: string[] = [];
+  return {
+    asked,
+    approver: {
+      async ask(message: string) {
+        asked.push(message);
+        if (answer instanceof Error) throw answer;
+        return answer;
+      },
+    },
+  };
+}
+
+describe("apply with the server's own approval prompt", () => {
+  it("gives the model no confirm code and applies only after the person approves", async () => {
+    const { ctx, gh } = await makeCtx();
+    const a = approver("approved");
+    ctx.approver = a.approver;
+    const p = (await createPlan(ctx, teamsPlan, {})) as unknown as Planned;
+    expect(p.confirm_code).toBeUndefined();
+    expect(JSON.stringify(p)).not.toMatch(/TEAMS-\d{4}/);
+    expect(p.approval).toBe("operator_prompt");
+
+    const r = await applyPlan(ctx, teamsPlan, p.plan_id);
+    expect(r).toMatchObject({ status: "done", approval: "operator_prompt" });
+    expect(a.asked).toHaveLength(1);
+    expect(a.asked[0]).toContain(p.plan_id);
+    expect(a.asked[0]).toContain("Create secret team");
+    expect(gh.teams.length).toBeGreaterThan(0);
+    expect(ctx.db.queryAudit({ tool: "teams:approve", limit: 5 })).toMatchObject([{ result: "approved", detail: { via: "elicitation" } }]);
+  });
+
+  it.each([
+    ["declined", /operator declined/],
+    ["cancelled", /not shown/],
+  ] as const)("changes nothing when the person %s", async (answer, message) => {
+    const { ctx, gh } = await makeCtx();
+    ctx.approver = approver(answer).approver;
+    const p = (await createPlan(ctx, teamsPlan, {})) as unknown as Planned;
+    await expect(applyPlan(ctx, teamsPlan, p.plan_id, "ignored")).rejects.toThrow(message);
+    expect(gh.teams).toHaveLength(0);
+    expect(gh.invitations).toHaveLength(0);
+    expect(ctx.db.getPlan(p.plan_id)?.status).toBe("pending");
+    expect(ctx.db.queryAudit({ tool: "teams:approve", limit: 5 })).toMatchObject([{ result: answer }]);
+  });
+
+  it("changes nothing when the prompt fails", async () => {
+    const { ctx, gh } = await makeCtx();
+    ctx.approver = approver(new Error("timed out")).approver;
+    const p = (await createPlan(ctx, teamsPlan, {})) as unknown as Planned;
+    await expect(applyPlan(ctx, teamsPlan, p.plan_id)).rejects.toThrow(/could not be shown.*timed out/);
+    expect(gh.teams).toHaveLength(0);
+  });
+});
+
+describe("apply without elicitation (confirm code)", () => {
+  it("says in the plan, the result and the audit log that no person's approval was verified", async () => {
+    const { ctx } = await makeCtx();
+    const p = (await createPlan(ctx, teamsPlan, {})) as unknown as Planned;
+    expect(p.confirm_code).toMatch(/^TEAMS-\d{4}$/);
+    expect(p).toMatchObject({ approval: "confirm_code_unverified" });
+    expect(p.approval_note).toMatch(/cannot check that a person approved/);
+    await expect(applyPlan(ctx, teamsPlan, p.plan_id)).rejects.toThrow(/confirm_code is required/);
+
+    const r = await applyPlan(ctx, teamsPlan, p.plan_id, p.confirm_code);
+    expect(r).toMatchObject({ status: "done", approval: "confirm_code_unverified" });
+    expect(ctx.db.queryAudit({ tool: "teams:approve", limit: 5 })).toMatchObject([{ result: "unverified", detail: { via: "confirm_code" } }]);
+  });
+});
+
+describe("schedule changes that lift a deadline", () => {
+  const cfg = parseEventYaml(EVENT_YAML);
+  const edited = (patch: string) => parseEventYaml(EVENT_YAML + patch);
+
+  it("are turning it off, removing it or moving it earlier, not pushing it later", () => {
+    expect(liftedDeadlines(cfg, cfg)).toEqual([]);
+    expect(liftedDeadlines(cfg, edited('  freeze_enabled: false\n')).map((l) => l.scope)).toEqual(["(event)", "hackathon", "assignment"]);
+    const later = parseEventYaml(EVENT_YAML.replace(/(schedule:[\s\S]*freeze_at: )"2026-11-14T10:00:00\+09:00"/, '$1"2026-11-15T10:00:00+09:00"'));
+    expect(liftedDeadlines(cfg, later)).toEqual([]);
+    const earlier = parseEventYaml(EVENT_YAML.replace('freeze_at: "2026-11-14T09:00:00+09:00"', 'freeze_at: "2026-11-14T08:00:00+09:00"'));
+    expect(liftedDeadlines(cfg, earlier)).toEqual([{ scope: "assignment", before: "2026-11-14T09:00:00+09:00", after: "2026-11-14T08:00:00+09:00" }]);
+  });
+});
+
+describe("the server's tools", () => {
+  const home = mkdtempSync(path.join(tmpdir(), "hackathon-ops-approval-"));
+  afterAll(() => rmSync(home, { recursive: true, force: true }));
+
+  async function connect(elicitation: "approve" | "decline" | null) {
+    process.env.HACKATHON_OPS_HOME = home;
+    const server = createServer();
+    const client = new Client({ name: "test", version: "0.0.0" }, { capabilities: elicitation ? { elicitation: {} } : {} });
+    const prompts: string[] = [];
+    if (elicitation) {
+      client.setRequestHandler(ElicitRequestSchema, async (req) => {
+        prompts.push(req.params.message);
+        return elicitation === "approve" ? { action: "accept", content: { approve: true } } : { action: "decline" };
+      });
+    }
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(a), client.connect(b)]);
+    const call = async (name: string, args: Record<string, unknown>) => {
+      const res = await client.callTool({ name, arguments: args });
+      const text = (res.content as { text: string }[])[0]?.text ?? "";
+      return { isError: !!res.isError, text, json: res.isError ? null : JSON.parse(text) };
+    };
+    return { client, call, prompts };
+  }
+
+  async function newEvent(call: Awaited<ReturnType<typeof connect>>["call"], id: string) {
+    await call("event_init", { event_id: id, org: "some-org" });
+    const file = path.join(home, "events", id, "event.yaml");
+    writeFileSync(file, readFileSync(file, "utf8").replace("<id>", "1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789"));
+    return file;
+  }
+
+  it("marks every tool that can apply as needing a person", async () => {
+    const { client } = await connect(null);
+    const { tools } = await client.listTools();
+    const marked = tools.filter((t) => t._meta?.["anthropic/requiresUserInteraction"] === true).map((t) => t.name).sort();
+    expect(marked).toEqual(
+      ["event_close", "org_settings_apply", "repos_apply", "repos_freeze", "repos_visibility_apply", "reviewers_apply", "schedule_set", "team_move_member", "teams_apply"].sort(),
+    );
+  });
+
+  it("asks the person through elicitation in a two-phase tool", async () => {
+    const { call, prompts } = await connect("approve");
+    await newEvent(call, "approve-yes");
+    const plan = await call("event_close", { event: "approve-yes" });
+    expect(plan.json.confirm_code).toBeUndefined();
+    const done = await call("event_close", { event: "approve-yes", plan_id: plan.json.plan_id });
+    expect(done.json).toMatchObject({ status: "done", approval: "operator_prompt" });
+    expect(prompts).toHaveLength(1);
+    expect(prompts[0]).toContain("event_close");
+  });
+
+  it("does not apply when the person declines", async () => {
+    const { call } = await connect("decline");
+    await newEvent(call, "approve-no");
+    const plan = await call("event_close", { event: "approve-no" });
+    const res = await call("event_close", { event: "approve-no", plan_id: plan.json.plan_id });
+    expect(res.isError).toBe(true);
+    expect(res.text).toMatch(/Not applied/);
+  });
+
+  it("falls back to the confirm code and says so", async () => {
+    const { call } = await connect(null);
+    await newEvent(call, "approve-code");
+    const plan = await call("event_close", { event: "approve-code" });
+    expect(plan.json).toMatchObject({ approval: "confirm_code_unverified" });
+    const done = await call("event_close", { event: "approve-code", plan_id: plan.json.plan_id, confirm_code: plan.json.confirm_code });
+    expect(done.json).toMatchObject({ status: "done", approval: "confirm_code_unverified" });
+  });
+
+  it("plans schedule_set when it turns a deadline off, and writes later deadlines right away", async () => {
+    const { call } = await connect(null);
+    const file = await newEvent(call, "approve-schedule");
+    const later = await call("schedule_set", { event: "approve-schedule", freeze_enabled: true, freeze_at: "2030-01-01 10:00" });
+    expect(later.json.changed).toContain("schedule.freeze_at = 2030-01-01T10:00:00+09:00");
+
+    const off = await call("schedule_set", { event: "approve-schedule", freeze_enabled: false });
+    expect(off.json.plan_id).toMatch(/^pln_/);
+    expect(off.json.warnings.join("\n")).toMatch(/lifts the block on making those repos public/);
+    expect(readFileSync(file, "utf8")).not.toMatch(/freeze_enabled: false/);
+
+    const applied = await call("schedule_set", { event: "approve-schedule", plan_id: off.json.plan_id, confirm_code: off.json.confirm_code });
+    expect(applied.json).toMatchObject({ status: "done" });
+    expect(readFileSync(file, "utf8")).toMatch(/freeze_enabled: false/);
+  });
+});
