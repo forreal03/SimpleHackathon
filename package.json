@@ -14,6 +14,7 @@
     "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "smoke": "npm run smoke --workspaces --if-present",
+    "smoke:e2e": "npm run smoke:e2e --workspace packages/mcp",
     "prepare": "node scripts/install-hooks.mjs",
     "release:check": "node scripts/release-check.mjs"
   },

@@ -6,7 +6,7 @@
 //
 // Needs network access for npm audit. Exits 1 when a check fails. Checks whose code does not exist yet are
 // listed as "아직 없음" with the milestone that adds them; they cannot block a release before they exist.
-// Checks only a person can do (MCP Inspector and Claude Code smoke, the owner's approval) are listed too.
+// Checks only a person can do (the owner's approval) are listed too.
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -38,15 +38,17 @@ function trackedFiles(...patterns) {
     .filter(Boolean);
 }
 
-// 1. Tests, typecheck, build and the bundle smoke. The rest uses the build, so stop if this fails.
-const steps = ['typecheck', 'test', 'build', 'smoke'];
+// 1. Tests, typecheck, build, the bundle smoke and the end-to-end tests on the bundle. The rest uses the build, so
+//    stop if this fails.
+const steps = ['typecheck', 'test', 'build', 'smoke', 'smoke:e2e'];
 const failedStep = steps.find((s) => !npmRun(s));
 if (failedStep) {
   record(1, '테스트, 타입 검사, 빌드, smoke', 'fail', `npm run ${failedStep} 실패`);
   report();
 }
 record(1, '테스트, 타입 검사, 빌드, smoke', 'ok', 'npm run typecheck, test, build, smoke');
-record(1, 'MCP Inspector, Claude Code로 띄워 보는 smoke', 'manual', '사람이 직접 확인합니다(SPEC 17의 M1 완료 조건).');
+record(1, 'MCP 클라이언트로 번들을 띄워 보는 smoke', 'ok',
+  'npm run smoke:e2e: SDK 클라이언트(stdio)로 도구와 스키마, setup_status, setup_wizard 페이지, 승인 세 경로, import_decisions, 모드, npm pack 설치본. MCP Inspector와 Claude Code는 출판 준비에서 봇이 확인하고 보고서에 남깁니다.');
 record(1, '서버가 알리는 버전 = package.json', 'ok', `${version} (smoke가 확인)`);
 
 // 2. The core tests (test/build.test.ts) compare the two examples' event.json with these snapshots. Outside CI

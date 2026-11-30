@@ -21,6 +21,7 @@
     "start": "node dist/index.js",
     "test": "vitest run",
     "smoke": "node scripts/smoke.mjs && node scripts/check-package.mjs",
+    "smoke:e2e": "vitest run --config vitest.e2e.config.ts",
     "prepack": "npm run build"
   },
   "keywords": [

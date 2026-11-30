@@ -323,6 +323,9 @@ npm run typecheck
 npm run build     # 번들 dist/index.js, config/·LICENSE 복사, THIRD_PARTY_LICENSES와 dist/sbom.cdx.json 생성
 npm run smoke     # 빌드된 서버를 stdio로 띄워 툴 목록과 오프라인 툴 확인. 같은 확인을 node_modules가 없는
                   # 임시 폴더의 패키지 복사본으로 한 번 더 하고, 출판물(의존성 0, 번들 크기, 파일 목록, 라이선스)을 검사
+npm run smoke:e2e # 빌드된 번들을 SDK 클라이언트(stdio)로 띄우는 end-to-end 시험(test/e2e): 도구 14개와 입력 스키마,
+                  # setup_status, setup_wizard 페이지(시계를 앞당기고 GitHub은 가짜 서버), 승인 세 경로, import_decisions,
+                  # 두 모드, npm pack tarball을 빈 폴더에 설치해 npx로 띄우기. 먼저 build가 필요합니다
 node scripts/bundle.mjs --compare   # minify 방식별 번들 크기(raw, gzip) 비교
 ```
 

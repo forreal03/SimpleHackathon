@@ -56,6 +56,7 @@ npm run typecheck
 npm run build
 npm run smoke        # 빌드된 CLI로 예제를 검사·빌드하고, MCP 서버 번들을 실제 MCP 클라이언트로 띄워 확인
                      # (node_modules 없는 복사본으로도), npm 출판물(의존성 0, 크기, 파일 목록, 라이선스) 검사
+npm run smoke:e2e    # 빌드된 MCP 번들의 end-to-end 시험(승인 경로, 설정 마법사, npm pack 설치본)
 ```
 
 ```

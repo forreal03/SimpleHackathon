@@ -48,7 +48,8 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      # Every check of SPEC 18.4, and for a tag also that it names the package version.
+      # Every check of SPEC 18.4 (with npm run smoke:e2e, the end-to-end tests on the bundle), and for a tag also
+      # that it names the package version.
       - run: npm run release:check
         env:
           RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}

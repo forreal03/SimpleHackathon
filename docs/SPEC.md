@@ -1986,7 +1986,7 @@ v0.4의 GitHub template 저장소(downstream 저장소의 starter)는 만들지 
 
 `release:check` 한 명령이 아래를 모두 검사하고 하나라도 실패하면 릴리스하지 않습니다.
 
-1. 테스트, 타입 검사, 빌드, 번들 산출물 smoke(MCP Inspector, Claude Code)
+1. 테스트, 타입 검사, 빌드, 번들 산출물 smoke. 번들을 MCP SDK 클라이언트로 띄우는 end-to-end 시험(`npm run smoke:e2e`)이 도구 표면, `setup_status`, `setup_wizard` 페이지, 승인 세 경로, `import_decisions`, 두 모드, `npm pack` 설치본을 봅니다. MCP Inspector와 Claude Code로 띄워 보는 확인은 사람이 손으로 하지 않고 출판 준비에서 봇이 하며 고칠 것이 나오면 이 시험에 더합니다(소유자 결정 2026-12-01).
 2. 두 예제의 생성물 snapshot
 3. locked invariants 테스트
 4. secret scan, brand scan, 대회 값 lint, 크기 예산, 런타임 의존성 0

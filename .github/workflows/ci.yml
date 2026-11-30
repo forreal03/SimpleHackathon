@@ -44,6 +44,8 @@ jobs:
         run: npm test -w packages/core -w packages/mcp
       - run: npm run build
       - run: npm run smoke
+      # The built bundle driven by an MCP client over stdio, and the npm pack tarball installed and run with npx.
+      - run: npm run smoke:e2e
       # Organization traces in shipped code, config templates and examples (SPEC 18.3).
       - if: matrix.node == 24
         run: node scripts/brand-scan.mjs

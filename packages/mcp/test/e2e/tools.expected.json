@@ -1,0 +1,1334 @@
+[
+  {
+    "name": "setup_status",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    }
+  },
+  {
+    "name": "setup_wizard",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
+          "description": "Event id: the folder name under events/, e.g. \"example-2027\"."
+        },
+        "org": {
+          "type": "string",
+          "minLength": 1,
+          "description": "GitHub organization created for this event."
+        },
+        "roster_source": {
+          "description": "Participant list: CSV files on this computer, or a Google Sheet (read-only).",
+          "type": "string",
+          "enum": [
+            "local",
+            "google_sheets"
+          ]
+        },
+        "spreadsheet": {
+          "description": "Google Sheet link, for google_sheets.",
+          "type": "string"
+        },
+        "overwrite": {
+          "description": "Replace an existing event.yaml with the example.",
+          "type": "boolean"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "guided",
+            "developer"
+          ]
+        },
+        "event": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
+          "description": "Event id: the folder name under events/, e.g. \"example-2027\"."
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "local",
+            "google_sheets"
+          ]
+        },
+        "action": {
+          "description": "Default init.",
+          "type": "string",
+          "enum": [
+            "init",
+            "github",
+            "mode",
+            "roster_source"
+          ]
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    }
+  },
+  {
+    "name": "doctor",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
+          "description": "Event id: the folder name under events/, e.g. \"example-2027\"."
+        },
+        "section": {
+          "description": "Omit for the default.",
+          "type": "string",
+          "enum": [
+            "roster"
+          ]
+        }
+      },
+      "required": [
+        "event"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    }
+  },
+  {
+    "name": "status",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
+          "description": "Event id: the folder name under events/, e.g. \"example-2027\"."
+        },
+        "html": {
+          "description": "Also write <event folder>/status.html (static, no scripts).",
+          "type": "boolean"
+        },
+        "team_no": {
+          "description": "Only teams whose name contains this.",
+          "type": "string"
+        },
+        "since": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+        },
+        "tool": {
+          "description": "e.g. \"teams:apply\", \"app_decide\" (records keep the 0.2.0 operation names).",
+          "type": "string"
+        },
+        "limit": {
+          "default": 100,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "section": {
+          "description": "Omit for the default.",
+          "type": "string",
+          "enum": [
+            "teams",
+            "github",
+            "audit"
+          ]
+        }
+      },
+      "required": [
+        "event"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    }
+  },
+  {
+    "name": "event_get",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
+          "description": "Event id: the folder name under events/, e.g. \"example-2027\"."
+        },
+        "section": {
+          "description": "Omit for the default.",
+          "type": "string",
+          "enum": [
+            "schedule"
+          ]
+        }
+      },
+      "required": [
+        "event"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    }
+  },
+  {
+    "name": "event_plan",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
+          "description": "Event id: the folder name under events/, e.g. \"example-2027\"."
+        },
+        "sample": {
+          "type": "object",
+          "properties": {
+            "teams": {
+              "minItems": 1,
+              "maxItems": 500,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+                  },
+                  "track": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32
+                  },
+                  "division": {
+                    "description": "Division id; omit for a track without divisions.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 32
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "submitted": {
+                    "description": "false = no final submission (left out as NOT_SUBMITTED when submit is on).",
+                    "type": "boolean"
+                  },
+                  "opt_ins": {
+                    "description": "Opt-in prizes the team applied for.",
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 64
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "track"
+                ]
+              }
+            },
+            "scores": {
+              "default": [],
+              "maxItems": 5000,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "judge": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+                    "description": "Judge id (no emails)."
+                  },
+                  "team": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+                  },
+                  "stage": {
+                    "description": "Stage id; omit for the last (or only) stage.",
+                    "type": "string",
+                    "pattern": "^[a-z_][a-z0-9_]{0,31}$"
+                  },
+                  "scores": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "maxLength": 64
+                    },
+                    "additionalProperties": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "description": "Leaf criterion -> score (gates: 1 pass, 0 fail); null = not entered."
+                  }
+                },
+                "required": [
+                  "judge",
+                  "team",
+                  "scores"
+                ]
+              }
+            },
+            "votes": {
+              "description": "Valid votes per team id (popular_vote).",
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+              },
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "decisions": {
+              "description": "Staff decisions to try: exclude a team, order a tie in a pool (\"*\", \"<track>\", \"<track>/<division>\"), name a manual prize's teams, leave a prize empty.",
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "exclude"
+                      },
+                      "team": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+                      },
+                      "scope": {
+                        "type": "string",
+                        "enum": [
+                          "all",
+                          "prizes"
+                        ]
+                      },
+                      "reason": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "team",
+                      "scope",
+                      "reason"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "tie_order"
+                      },
+                      "pool": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "teams": {
+                        "minItems": 2,
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+                        }
+                      },
+                      "reason": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "pool",
+                      "teams",
+                      "reason"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "manual_award"
+                      },
+                      "prize": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "teams": {
+                        "minItems": 1,
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+                        }
+                      },
+                      "reason": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "prize",
+                      "teams",
+                      "reason"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "vacate"
+                      },
+                      "prize": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "reason": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "prize",
+                      "reason"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": [
+            "teams"
+          ],
+          "description": "Sample raw scores: teams, one sheet per judge x team (per stage), votes, decisions. Ids only."
+        },
+        "track": {
+          "description": "Apply freeze_enabled/freeze_at to this track only.",
+          "type": "string"
+        },
+        "start_at": {
+          "description": "\"2026-11-14 10:00\" in the event time zone, or ISO with offset; null removes.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "prep_enabled": {
+          "description": "On: commits from prep_from to start_at are allowed; off: all before the start are flagged.",
+          "type": "boolean"
+        },
+        "prep_from": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "freeze_enabled": {
+          "description": "Off: no late-push checks, and going public is refused while a track has no deadline.",
+          "type": "boolean"
+        },
+        "freeze_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "action": {
+          "description": "Omit for the default.",
+          "type": "string",
+          "enum": [
+            "schedule"
+          ]
+        }
+      },
+      "required": [
+        "event"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    }
+  },
+  {
+    "name": "decisions_plan",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
+          "description": "Event id: the folder name under events/, e.g. \"example-2027\"."
+        },
+        "patch": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "object",
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "meeting_notes",
+                    "plan",
+                    "budget",
+                    "other"
+                  ]
+                }
+              },
+              "required": [
+                "file",
+                "kind"
+              ],
+              "additionalProperties": false
+            },
+            "decisions": {
+              "type": "object",
+              "properties": {
+                "teams": {
+                  "default": [],
+                  "maxItems": 500,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "team": {
+                        "type": "object",
+                        "properties": {
+                          "no": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "string",
+                                "maxLength": 16
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "no"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "track": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$"
+                      },
+                      "members": {
+                        "minItems": 1,
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "email": {
+                                  "type": "string",
+                                  "maxLength": 254,
+                                  "format": "email",
+                                  "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                                },
+                                "role": {
+                                  "type": "string",
+                                  "enum": [
+                                    "leader",
+                                    "member"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "email"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "application_id": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64
+                                },
+                                "role": {
+                                  "type": "string",
+                                  "enum": [
+                                    "leader",
+                                    "member"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "application_id"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        }
+                      },
+                      "evidence": {
+                        "type": "object",
+                        "properties": {
+                          "locator": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "description": "Where in the document, e.g. \"3. 팀 편성 > 표 1, 7행\"."
+                          },
+                          "quote": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 1000,
+                            "description": "The words in the document the decision rests on, copied exactly."
+                          }
+                        },
+                        "required": [
+                          "locator",
+                          "quote"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "team",
+                      "track",
+                      "members",
+                      "evidence"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "staff": {
+                  "default": [],
+                  "maxItems": 200,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "email": {
+                        "type": "string",
+                        "maxLength": 254,
+                        "format": "email",
+                        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                      },
+                      "role": {
+                        "type": "string",
+                        "enum": [
+                          "judge",
+                          "mentor",
+                          "staff"
+                        ]
+                      },
+                      "tracks": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$"
+                        }
+                      },
+                      "evidence": {
+                        "type": "object",
+                        "properties": {
+                          "locator": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "description": "Where in the document, e.g. \"3. 팀 편성 > 표 1, 7행\"."
+                          },
+                          "quote": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 1000,
+                            "description": "The words in the document the decision rests on, copied exactly."
+                          }
+                        },
+                        "required": [
+                          "locator",
+                          "quote"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "email",
+                      "role",
+                      "evidence"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "prizes": {
+                  "default": [],
+                  "maxItems": 100,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "scope": {
+                        "type": "object",
+                        "properties": {
+                          "track": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$"
+                          },
+                          "division": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$"
+                          }
+                        },
+                        "required": [
+                          "track"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "place": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "count": {
+                        "default": 1,
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "amount": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "evidence": {
+                        "type": "object",
+                        "properties": {
+                          "locator": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "description": "Where in the document, e.g. \"3. 팀 편성 > 표 1, 7행\"."
+                          },
+                          "quote": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 1000,
+                            "description": "The words in the document the decision rests on, copied exactly."
+                          }
+                        },
+                        "required": [
+                          "locator",
+                          "quote"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "scope",
+                      "place",
+                      "evidence"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "schedule": {
+                  "default": [],
+                  "maxItems": 100,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string",
+                        "pattern": "^[a-z_]+(\\.[a-z_]+){0,2}$"
+                      },
+                      "at": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "evidence": {
+                        "type": "object",
+                        "properties": {
+                          "locator": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "description": "Where in the document, e.g. \"3. 팀 편성 > 표 1, 7행\"."
+                          },
+                          "quote": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 1000,
+                            "description": "The words in the document the decision rests on, copied exactly."
+                          }
+                        },
+                        "required": [
+                          "locator",
+                          "quote"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "at",
+                      "evidence"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "rules": {
+                  "default": [],
+                  "maxItems": 100,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "path": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "value": {},
+                      "evidence": {
+                        "type": "object",
+                        "properties": {
+                          "locator": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "description": "Where in the document, e.g. \"3. 팀 편성 > 표 1, 7행\"."
+                          },
+                          "quote": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 1000,
+                            "description": "The words in the document the decision rests on, copied exactly."
+                          }
+                        },
+                        "required": [
+                          "locator",
+                          "quote"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "path",
+                      "value",
+                      "evidence"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "content": {
+                  "default": [],
+                  "maxItems": 100,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "path": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60
+                      },
+                      "op": {
+                        "default": "set",
+                        "type": "string",
+                        "enum": [
+                          "set",
+                          "add"
+                        ]
+                      },
+                      "value": {},
+                      "evidence": {
+                        "type": "object",
+                        "properties": {
+                          "locator": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "description": "Where in the document, e.g. \"3. 팀 편성 > 표 1, 7행\"."
+                          },
+                          "quote": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 1000,
+                            "description": "The words in the document the decision rests on, copied exactly."
+                          }
+                        },
+                        "required": [
+                          "locator",
+                          "quote"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "path",
+                      "value",
+                      "evidence"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "additionalProperties": false
+            },
+            "budget_total": {
+              "type": "object",
+              "properties": {
+                "amount": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "evidence": {
+                  "type": "object",
+                  "properties": {
+                    "locator": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200,
+                      "description": "Where in the document, e.g. \"3. 팀 편성 > 표 1, 7행\"."
+                    },
+                    "quote": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1000,
+                      "description": "The words in the document the decision rests on, copied exactly."
+                    }
+                  },
+                  "required": [
+                    "locator",
+                    "quote"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "amount",
+                "evidence"
+              ],
+              "additionalProperties": false
+            },
+            "unresolved": {
+              "default": [],
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "topic": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "topic"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "skipped": {
+              "type": "object",
+              "properties": {
+                "count": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "examples": {
+                  "default": [],
+                  "maxItems": 10,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 100
+                  }
+                }
+              },
+              "required": [
+                "count"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "source",
+            "decisions"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "event",
+        "patch"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    }
+  },
+  {
+    "name": "participants_plan",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
+          "description": "Event id: the folder name under events/, e.g. \"example-2027\"."
+        }
+      },
+      "required": [
+        "event"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    }
+  },
+  {
+    "name": "teams_plan",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
+          "description": "Event id: the folder name under events/, e.g. \"example-2027\"."
+        },
+        "login": {
+          "type": "string",
+          "description": "GitHub username."
+        },
+        "to_team": {
+          "type": "string",
+          "description": "Team number (\"03\") or name."
+        },
+        "action": {
+          "description": "Omit for the default.",
+          "type": "string",
+          "enum": [
+            "roster_sync",
+            "move_member"
+          ]
+        }
+      },
+      "required": [
+        "event"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    }
+  },
+  {
+    "name": "repos_plan",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
+          "description": "Event id: the folder name under events/, e.g. \"example-2027\"."
+        },
+        "team_nos": {
+          "description": "Team numbers, e.g. [\"01\", \"07\"]. Omit for all teams.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "members_can_create_repositories": {
+          "type": "boolean"
+        },
+        "default_repository_permission": {
+          "type": "string",
+          "enum": [
+            "none",
+            "read",
+            "write",
+            "admin"
+          ]
+        },
+        "members_can_fork_private_repositories": {
+          "type": "boolean"
+        },
+        "require_two_factor": {
+          "description": "Report what turning 2FA enforcement on/off would do (GitHub has no API for it).",
+          "type": "boolean"
+        },
+        "track": {
+          "description": "One track only. Omit (with team_nos) for the whole event.",
+          "type": "string"
+        },
+        "tag": {
+          "description": "Tag the default branch submission-<event_id> (default true).",
+          "type": "boolean"
+        },
+        "archive": {
+          "description": "Also archive (stops apps pushing). Do this after the visibility change.",
+          "type": "boolean"
+        },
+        "unfreeze": {
+          "description": "Restore the saved permissions and unarchive.",
+          "type": "boolean"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "public",
+            "private"
+          ]
+        },
+        "force_repos": {
+          "description": "Repos to switch despite secret-looking files, after a person checked them.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "allow_while_running": {
+          "description": "Go public before a deadline passed or while a track has no deadline. Off by default.",
+          "type": "boolean"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "sync",
+            "revoke_all"
+          ]
+        },
+        "github_login": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "mentor",
+            "judge"
+          ]
+        },
+        "scope": {
+          "description": "\"team\": the listed teams' repos; \"all\": every repo. Default team for mentors, all for judges.",
+          "type": "string",
+          "enum": [
+            "team",
+            "all"
+          ]
+        },
+        "teams": {
+          "description": "Team numbers for scope \"team\", e.g. [\"03\"].",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "action": {
+          "description": "Omit for the default.",
+          "type": "string",
+          "enum": [
+            "org_settings",
+            "freeze",
+            "visibility",
+            "reviewers",
+            "reviewer_set",
+            "reviewer_remove"
+          ]
+        }
+      },
+      "required": [
+        "event"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    }
+  },
+  {
+    "name": "repo_activity",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
+          "description": "Event id: the folder name under events/, e.g. \"example-2027\"."
+        },
+        "track": {
+          "description": "Only this track's repos.",
+          "type": "string"
+        },
+        "team_nos": {
+          "description": "Team numbers, e.g. [\"01\", \"07\"]. Omit for all teams.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "event"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    }
+  },
+  {
+    "name": "apps_review_plan",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
+          "description": "Event id: the folder name under events/, e.g. \"example-2027\"."
+        },
+        "app_slug": {
+          "description": "As in github.com/apps/<slug>.",
+          "type": "string"
+        },
+        "installation_id": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "approve",
+            "reject"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "approvers": {
+          "default": [],
+          "description": "Names of the operators who reviewed it.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "emails": {
+          "minItems": 1,
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "sender": {
+                "type": "string"
+              },
+              "subject": {
+                "type": "string"
+              },
+              "body": {
+                "type": "string",
+                "maxLength": 50000
+              },
+              "date": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "sender",
+              "subject",
+              "body"
+            ]
+          }
+        },
+        "action": {
+          "description": "Default list.",
+          "type": "string",
+          "enum": [
+            "list",
+            "review",
+            "decide",
+            "drift",
+            "ingest"
+          ]
+        }
+      },
+      "required": [
+        "event"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    }
+  },
+  {
+    "name": "privacy_plan",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
+          "description": "Event id: the folder name under events/, e.g. \"example-2027\"."
+        }
+      },
+      "required": [
+        "event"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    }
+  },
+  {
+    "name": "plan_apply",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
+          "description": "Event id: the folder name under events/, e.g. \"example-2027\"."
+        },
+        "plan_id": {
+          "type": "string",
+          "description": "plan_id from the plan."
+        },
+        "confirm_code": {
+          "description": "confirm_code from the plan, only when the client has no elicitation and the operator approved.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "event",
+        "plan_id"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
+    "_meta": {
+      "anthropic/requiresUserInteraction": true
+    }
+  }
+]
