@@ -74,7 +74,7 @@ function relativeToHome(p: string): string {
 /** The error a plan gives when the config has check errors: the first 20, each with rule, path and message. */
 export function configErrors(diagnostics: readonly Diagnostic[], what: string, hint = ""): UserError {
   const errors = diagnostics.filter((d) => d.severity === "error");
-  const shown = errors.slice(0, 20).map((d) => `  - [${d.id}${d.code ? ` ${d.code}` : ""}] ${d.path}: ${d.message}`);
+  const shown = errors.slice(0, 20).map((d) => `  - [${d.id}${d.code ? ` ${d.code}` : ""}] ${relativeToHome(d.path)}: ${d.message}`);
   if (errors.length > 20) shown.push(`  - ... ${errors.length - 20} more`);
   return new UserError(`${what} has ${errors.length} error(s), so no plan was made.${hint}\n${shown.join("\n")}`);
 }
