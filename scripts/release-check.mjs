@@ -100,7 +100,10 @@ record(4, 'secret scan', secretHits.length ? 'fail' : 'ok',
   secretHits.length ? secretHits.join('; ') : `추적 중인 파일 전부, 패턴 ${SECRET_PATTERNS.length + 1}종`);
 record(4, 'brand scan, 대회 값 lint', 'todo', 'LEAN-7과 18.3의 검사는 사이트·백엔드 코드가 생기는 M2–M3에 더합니다.');
 record(4, 'npm 번들 크기 예산, 런타임 의존성 0', 'ok', '1번의 smoke 안에서 check-package가 확인');
-record(4, '코드줄 예산(13.4)', 'todo', 'core의 budget.test.ts는 M2에서 더합니다(계약서 12장의 v1: 수식 엔진 517/400, 부문 판정 336/200).');
+const budgetTest = existsSync(path.join(root, 'packages/core/test/budget.test.ts'));
+record(4, '코드줄 예산(13.4)', budgetTest ? 'ok' : 'fail',
+  budgetTest ? '1번의 core 테스트(budget.test.ts)가 지금 값을 상한으로 막음. SPEC 값으로 내리는 일은 M2(수식 엔진 517/400, 부문 판정 336/200, 사이트 core JS 1,272/1,200)'
+    : 'packages/core/test/budget.test.ts가 없습니다');
 
 // 4b. Security advisories for the packages inside the bundle (REL-9).
 const audited = run('npm audit (번들에 든 패키지)', process.execPath, [path.join(root, 'packages/mcp/scripts/audit-bundle.mjs')]);
