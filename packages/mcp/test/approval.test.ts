@@ -1,7 +1,7 @@
 // A person approves every apply (SPEC 12.2): through the server's own prompt (MCP elicitation) when the client
 // supports it, otherwise through the confirm code, with the result and the audit log saying it was not verified.
 import { afterAll, describe, expect, it } from "vitest";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -126,10 +126,12 @@ describe("the server's tools", () => {
     return { client, call, prompts };
   }
 
-  async function newEvent(call: Awaited<ReturnType<typeof connect>>["call"], id: string) {
-    await call("event_init", { event_id: id, org: "some-org" });
-    const file = path.join(home, "events", id, "event.yaml");
-    writeFileSync(file, readFileSync(file, "utf8").replace("<id>", "1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789"));
+  // Written directly (not with event_init, whose example file is copied in only by the build).
+  function newEvent(id: string) {
+    const dir = path.join(home, "events", id);
+    mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, "event.yaml");
+    writeFileSync(file, "timezone: Asia/Seoul\n" + EVENT_YAML.replace("event_id: test-event", `event_id: ${id}`));
     return file;
   }
 
@@ -144,7 +146,7 @@ describe("the server's tools", () => {
 
   it("asks the person through elicitation in a two-phase tool", async () => {
     const { call, prompts } = await connect("approve");
-    await newEvent(call, "approve-yes");
+    newEvent("approve-yes");
     const plan = await call("event_close", { event: "approve-yes" });
     expect(plan.json.confirm_code).toBeUndefined();
     const done = await call("event_close", { event: "approve-yes", plan_id: plan.json.plan_id });
@@ -155,7 +157,7 @@ describe("the server's tools", () => {
 
   it("does not apply when the person declines", async () => {
     const { call } = await connect("decline");
-    await newEvent(call, "approve-no");
+    newEvent("approve-no");
     const plan = await call("event_close", { event: "approve-no" });
     const res = await call("event_close", { event: "approve-no", plan_id: plan.json.plan_id });
     expect(res.isError).toBe(true);
@@ -164,7 +166,7 @@ describe("the server's tools", () => {
 
   it("falls back to the confirm code and says so", async () => {
     const { call } = await connect(null);
-    await newEvent(call, "approve-code");
+    newEvent("approve-code");
     const plan = await call("event_close", { event: "approve-code" });
     expect(plan.json).toMatchObject({ approval: "confirm_code_unverified" });
     const done = await call("event_close", { event: "approve-code", plan_id: plan.json.plan_id, confirm_code: plan.json.confirm_code });
@@ -173,7 +175,7 @@ describe("the server's tools", () => {
 
   it("plans schedule_set when it turns a deadline off, and writes later deadlines right away", async () => {
     const { call } = await connect(null);
-    const file = await newEvent(call, "approve-schedule");
+    const file = newEvent("approve-schedule");
     const later = await call("schedule_set", { event: "approve-schedule", freeze_enabled: true, freeze_at: "2030-01-01 10:00" });
     expect(later.json.changed).toContain("schedule.freeze_at = 2030-01-01T10:00:00+09:00");
 
