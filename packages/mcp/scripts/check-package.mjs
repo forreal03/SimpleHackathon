@@ -33,6 +33,10 @@ const PACKED_FILES = [
   "config/event.example.yaml",
   "config/team-readme.template.md",
   "dist/index.js",
+  "dist/presets/company-internal.yaml",
+  "dist/presets/single-track.yaml",
+  "dist/presets/standard-2track.yaml",
+  "dist/presets/university-students.yaml",
   "dist/sbom.cdx.json",
   "package.json",
 ];

@@ -4,10 +4,14 @@
 //   node scripts/bundle.mjs            writes dist/index.js and build/metafile.json
 //   node scripts/bundle.mjs --compare  prints raw and gzip sizes of the minify options, writes nothing
 //
+// core (packages/core) is not published on its own: tsconfig.json's "paths" points the import at its source and
+// esbuild follows it, so the engines are part of the bundle. Their preset files are copied to dist/presets/,
+// which is where core looks next to the module that holds it (import.meta.url of the bundle).
+//
 // build/metafile.json is esbuild's record of every file that went into the bundle. scripts/third-party.mjs
 // turns it into THIRD_PARTY_LICENSES and dist/sbom.cdx.json, and scripts/check-package.mjs checks both
 // against it. build/ is not published.
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { builtinModules } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,6 +21,10 @@ import { build } from "esbuild";
 const pkgDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BUNDLE = path.join(pkgDir, "dist", "index.js");
 const METAFILE = path.join(pkgDir, "build", "metafile.json");
+const PRESETS_FROM = path.resolve(pkgDir, "..", "core", "src", "config", "presets");
+const PRESETS_TO = path.join(pkgDir, "dist", "presets");
+// One package, one version (SPEC 18.2): the kit version core writes into event.json is this package's.
+const VERSION = JSON.parse(readFileSync(path.join(pkgDir, "package.json"), "utf8")).version;
 
 // ESM has no `require`, but the CommonJS libraries in the bundle (ajv, google-auth-library, ...) call it
 // for Node built-ins. The alias keeps clear of a `createRequire` that bundled code imports itself.
@@ -47,6 +55,7 @@ function options(variant) {
     external: ["node:*", ...builtinModules],
     // esbuild keeps the entry's `#!/usr/bin/env node` as the first line, above the banner.
     banner: { js: BANNER },
+    define: { __SHK_KIT_VERSION__: JSON.stringify(VERSION) },
     charset: "utf8",
     legalComments: "eof",
     metafile: true,
@@ -88,6 +97,7 @@ if (process.argv.includes("--compare")) {
   rmSync(path.dirname(BUNDLE), { recursive: true, force: true });
   mkdirSync(path.dirname(BUNDLE), { recursive: true });
   writeFileSync(BUNDLE, contents);
+  cpSync(PRESETS_FROM, PRESETS_TO, { recursive: true });
   mkdirSync(path.dirname(METAFILE), { recursive: true });
   writeFileSync(METAFILE, JSON.stringify(metafile, null, 1) + "\n");
   console.log(`bundled dist/index.js: ${fmt(contents.length)} B, gzip ${fmt(gzip)} B (${CHOSEN})`);

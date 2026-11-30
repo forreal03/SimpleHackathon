@@ -21,6 +21,7 @@ import { orgSettingsPlan } from "./plans/orgsettings.js";
 import { describeSchedule, editSchedule, liftedDeadlines, setSchedule } from "./ops/schedule.js";
 import { setRosterSource } from "./ops/rostersource.js";
 import { statusReport } from "./ops/status.js";
+import { eventGet } from "./event/get.js";
 
 /**
  * The version the server reports, read from package.json so that it cannot drift from the published one.
@@ -37,6 +38,9 @@ export const VERSION: string = (() => {
 const INSTRUCTIONS = `hackathon-ops manages one GitHub organization per hackathon event.
 
 Every tool except event_init takes "event": the folder name under events/ that holds event.yaml.
+
+Scoring engine (0.3.0, in progress): event_get reads a v2 event.yaml (schema: 2) and shows the checked config with
+leaf weights, formulas, divisions and the timeline. The GitHub tools below still read the 0.1.0 event.yaml format.
 
 Typical order: event_init -> org_check -> org_settings_plan/apply
 -> roster: roster_source_set (local CSV files or a Google Sheet) -> roster_sources -> roster_sync (repeat until no errors) -> github_handles_check -> teams_plan/apply -> repos_plan/apply
@@ -240,6 +244,22 @@ export function createServer(): McpServer {
       require_two_factor: a.require_two_factor as boolean | undefined,
     }),
     false,
+  );
+
+  // ---------------------------------------------------------------- event config (v2, scoring engine)
+  tool(
+    "event_get",
+    {
+      title: "Event config and scoring views",
+      description:
+        "Reads events/<event>/event.yaml as a v2 config (extends merged: kit presets, profiles/), runs the config check (rules V1-V15) and returns " +
+        "every diagnostic with its path, plus computed views: per track and division the scoring rubric with each leaf's effective weight, " +
+        "full marks (max_total) and share in percent, the final-score formula or weighted sum, tie_break and precision; each track's division " +
+        "rules; the schedule as one timeline; enabled add-ons. Offline. A 0.1.0-format event.yaml is reported, not read.",
+      input: { event: eventArg },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async (a) => eventGet(a.event),
   );
 
   // ---------------------------------------------------------------- schedule

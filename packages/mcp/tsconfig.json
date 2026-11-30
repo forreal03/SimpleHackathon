@@ -1,8 +1,10 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "rootDir": "src",
-    "outDir": "dist"
+    // Type-check only: esbuild builds the bundle (scripts/bundle.mjs). With no rootDir the program may hold
+    // core's source, which the server imports and the bundle inlines (core is not published on its own, SPEC 5.5).
+    "noEmit": true,
+    "paths": { "@simple-hackathon/core": ["../core/src/index.ts"] }
   },
   "include": ["src/**/*.ts"]
 }

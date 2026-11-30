@@ -11,10 +11,11 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PACKAGE_VERSION = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).version;
-// The 0.1.0 tool surface plus status_report (SPEC 12.4). Change it together with the tools.
-const EXPECTED_TOOLS = 33;
+// The 0.1.0 tool surface plus status_report (SPEC 12.4) and the 0.3.0 scoring-engine tools added so far
+// (SPEC 17, M2). Change it together with the tools.
+const EXPECTED_TOOLS = 34;
 const EXPECTED_TOOL_NAMES = [
-  "event_init", "org_check", "org_settings_plan", "org_settings_apply", "schedule_get", "schedule_set",
+  "event_get", "event_init", "org_check", "org_settings_plan", "org_settings_apply", "schedule_get", "schedule_set",
   "roster_source_set", "roster_sources", "roster_sync", "github_handles_check", "teams_list", "teams_plan",
   "teams_apply", "team_move_member", "repos_plan", "repos_apply", "repos_freeze", "repos_visibility_plan",
   "repos_visibility_apply", "repos_activity", "reviewer_set", "reviewer_remove", "reviewers_list",
@@ -82,6 +83,16 @@ async function smoke(entry, { cwd, env = process.env, print = () => {} }) {
     const audit = await call("audit_query", { event: "smoke-test" });
     log(`audit_query: ${audit.isError ? "ERROR " + audit.text : `${JSON.parse(audit.text).length} rows`}`);
     expect(!audit.isError && JSON.parse(audit.text).length === 0, "audit_query failed or returned rows for a new event");
+
+    // core inside the bundle: the reference example (presets come from dist/presets, the profile from home).
+    cpSync(path.join(root, "..", "..", "examples", "reference-2track"), home, { recursive: true });
+    const got = await call("event_get", { event: "example-2027" });
+    const view = got.isError ? null : JSON.parse(got.text);
+    const hackathon = view?.view?.tracks?.find((t) => t.id === "hackathon")?.places?.[0];
+    log(`event_get: ${got.isError ? "ERROR " + got.text : `${view.format}, ${view.check.errors} errors, kit ${view.view?.kit_version}, hackathon max_total ${hackathon?.max_total}`}`);
+    expect(!got.isError && view.format === "v2" && view.check.errors === 0, "event_get did not read the reference example without errors");
+    expect(view.view.kit_version === PACKAGE_VERSION, `event_get reports kit ${view.view.kit_version}, package.json is ${PACKAGE_VERSION}`);
+    expect(hackathon?.max_total === 100, "event_get did not compute max_total 100 for the reference example");
 
     const badId = await call("audit_query", { event: "../etc" });
     log(`path traversal refused: ${badId.isError}`);
