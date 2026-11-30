@@ -12,7 +12,10 @@ const site = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "s
 // The same input checks as the MCP roster and the Apps Script backend (one shared list, see its _comment).
 const VECTORS = JSON.parse(readFileSync(path.resolve(site, "..", "..", "core", "test", "vectors", "input-checks.json"), "utf8"));
 const read = (f) => readFileSync(path.join(site, f), "utf8");
-const body = read("index.html").match(/<body>([\s\S]*)<\/body>/)[1].replace(/<script[\s\S]*?<\/script>/g, "");
+// The page's <body> without its <script> elements, taken apart by the HTML parser rather than by regular expressions.
+const page = new DOMParser().parseFromString(read("index.html"), "text/html");
+for (const s of page.querySelectorAll("script")) s.remove();
+const body = page.body.innerHTML;
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
 /** Loads the page as a visitor would: config.js (optionally changed), demo-form.js, app.js. */
