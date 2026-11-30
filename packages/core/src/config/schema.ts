@@ -207,7 +207,7 @@ const TrackSchema = z.strictObject({
   teams: z.array(z.string().regex(/^\d+(\s*-\s*\d+)?$/, '팀 번호 범위는 "07"이나 "01-10"처럼 적습니다.')).default([]),
   order: z.number().optional(),
   divisions: z.array(z.string()).default([]),
-  division_mode: z.enum(["declared", "auto"]).default("declared"),
+  division_mode: z.enum(["declared", "auto"]).default("auto"),
   /** When a team's division is fixed (design doc 7.6). */
   division_as_of: z.enum(["application", "team_lock", "submission"]).default("team_lock"),
   /** individual: the one member's answers decide a division, without a team rule (D45). */

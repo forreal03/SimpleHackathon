@@ -49,7 +49,20 @@ describe("loadConfig: extends", () => {
     expect(Object.keys(config!)).not.toContain("version");
     expect(Object.keys(config!)).not.toContain("extends");
     expect(config!.intake.fields.map((f) => f.key)).toEqual(["학번", "학년", "소속", "재학 상태", "성함"]);
-    expect(config!.intake.eligibility).toHaveLength(1);
+    expect(config!.intake.eligibility).toEqual([]); // the preset holds questions only (SPEC 19.4 Q15 ⑨)
+  });
+
+  it("tells (info) when a lower layer replaces the eligibility rules of the layers above with a list", () => {
+    const rule = "{ when: { field: 재학 상태, eq: 재학 }, message: 재학생만 }";
+    put("profiles/org.yaml", `schema: 2\nkind: profile\nextends: preset:university-students@1\nintake: { eligibility: [ ${rule}, ${rule} ] }\n`);
+    const replaced = loadConfig(eventFile("extends: profile:org\nintake: { eligibility: [ { when: { field: 학년, ne: 1학년 }, message: 1학년 제외 } ] }\n"));
+    expect(replaced.config!.intake.eligibility).toHaveLength(1);
+    expect(replaced.diagnostics).toEqual([
+      { id: "V13", code: "ELIGIBILITY_REPLACED", severity: "info", path: expect.stringMatching(/event\.yaml: intake\.eligibility$/), message: expect.stringContaining("자격 규칙 2개가") },
+    ]);
+    const appended = loadConfig(eventFile("extends: profile:org\nintake: { eligibility: { append: [ { when: { field: 학년, ne: 1학년 }, message: 1학년 제외 } ] } }\n"));
+    expect(appended.config!.intake.eligibility).toHaveLength(3);
+    expect(appended.diagnostics).toEqual([]);
   });
 
   it("finds profiles from --home when the file is not under <home>/events/<id>/", () => {

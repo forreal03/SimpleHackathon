@@ -1,5 +1,5 @@
 # 조직 profile 예시: 대학 학과가 해마다 여는 해커톤. 이름·주소·메일은 모두 가짜입니다.
-# 두 트랙 기본 구성 위에 대학생 신청 질문을 얹고, 조직이 바꾸지 않는 값을 둡니다.
+# 두 트랙 기본 구성 위에 대학생 신청 질문을 얹고 조직이 바꾸지 않는 값(재학생만 받는 규칙 등)을 둡니다.
 schema: 2
 kind: profile
 extends: [preset:standard-2track@1, preset:university-students@1]
@@ -18,6 +18,11 @@ intake:
     email_domains: [example.ac.kr, gmail.com]
   consents:
     - { key: 개인정보, text: "개인정보 수집·이용에 동의합니다", version: v1 }
+  # 이 학과의 해커톤은 재학생만 받습니다. preset은 질문만 두므로 자격 규칙은 profile이 적습니다.
+  # event가 eligibility를 목록으로 적으면 이 규칙이 바뀌므로, 더하려면 { append: [ ... ] }로 적습니다.
+  eligibility:
+    - when: { field: 재학 상태, eq: 재학 }
+      message: 휴학생은 신청할 수 없습니다.
 
 privacy:
   retention_days: 30

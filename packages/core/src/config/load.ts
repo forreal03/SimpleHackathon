@@ -58,7 +58,18 @@ export function loadConfig(file: string, options: LoadOptions = {}): LoadResult 
   if (!read) return { config: null, files: loader.files, diagnostics: loader.diagnostics };
 
   let merged: unknown = {};
+  const notes: Diagnostic[] = [];
   for (const layer of read.layers) {
+    const dropped = replacedEligibility(merged, layer.data);
+    if (dropped > 0) {
+      notes.push({
+        id: "V13",
+        code: "ELIGIBILITY_REPLACED",
+        severity: "info",
+        path: `${displayPath(layer.file)}: intake.eligibility`,
+        message: `위 층의 자격 규칙 ${dropped}개가 이 목록으로 바뀌어 적용되지 않습니다. 위 층의 규칙을 남기려면 eligibility: { append: [ ... ] }로 적어 주세요.`,
+      });
+    }
     try {
       merged = merge(merged, layer.data);
     } catch (e) {
@@ -67,7 +78,18 @@ export function loadConfig(file: string, options: LoadOptions = {}): LoadResult 
     }
   }
   const { config, diagnostics } = parseResolved({ schema: 2, kind: read.kind, ...(merged as object) });
-  return { config, files: loader.files, diagnostics: [...loader.diagnostics, ...diagnostics] };
+  return { config, files: loader.files, diagnostics: [...loader.diagnostics, ...notes, ...diagnostics] };
+}
+
+/** How many eligibility rules of the layers above `layer` a plain list in `layer` drops (V13 info, SPEC 19.4 Q15 ⑨). */
+function replacedEligibility(above: unknown, layer: unknown): number {
+  const rules = (value: unknown): unknown => (isRecord(value) && isRecord(value.intake) ? value.intake.eligibility : undefined);
+  const before = rules(above);
+  return Array.isArray(rules(layer)) && Array.isArray(before) ? before.length : 0;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 interface Loader {
