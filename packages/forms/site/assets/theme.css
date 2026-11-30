@@ -574,3 +574,7 @@ html{background-color:#1D1D1D}
 /* ================= 접근성 정리 (2026-12) ================= */
 /* 라벨이 <label> 이 되면서 생긴 기본 커서 */
 label.lab{cursor:pointer}
+/* 칸 아래 까닭 줄 — 제출을 눌렀을 때 빠진 칸과 형식이 틀린 칸 */
+.qerr{font-size:13px;font-weight:400;line-height:1.7;color:var(--red);margin-top:2px}
+/* 묶음(보기) 아래 까닭 줄은 보기와 조금 띄운다 */
+.opts+.qerr{margin-top:6px}

@@ -125,16 +125,19 @@ describe("site in demo mode (config.js empty)", () => {
 
   it("points at the first unfinished section, then finishes with a recap", async () => {
     await open();
+    expect($("#af-go").disabled).toBe(true);
     $("#af-auth [data-demo]").click();
     answer("성함", "홍길동");
-    expect($("#af-go").disabled).toBe(true);
+    // the button stays usable so it can say what is missing
+    expect($("#af-go").disabled).toBe(false);
 
     fillAll();
     answer("연락처", "abc");
-    expect($("#af-go").disabled).toBe(true);
+    $("#af-go").click();
+    expect($("#af-msg").textContent).toBe("01 기본 정보 — 연락처: 전화번호 형식을 확인해 주세요");
+    expect(document.activeElement).toBe(inputs("연락처")[0]);
     answer("연락처", "010-1234-5678");
     expect($("#af-n").textContent).toBe("8 / 8");
-    expect($("#af-go").disabled).toBe(false);
 
     vi.spyOn(console, "log").mockImplementation(() => {});
     $("#af-go").click();
@@ -174,6 +177,42 @@ describe("site in demo mode (config.js empty)", () => {
       expect(accessibleName(n)).toBe(n.value);
     }
     expect($("#af-msg").getAttribute("role")).toBe("alert");
+  });
+
+  it("lets the submit button say what is missing and writes the reason under each field", async () => {
+    await open();
+    $("#af-auth [data-demo]").click();
+    answer("연락처", "12");
+    // a malformed value is explained as it is typed
+    const phone = inputs("연락처")[0];
+    expect(phone.getAttribute("aria-invalid")).toBe("true");
+    expect(described(phone).at(-1).textContent).toBe("전화번호 형식을 확인해 주세요");
+    expect(described(phone).at(-1).hidden).toBe(false);
+    // an empty required field is not called out before the person tries to submit
+    const name = inputs("성함")[0];
+    expect(name.hasAttribute("aria-invalid")).toBe(false);
+    expect(described(name).at(-1).hidden).toBe(true);
+
+    $("#af-go").click();
+    expect($("#af-msg").textContent).toBe("01 기본 정보 — 항목을 채워 주세요. 채우지 않은 항목이 6개 더 있습니다.");
+    expect($("#af-msg").classList.contains("on")).toBe(true);
+    expect(document.activeElement).toBe(name);
+    expect(fields()[0].classList.contains("pin")).toBe(true);
+    expect(name.getAttribute("aria-invalid")).toBe("true");
+    expect(described(name).at(-1).textContent).toBe("꼭 채워야 하는 항목입니다");
+    expect(fields().map((f) => f.classList.contains("bad"))).toEqual([true, true, true, true, true, true, true, false]);
+    // a choice group says it too
+    const year = $('[role="radiogroup"]');
+    expect(year.getAttribute("aria-invalid")).toBe("true");
+    expect(described(year).at(-1).textContent).toBe("꼭 채워야 하는 항목입니다");
+
+    // fixing a field clears its reason; the section stays marked until it is complete
+    answer("성함", "홍길동");
+    expect(name.hasAttribute("aria-invalid")).toBe(false);
+    expect(described(name).at(-1).hidden).toBe(true);
+    expect(fields()[0].classList.contains("bad")).toBe(true);
+    answer("GitHub 아이디", "octocat");
+    expect(fields()[1].classList.contains("bad")).toBe(false);
   });
 
   it("shows the closed panel instead of the form, without a sign-in button", async () => {
@@ -278,6 +317,11 @@ describe("site against a live backend", () => {
     $("#af-go").click();
     await vi.waitFor(() => expect($("#af-msg").textContent).toContain("GitHub 아이디 형식이 아닙니다"));
     expect(fields()[1].classList.contains("bad")).toBe(true);
+    // the server's reason sits under the field it rejected, with focus there
+    const gh = inputs("GitHub 아이디")[0];
+    expect(document.activeElement).toBe(gh);
+    expect(gh.getAttribute("aria-invalid")).toBe("true");
+    expect(described(gh).at(-1).textContent).toBe("GitHub 아이디 형식이 아닙니다");
     expect(posts[1]).toMatchObject({ action: "submit", answers: { "GitHub 아이디": "octocat", "소속": ["동아리 A", "동아리 B"] } });
     expect(posts[1].nonce).toBeTruthy();
 

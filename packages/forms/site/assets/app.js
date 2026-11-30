@@ -907,23 +907,43 @@
         var login = githubLogin(raw);
         p.textContent = '';
         p.classList.remove('bad');
-        if (input) input.removeAttribute('aria-invalid');
         if (!raw) return;
         if (!login) {
           p.classList.add('bad');
           p.textContent = REASON.not_a_github_username + ' — 영문·숫자·하이픈(-)만, 39자까지입니다.';
-          if (input) input.setAttribute('aria-invalid', 'true');
           return;
         }
         p.appendChild(document.createTextNode('본인 계정이 맞는지 눌러 확인해 주세요: '));
         p.appendChild(link('https://github.com/' + encodeURIComponent(login), 'github.com/' + login));
       });
-      // 전화번호처럼 형식이 정해진 칸은 틀리면 밑줄을 빨갛게
-      qsa('input[type="tel"][data-k]', af).forEach(function (n) {
-        var s = clean(n.value, 'tel');
-        if (s && !PHONE.test(s)) n.setAttribute('aria-invalid', 'true'); else n.removeAttribute('aria-invalid');
-      });
       return v;
+    }
+
+    /**
+     * 칸 아래 까닭 줄과 aria-invalid (D2).
+     * 형식이 틀린 값(전화번호 등)은 적는 동안 바로, 빈 필수 칸은 제출을 누른 뒤(flagged)부터 보인다.
+     * 서버가 거절한 칸은 그 값을 고칠 때까지 서버가 말한 까닭을 보인다.
+     */
+    var flagged = {};   // 항목 번호 → 제출을 눌렀을 때 덜 채워져 있었음
+    var serverErr = {}; // 질문 key → { v: 거절된 값, text: 까닭 }
+    function fieldErrors(v) {
+      SCHEMA.forEach(function (f, i) {
+        f.q.forEach(function (q, j) {
+          var x = v[q.k];
+          var empty = x == null || x === '' || (Array.isArray(x) && !x.length);
+          var text = problem(q, x);
+          var se = serverErr[q.k];
+          if (se && se.v === JSON.stringify(x == null ? '' : x)) text = se.text;
+          else delete serverErr[q.k];
+          var bad = !!text && (!empty || !!flagged[i] || !!se);
+          var n = $('q' + i + '-' + j), e = $('qe' + i + '-' + j);
+          if (n) { if (bad) n.setAttribute('aria-invalid', 'true'); else n.removeAttribute('aria-invalid'); }
+          // GitHub 아이디 형식은 바로 위 확인 줄이 이미 말한다
+          var say = bad && !(q.t === 'github' && !empty && !se) ? text : '';
+          if (e) { e.textContent = say; e.hidden = !say; }
+        });
+        flds[i].classList.toggle('bad', !!flagged[i] || f.q.some(function (q) { return !!serverErr[q.k]; }));
+      });
     }
 
     /* ============================ 상태 갱신 ============================ */
@@ -948,23 +968,24 @@
       SCHEMA.forEach(function (f, i) {
         var ok = isDone(f, v);
         var node = flds[i];
-        if (ok) done++;
+        if (ok) { done++; delete flagged[i]; }
         node.classList.toggle('done', ok);
-        node.classList.remove('bad');
         node.querySelector('.fld-val').textContent = summarize(f, v) || f.sum || '';
       });
+      fieldErrors(v);
 
       elN.textContent = done + ' / ' + SCHEMA.length;
       elF.style.width = Math.round(done / SCHEMA.length * 100) + '%';
 
       var ready = auth.on && done === SCHEMA.length;
-      elGo.disabled = !ready || submitted || mode === 'view' || mode === 'loading';
+      // 다 채우지 않아도 눌린다. 누르면 빠진 항목으로 데려가 까닭을 알려 준다 (D2)
+      elGo.disabled = !auth.on || submitted || mode === 'view' || mode === 'loading';
       elSend.classList.toggle('ready', ready && !submitted && mode !== 'view');
 
       if (!auth.on) elTip.innerHTML = '먼저 <b>구글 로그인</b>을 해주세요.';
       else if (mode === 'loading') elTip.innerHTML = UI.loading('신청 내역을 확인하는 중');
       else if (mode === 'view') elTip.innerHTML = '<b>' + esc(auth.email) + '</b> 계정으로 접수된 신청서입니다.';
-      else if (!ready) elTip.innerHTML = '<b>*</b> 표시된 항목을 모두 채우면 ' + (mode === 'edit' ? '저장' : '제출') + '할 수 있습니다.';
+      else if (!ready) elTip.innerHTML = '<b>*</b> 표시된 항목을 모두 채워야 ' + (mode === 'edit' ? '저장' : '제출') + '됩니다. 빠진 항목은 버튼을 누르면 알려 드립니다.';
       else if (mode === 'edit') elTip.innerHTML = '저장하면 <b>' + esc(auth.email) + '</b> 계정의 기존 신청서를 덮어씁니다.';
       else elTip.innerHTML = '<b>' + esc(auth.email) + '</b> 계정으로 제출됩니다. 제출 후에도 다시 로그인하면 수정할 수 있습니다.';
 
@@ -1041,6 +1062,8 @@
         else n.value = '';
       });
       flds.forEach(function (n) { n.classList.remove('done', 'bad'); pin(n, false); });
+      flagged = {};
+      serverErr = {};
     }
 
     // 시트에서 온 값은 여러 개 고른 항목이 '가, 나' 처럼 한 칸에 합쳐져 있을 수 있으므로 되돌린다
@@ -1242,11 +1265,24 @@
       }
       return -1;
     }
-    function markBad(i, text) {
-      flds[i].classList.add('bad');
+    /** i 번 항목을 펼치고 문제 칸(key, 없으면 첫 문제 칸)에 초점을 옮긴 뒤 아래 줄에 까닭을 적는다 */
+    function markBad(i, text, key, more) {
+      flagged[i] = true;
       pin(flds[i], true);
+      refresh();
+      var v = read(), j = -1;
+      for (var n = 0; n < SCHEMA[i].q.length; n++) {
+        var q = SCHEMA[i].q[n];
+        if (key ? q.k === key : problem(q, v[q.k])) { j = n; break; }
+      }
+      var target = j > -1 ? $('q' + i + '-' + j) : null;
+      if (target && target.getAttribute('role')) target = target.querySelector('input');
+      if (target && typeof target.focus === 'function') {
+        try { target.focus({ preventScroll: true }); } catch (e) { target.focus(); }
+      }
       scrollTo(flds[i], 'center');
-      msg(SCHEMA[i].no + ' ' + SCHEMA[i].name + ' — ' + text, 'err');
+      msg(SCHEMA[i].no + ' ' + SCHEMA[i].name + ' — ' + text +
+          (more ? ' 채우지 않은 항목이 ' + more + '개 더 있습니다.' : ''), 'err');
     }
 
     elGo.addEventListener('click', function () {
@@ -1254,8 +1290,10 @@
 
       var bad = firstIncomplete(v);
       if (bad !== -1) {
+        var more = 0;
+        SCHEMA.forEach(function (f, i) { if (!isDone(f, v)) { flagged[i] = true; if (i !== bad) more++; } });
         var p = firstProblem(SCHEMA[bad], v);
-        markBad(bad, p && p.text !== REASON.required ? (SCHEMA[bad].q.length > 1 ? p.q.k + ': ' : '') + p.text : '항목을 채워주세요.');
+        markBad(bad, p && p.text !== REASON.required ? (SCHEMA[bad].q.length > 1 ? p.q.k + ': ' : '') + p.text : '항목을 채워 주세요.', null, more);
         return;
       }
 
@@ -1279,7 +1317,11 @@
           if (err === 'INVALID' && d.fields && d.fields.length) {
             var f = d.fields[0], i = sectionOf(f.key);
             goBusy(false, editing ? '다시 저장' : '다시 제출');
-            if (i > -1) { markBad(i, (SCHEMA[i].q.length > 1 ? f.key + ': ' : '') + (REASON[f.reason] || f.reason)); return; }
+            if (i > -1) {
+              serverErr[f.key] = { v: JSON.stringify(v[f.key] == null ? '' : v[f.key]), text: REASON[f.reason] || f.reason };
+              markBad(i, (SCHEMA[i].q.length > 1 ? f.key + ': ' : '') + (REASON[f.reason] || f.reason), f.key);
+              return;
+            }
           }
           if (err === 'NOT_OPEN_YET' || err === 'CLOSED') {
             fail(err === 'CLOSED' ? '모집이 마감되어 접수되지 않았습니다.' : '아직 모집 기간이 아니라 접수되지 않았습니다.');
