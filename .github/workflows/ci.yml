@@ -18,7 +18,10 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node: [22, 24]
+        # 22.13.0 is the runtime minimum (engines of packages/mcp and packages/core), 22.22.2 the development
+        # minimum (root package.json engines, for jsdom in the forms tests). jsdom does not load on 22.13.0,
+        # so that leg runs the core and mcp tests only.
+        node: ['22.13.0', '22.22.2', '22', '24']
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -27,7 +30,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
-      - run: npm test
+      - if: matrix.node != '22.13.0'
+        run: npm test
+      - if: matrix.node == '22.13.0'
+        run: npm test -w packages/core -w packages/mcp
       - run: npm run build
       - run: npm run smoke
       # Fails on a moderate or worse advisory for a library inside the bundle; warns about the rest (REL-9).

@@ -1440,7 +1440,7 @@ ENDPoinT 사이트 코드는 소유자가 MIT로 옮겨 써도 된다고 했습�
 
 **clasp는 의존성이 아닙니다.** Tier 1 프로비저닝 때만 `npx -y @google/clasp@3.4.1`로 실행합니다. `googleapis`(약 246 MB)와 그 분할 패키지도 쓰지 않습니다.
 
-**런타임 전제.** Node 22.13 이상(`node:sqlite` 사용, 권장 Node 24 LTS), CI는 22와 24. 상태 저장은 작은 인터페이스 뒤에 두어 필요하면 JSON 파일로 바꿀 수 있게 합니다. Claude Code 네이티브 설치는 Node를 포함하지 않으므로 Node 설치가 전제입니다(Q1).
+**런타임 전제.** Node 22.13 이상(`node:sqlite` 사용, 권장 Node 24 LTS), CI는 22.13.0, 22.22.2, 최신 22, 24. 저장소에서 개발하고 테스트하려면 Node 22.22.2 이상(24는 24.15 이상)이 필요합니다. 신청 폼 테스트가 쓰는 jsdom 30 이상이 이 버전을 요구하기 때문이고 CI의 22.13.0은 forms 테스트를 빼고 런타임 최소 버전만 확인합니다. 상태 저장은 작은 인터페이스 뒤에 두어 필요하면 JSON 파일로 바꿀 수 있게 합니다. Claude Code 네이티브 설치는 Node를 포함하지 않으므로 Node 설치가 전제입니다(Q1).
 
 ### 13.4 크기 예산과 CI 가드
 
@@ -1819,7 +1819,7 @@ CI가 막는 것: 크기 초과(코드줄 수, 사이트의 gzip 크기, npm 번
 
 | 항목 | 지원 |
 | --- | --- |
-| Node | 22.13 이상(`node:sqlite`, `process.loadEnvFile`), 권장 24 LTS. CI는 22와 24 |
+| Node | 22.13 이상(`node:sqlite`, `process.loadEnvFile`), 권장 24 LTS. CI는 22.13.0, 22.22.2, 최신 22, 24. 개발은 22.22.2 이상(13.3) |
 | OS | macOS, Linux, Windows(키체인 동작은 U23) |
 | MCP 클라이언트 | Claude Code, Claude Desktop, VS Code, Cursor. 어느 클라이언트를 1차로 지원할지는 Q1입니다. 프로토콜 2025-06-18 이후 판과 2026-07-28판(SDK v2) |
 | Apps Script | V8 런타임, ES2019 목표, 배포 후 `selfTest()` |

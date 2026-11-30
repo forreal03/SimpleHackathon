@@ -5,7 +5,7 @@
 ## 준비
 
 ```bash
-npm install        # 루트에서. Node.js 22.13 이상
+npm install        # 루트에서. Node.js 22.22.2 이상(24는 24.15 이상)
 npm test
 npm run typecheck
 ```

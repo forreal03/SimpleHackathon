@@ -15,6 +15,11 @@ updates:
     commit-message:
       prefix: build
       include: scope
+    ignore:
+      # The types follow the oldest Node the packages support (engines >=22.13), so a newer major would
+      # type-check APIs that Node 22 does not have. Raise it together with engines.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     groups:
       minor-and-patch:
         patterns: ['*']

@@ -2,11 +2,13 @@
 # Push rule from docs/SPEC.md 18.5: typecheck, tests, build and smoke must pass locally before a push,
 # for documentation-only changes too. Turned on by `npm install` (scripts/install-hooks.mjs).
 if ! command -v npm >/dev/null 2>&1; then
-  echo "pre-push: Node.js 22.13 이상(npm 포함)이 PATH에 없어 push 전 검사를 하지 못했습니다." >&2
+  echo "pre-push: Node.js(npm 포함)가 PATH에 없어 push 전 검사를 하지 못했습니다. 개발에는 22.22.2 이상(24는 24.15 이상)이 필요합니다." >&2
   exit 1
 fi
-if ! node -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 13) ? 0 : 1)'; then
-  echo "pre-push: Node.js 22.13 이상이 필요합니다(지금 $(node --version))." >&2
+# The development minimum (root package.json engines): jsdom in the forms tests needs it. The published
+# package still runs on 22.13 (packages/mcp engines), which CI checks.
+if ! node -e 'const [a, b, c] = process.versions.node.split(".").map(Number); process.exit((a === 22 && (b > 22 || (b === 22 && c >= 2))) || (a === 24 && b >= 15) || a >= 26 ? 0 : 1)'; then
+  echo "pre-push: 개발에는 Node.js 22.22.2 이상(22.x), 24.15 이상(24.x) 또는 26 이상이 필요합니다(지금 $(node --version))." >&2
   exit 1
 fi
 
