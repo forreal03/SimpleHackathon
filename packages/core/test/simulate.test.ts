@@ -1,0 +1,53 @@
+// simulateResults: the reference case through the same path as golden.test.ts, from a merged config.
+import { describe, expect, it } from "vitest";
+import { simulateResults } from "../src/results/simulate.js";
+import { buildExample, referenceCase } from "./examples.js";
+
+const { config, eventJson } = buildExample("reference");
+const sample = referenceCase(eventJson);
+
+describe("simulateResults", () => {
+  it("gives the golden scores, ranks and prizes of the reference case", () => {
+    const result = simulateResults(config, sample);
+    expect(result.problems).toEqual([]);
+    const hack = result.teams.filter((t) => t.group === "hackathon");
+    expect(hack.slice(0, 3).map((t) => [t.id, t.rank, t.score, t.votes])).toEqual([
+      ["03", 1, 80.99, 27],
+      ["06", 2, 63.83, 3],
+      ["01", 3, 15, 80],
+    ]);
+    expect(result.prizes[0]).toEqual({ group: "hackathon", place: 1, amount: 500000, teams: ["03"], tieExpanded: false });
+  });
+
+  it("follows a changed formula", () => {
+    const changed = structuredClone(config);
+    changed.scoring.formula = "judge";
+    const hack = simulateResults(changed, sample).teams.filter((t) => t.group === "hackathon");
+    expect(hack.slice(0, 2).map((t) => [t.id, t.score])).toEqual([
+      ["03", 80],
+      ["06", 70],
+    ]);
+  });
+
+  it("leaves out teams and sheets the config cannot place, and says why", () => {
+    const result = simulateResults(config, {
+      teams: [...sample.teams, { id: "99", track: "nope", division: null }, { id: "03", track: "hackathon", division: null }, { id: "98", track: "hackathon", division: "student" }],
+      sheets: [...sample.sheets, { judge: "j1", team: "77", scores: {} }],
+      votes: sample.votes,
+    });
+    expect(result.problems).toEqual([
+      "팀 99의 트랙 nope이(가) 설정에 없어 뺐습니다.",
+      "팀 03이(가) 두 번 있어 뒤의 것을 뺐습니다.",
+      "팀 98의 부문 student이(가) 트랙 hackathon에 없어 뺐습니다.",
+      "팀 77의 채점표는 그 팀이 표본에 없어 뺐습니다.",
+    ]);
+    expect(result.teams).toHaveLength(20);
+  });
+
+  it("does not use votes while popular_vote is off", () => {
+    const { config: company } = buildExample("company");
+    const result = simulateResults(company, { teams: [{ id: "01", track: "main", division: "staff" }], sheets: [], votes: { "01": 3 } });
+    expect(result.problems).toEqual(["popular_vote add-on이 꺼져 있어 득표를 쓰지 않았습니다."]);
+    expect(result.teams[0]).toMatchObject({ id: "01", votes: null, unscored: true, rank: 1 });
+  });
+});
