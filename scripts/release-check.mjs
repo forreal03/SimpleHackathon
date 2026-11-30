@@ -134,7 +134,14 @@ function idsOf(file) {
       for (const m of line.matchAll(/<a\s[^>]*\b(?:id|name)=["']([^"']+)["']/gi)) ids.add(m[1]);
       const h = line.match(/^ {0,3}#{1,6}\s+(.*?)(?:\s+#+)?\s*$/);
       if (!h) continue;
-      const text = h[1].replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/<[^>]+>/g, '');
+      // Inline HTML tags are not part of the id. Strip until none is left, so that removing one tag cannot
+      // join the pieces around it into another.
+      let text = h[1].replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1');
+      let previous;
+      do {
+        previous = text;
+        text = text.replace(/<[^>]+>/g, '');
+      } while (text !== previous);
       const base = text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, '').replace(/ /g, '-');
       const n = seen.get(base) ?? 0;
       seen.set(base, n + 1);
