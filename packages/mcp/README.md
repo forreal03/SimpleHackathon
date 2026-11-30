@@ -192,14 +192,39 @@ claude mcp add simple-hackathon-ops --scope user \
 | --- | --- |
 | `event_get` | 설정을 검사하고 트랙·부문별 기준의 실효 비중과 만점, 점수 식, 동점 규칙, 부문 규칙, 일정, 켠 add-on을 보여 줍니다. 읽기 전용입니다. |
 | `event_plan` | 설정 파일과 반영본의 차이(JSON Patch)로 계획을 만듭니다. `sample`에 팀, 심사위원별 원점수, 득표를 주면 새 설정으로 점수·순위·상을 계산하고 반영본 설정과 비교합니다. 아무것도 바꾸지 않습니다. |
+| `decisions_plan` | 회의록이나 공문에서 뽑은 결정 패치(resource `hackathon://schema/decision-patch`)로 `event.yaml` 편집과 새 revision을 계획합니다. 결정마다 원문 인용이 문서에 그대로 있는지 확인하고 인용은 해시로만 남깁니다. 상금 합계와 예산, 높은 영향 결정(add-on 켜기, 심사위원·멘토 추가)을 따로 보여 줍니다. 명단(팀, 운영진) 결정은 검사만 하고 시트가 생기는 0.4.0에서 반영합니다. 문서를 읽는 절차는 prompt `import_decisions`가 안내합니다. |
 | `plan_apply` | 모든 계획을 위 "안전장치"의 승인 흐름으로 적용합니다. `event_plan`의 계획은 대회 시트와 참가자 사이트가 생기기 전까지 대회 폴더의 `applied/_config.json`과 `applied/event.json`을 같은 revision으로 씁니다. |
 
 `sample`의 팀과 심사위원은 이름이나 이메일이 아니라 id(영문자, 숫자, `_`, `-`)로 적습니다. 미채점 팀, 제출하지 않은 팀, 상 경계의 동점은 SPEC 7.4의 규칙대로 다루고 결과의 `blocking`과 `publishable`이 공개를 막는 이유를 알려 줍니다. 동점 순서, 수동 상, 빈 상은 `sample.decisions`로 정해 볼 수 있습니다.
+
+## 도구 14개
+
+0.3.0(아직 출판 전)의 도구입니다. 한 도구가 여러 일을 하면 `action`이나 `section`으로 고르고 0.2.0 이름과의 대응은 아래 "0.2.0 도구 이름"에 있습니다.
+
+| 툴 | 하는 일 | 바꾸는가 |
+| --- | --- | --- |
+| `setup_status` | 작업 폴더, 모드, GitHub 자격의 출처와 유효성, 대회 목록과 설정 오류 수, 다음에 할 일. 값은 보여 주지 않습니다 | 아니오 |
+| `setup_wizard` | action init(대회 폴더와 v2 `event.yaml` 만들기, 기본), github(GitHub App 마법사 링크), mode(guided·developer), roster_source(명단 출처) | 작업 폴더만 |
+| `doctor` | org 설정과 App 설치를 온라인으로 점검합니다. section roster는 명단 연결 | 아니오 |
+| `status` | 지금 상황 요약. section teams, github, audit. `html: true`면 `status.html` 현황판 | 아니오 |
+| `event_get` | v2 설정 검사와 기준 비중, 점수 식, 부문, 일정, add-on. section schedule | 아니오 |
+| `event_plan` | 설정 변경 계획과 점수 시뮬레이션(`sample`). action schedule은 마감·준비 기간 | 계획만 |
+| `decisions_plan` | 회의록 결정 패치를 `event.yaml` 편집으로 계획 | 계획만 |
+| `participants_plan` | 명단의 GitHub 아이디 점검 | 계획만 |
+| `teams_plan` | 팀 만들기와 초대. action roster_sync, move_member | 계획만 |
+| `repos_plan` | 팀 repo 만들기. action org_settings, freeze, visibility, reviewers, reviewer_set, reviewer_remove | 계획만 |
+| `repo_activity` | 마감 이후 push, force push, 대회 전 작업 | 아니오 |
+| `apps_review_plan` | 앱 설치 요청. action list(기본), review, decide, drift, ingest | 계획만 |
+| `privacy_plan` | 대회가 끝난 뒤 로컬 개인정보 정리 | 계획만 |
+| `plan_apply` | 모든 계획을 승인 흐름으로 적용 | 예 |
 
 ## 대회 흐름
 
 | 시점 | 말하기 예시 | 툴 |
 | --- | --- | --- |
+| 처음 (0.3.0 출판 전) | "뭐가 아직 안 됐어?" | `setup_status` |
+| 처음 (0.3.0 출판 전) | "GitHub App 만들어줘(org는 my-hack-org)" | `setup_wizard`(action github) → 링크를 열어 App 만들기·설치 → `setup_status` |
+| 처음 (0.3.0 출판 전) | "계획에 JSON Patch까지 보여줘" | `setup_wizard`(action mode, developer) |
 | 준비 | "org 설정 점검해줘" | `doctor` |
 | 준비 | "멤버 repo 생성 꺼줘", "2FA 강제하면 누가 빠져?" | `repos_plan`(action org_settings) → `plan_apply` |
 | 준비 | "명단은 로컬 CSV로 할게" / "명단은 이 시트로: <링크>" | `setup_wizard`(action roster_source) |
@@ -222,6 +247,7 @@ claude mcp add simple-hackathon-ops --scope user \
 | 언제나 | "지금 상황 어때?", "조장 다 올라갔어?", "현황판 만들어줘" | `status` (읽기 전용, 명단 없이 동작). `html: true`면 대회 폴더에 `status.html` 현황판을 만듭니다 |
 | 준비 (0.3.0 출판 전) | "심사 기준 비중이랑 일정 보여줘" | `event_get` (v2 설정) |
 | 준비·심사 전 (0.3.0 출판 전) | "점수 식을 이렇게 바꾸면 순위가 어떻게 돼? 지난번 점수표로 계산해 봐" | `event.yaml` 수정 → `event_plan(sample)` → 확인 → `plan_apply` |
+| 회의 뒤 (0.3.0 출판 전) | "이 회의록 결정 반영해줘: notes/3월2일.md" | prompt `import_decisions` → `decisions_plan` → 확인 → `plan_apply` |
 
 ### 앱 설치 요청 처리
 

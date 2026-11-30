@@ -68,6 +68,11 @@ npm 패키지 [`simple-hackathon-ops-mcp`](https://www.npmjs.com/package/simple-
 - 결과 계산이 입력과 채점표를 설계 문서 6.8의 경고로 알립니다(SPEC 17장 16번). 트랙이 없는 팀은 `TEAM_UNKNOWN_TRACK`으로 빠지고 트랙에 없는 부문은 `DIVISION_INVALID`로 부문 없음이 됩니다. 부문이 있는 트랙에서 부문이 없는 팀은 `DIVISION_MISSING` 경고와 공개를 막는 문제가 되고 부문별 순위에서 빠지며(`excluded: "DIVISION_MISSING"`) 트랙 전체(`<트랙>`)와 전체(`*`) 상의 후보로는 남습니다. 지금까지 `event_plan`의 시뮬레이션은 이런 팀을 `problems`에 적고 계산에서 뺐습니다. 단계가 없거나 팀이 없거나 그 단계의 참가 팀이 아니거나 루브릭에 없는 기준을 적은 채점표는 `ROW_UNKNOWN_STAGE`, `ROW_UNKNOWN_TEAM`, `ROW_NOT_ENTRANT`, `ROW_UNKNOWN_CRITERION` 경고를 냅니다(없는 단계는 지금까지 `problems`였음). 단계에 `judges_per_project`를 적으면 그보다 적게 집계된 팀에 `FEWER_JUDGES`, 정규화하는 단계에서 모든 심사위원이 모든 팀을 채점했으면 `NORMALIZE_FULL_PANEL` 경고가 나옵니다.
 - `repo_activity`의 늦은 push 점검이 v2 설정의 `addons.integrity_check.late_push`(`enabled`, 트랙별 `tracks`)를 따릅니다. `integrity_check`가 꺼져 있으면 늦은 push를 표시하지 않고 결과의 `late_push_checks`가 트랙마다 점검 여부를 보여 줍니다. 마감은 공개 전환 차단에 그대로 쓰입니다. 0.1.0 형식 파일은 지금처럼 `freeze_enabled`를 따릅니다.
 - add-on 목록에 키트에 들어온 버전(`since`, 설계 문서 D99)이 생깁니다. `github_ops`, `integrity_check`, `apps_review`는 0.3.0이고 나머지는 아직 없습니다. 이 키트 버전에 없는 add-on을 켜는 `event_plan`·`decisions_plan`은 "인기투표(popular_vote)은(는) 이 키트 버전에 아직 들어 있지 않습니다." 같은 경고를 냅니다. 시트와 사이트에 반영하는 0.4.0의 계획부터는 이런 설정을 거절합니다.
+- MCP SDK를 v2(`@modelcontextprotocol/server` 2.4.0)로 올립니다(SPEC 12.2, MCP-10). 서버는 2025년 판과 2026-07-28판 클라이언트를 함께 받습니다. 2026판에서는 `plan_apply`의 승인 창을 `input_required`로 묻습니다. 돌아온 답은 서버가 보여 준 문구의 HMAC(requestState)과 같을 때만 적용합니다. 2025판 클라이언트에는 지금처럼 elicitation 요청으로 묻습니다.
+- GitHub과 Google Sheets 호출을 Node 내장 `fetch` 클라이언트로 바꿉니다(SPEC 13.3 D2). GitHub App 인증, 설치 토큰 캐시, 한 번에 요청 하나, 쓰기 사이 1초, 한도 헤더를 따른 재시도는 0.2.0과 같고 Octokit과 google-auth-library가 번들에서 빠졌습니다. 번들은 0.2.0의 1,423,240 B에서 855,067 B(gzip 268,155 B)로 줄었습니다.
+- 대회 설정에서 바꿀 수 없는 잠긴 키(V12)가 SPEC 15.1대로 다섯 개가 됩니다. `teams.one_per_person`(늘 `true`)과 `scoring.locks.rubric_on_stage_open`(늘 `true`)이 더해졌습니다. preset이 add-on을 켜면 V14 오류인 규칙이 운영진이 직접 쓴 `kind: preset` 파일에도 적용됩니다.
+- 설정으로 끌 수 없는 규칙(SPEC 15.1)마다 위반을 시도하는 시험(`packages/*/test/locked-invariants.test.ts`)과 런타임 코드·설정 템플릿·예제의 조직 흔적(example 도메인이 아닌 이메일, Google ID)을 찾는 brand scan(`scripts/brand-scan.mjs`, CI와 `release:check`)을 더합니다.
+- 설정 오류 목록이 YAML 오류의 파일을 작업 폴더 기준 경로로 보여 줍니다. 전에는 운영진 PC의 절대 경로가 도구 결과에 나왔습니다.
 
 ## 0.2.0 (2026-12-01)
 

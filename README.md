@@ -20,8 +20,8 @@
 | 폴더 | 무엇 | 스택 |
 | --- | --- | --- |
 | [`packages/forms`](packages/forms) | 참가 신청 페이지. ENDPoinT 사이트의 신청 화면을 디자인 그대로 옮겼습니다. GitHub 아이디까지 받고 서버가 기간·입력을 검사해 구글 시트에 씁니다. [공개 데모](https://forreal03.github.io/SimpleHackathon/)는 데모 모드라 신청 내용을 아무 데도 보내지 않습니다 | HTML·CSS·JS(빌드 없음), GitHub Pages, Google Apps Script, Google Sheets |
-| [`packages/mcp`](packages/mcp) | MCP 서버 [`simple-hackathon-ops-mcp`](https://www.npmjs.com/package/simple-hackathon-ops-mcp). 팀·repo 생성, 조장 maintainer, 마감 잠금·풀기, 멘토·심사위원 읽기 권한, 앱 설치 요청 판정, 일정 토글. npm에는 0.2.0부터 런타임 의존성 없는 파일 하나로 나갑니다. 판정 엔진을 쓰는 `event_get`·`event_plan`·`plan_apply`는 0.3.0(아직 출판 전)에 들어갑니다 | TypeScript, Node.js 22.13+, MCP SDK, zod, fetch GitHub 클라이언트, node:sqlite, esbuild(단일 파일 번들) |
-| [`packages/core`](packages/core) | 판정 엔진. 설정 상속·병합·검사(V1–V8, V10–V15), 점수(가중합 기본 + 선택 수식), 순위·상 배분, 부문 판정, `event.json` 생성과 `simple-hackathon check`/`build` CLI. 같은 소스를 Apps Script용 `runtime.gs.js`로도 빌드하고 MCP 서버 번들에도 들어갑니다. 설계는 [`docs/design/core-engines.md`](docs/design/core-engines.md) | TypeScript, zod, yaml, esbuild |
+| [`packages/mcp`](packages/mcp) | MCP 서버 [`simple-hackathon-ops-mcp`](https://www.npmjs.com/package/simple-hackathon-ops-mcp). 팀·repo 생성, 조장 maintainer, 마감 잠금·풀기, 멘토·심사위원 읽기 권한, 앱 설치 요청 판정, 일정 토글. npm에는 0.2.0부터 런타임 의존성 없는 파일 하나로 나갑니다. 0.3.0(아직 출판 전)은 도구를 14개로 묶고 판정 엔진을 쓰는 `event_get`·`event_plan`·`decisions_plan`·`plan_apply`, 준비 상태를 보는 `setup_status`, GitHub App 마법사(`setup_wizard` action github), 두 모드를 더합니다([도구 표](packages/mcp#도구-14개)) | TypeScript, Node.js 22.13+, MCP SDK, zod, fetch GitHub 클라이언트, node:sqlite, esbuild(단일 파일 번들) |
+| [`packages/core`](packages/core) | 판정 엔진. 설정 상속·병합·검사(V1–V8, V10–V24), 점수(가중합 기본 + 선택 수식), 순위·상 배분, 부문 판정, `event.json` 생성과 `simple-hackathon check`/`build` CLI. 같은 소스를 Apps Script용 `runtime.gs.js`로도 빌드하고 MCP 서버 번들에도 들어갑니다. 설계는 [`docs/design/core-engines.md`](docs/design/core-engines.md) | TypeScript, zod, yaml, esbuild |
 | [`examples`](examples) | 가짜 데이터 예제 두 개: 두 트랙 reference case(`reference-2track`)와 사내 해커톤(`company-internal`) | YAML |
 | [`config`](config) | 대회 설정 양식, 앱 정책, 팀 README 양식, 환경 변수 목록 | YAML |
 | [`docs`](docs) | 그림과 문서 | |
@@ -44,6 +44,7 @@
 - GitHub 변경은 계획을 먼저 보여 주고 사람이 승인해야 적용됩니다. 클라이언트가 MCP elicitation을 지원하면 서버가 승인 창을 사람에게 직접 띄우고, 지원하지 않으면 확인 코드로 받되 사람의 승인을 확인하지 못했다고 결과와 감사 기록에 남깁니다. 그사이 상황이 바뀌면 적용하지 않습니다.
 - 참가자가 다른 팀 코드를 볼 수 없게 합니다. 멘토·심사위원은 읽기만, 마감 전에는 public 전환을 막습니다.
 - 명단은 읽기만 하고 도구 응답에 이메일을 내보내지 않습니다. 대회가 끝나면 로컬 기록의 개인정보를 지웁니다.
+- 설정으로 끌 수 없는 규칙(locked invariants, SPEC 15.1)은 규칙마다 위반을 시도하는 시험(`packages/*/test/locked-invariants.test.ts`)으로 릴리스마다 확인합니다.
 - 앱 승인과 2FA 강제처럼 GitHub이 API를 열어 두지 않은 일은 사람이 GitHub 화면에서 합니다. 도구는 판단 근거와 링크를 줍니다.
 
 ## 개발
