@@ -35,7 +35,7 @@ export const FUNCTION_NAMES = Object.keys(FUNCTIONS) as FuncName[];
 export const LIMITS = { length: 500, nodes: 200, depth: 32, args: 16, number: 1e9, name: 100, roundDigits: 6, exponent: 4 } as const;
 
 /** NAME of design doc 2.2: one to three lower-case ASCII parts joined by ".", e.g. `crit.idea`. */
-export const NAME_RE = /^[a-z_][a-z0-9_]*(?:\.[a-z_][a-z0-9_]*){0,2}$/;
+const NAME_RE = /^[a-z_][a-z0-9_]*(?:\.[a-z_][a-z0-9_]*){0,2}$/;
 
 /** A name part no formula may use (design doc D3): `__…`, constructor, prototype. */
 export function isForbiddenPart(part: string): boolean {
