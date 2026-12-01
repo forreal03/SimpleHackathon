@@ -70,14 +70,14 @@ function answer_(run) {
     if (e instanceof Refusal) return json_({ ok: false, error: e.code, message: e.message });
     if (e && e.code && e.detail) return json_({ ok: false, error: e.code, message: String(e.detail[1] || e.message) });
     console.error(e && e.stack ? e.stack : e);
-    return json_({ ok: false, error: "internal", message: "백엔드에서 처리하지 못한 오류가 났습니다. 운영진에게 알려 주세요." });
+    return json_({ ok: false, error: "internal", message: SHK_TEXT.internal });
   }
 }
 
 function doGet(e) {
   return answer_(function () {
     var action = (e && e.parameter && e.parameter.action) || "health";
-    if (action !== "health") fail_("not_found", "모르는 요청입니다.");
+    if (action !== "health") fail_("not_found", SHK_TEXT.no_action);
     return health_();
   });
 }
@@ -85,11 +85,11 @@ function doGet(e) {
 function doPost(e) {
   return answer_(function () {
     var body = parseJson_(e && e.postData ? e.postData.contents : "");
-    if (!body || typeof body !== "object" || Array.isArray(body)) fail_("bad_request", "요청 본문은 JSON 객체여야 합니다.");
+    if (!body || typeof body !== "object" || Array.isArray(body)) fail_("bad_request", SHK_TEXT.invalid_body);
     if (body.action === "connect") return connect_(body);
     if (body.action === "op") return operatorRequest_(body);
     if (["me", "apply", "update", "cancel"].indexOf(body.action) >= 0) return participantRequest_(body);
-    return fail_("not_found", "모르는 요청입니다.");
+    return fail_("not_found", SHK_TEXT.no_action);
   });
 }
 
@@ -145,7 +145,7 @@ function sameText_(a, b) {
 
 function withLock_(run) {
   var lock = LockService.getScriptLock();
-  if (!lock.tryLock(20000)) fail_("busy", "요청이 몰려 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
+  if (!lock.tryLock(20000)) fail_("busy", SHK_TEXT.locked);
   try {
     return run();
   } finally {
@@ -219,9 +219,9 @@ function requiredScopes_() {
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu("SimpleHackathon")
-    .addItem("연결", "menuConnect")
-    .addItem("운영자 추가", "menuAddOperator")
-    .addItem("운영자 폐기", "menuRevokeOperator")
+    .addItem(SHK_TEXT.connect, "menuConnect")
+    .addItem(SHK_TEXT.add_operator, "menuAddOperator")
+    .addItem(SHK_TEXT.revoke_operator, "menuRevokeOperator")
     .addToUi();
 }
 
@@ -251,7 +251,7 @@ function setup() {
 }
 
 function protectTab_(sheet, name) {
-  var p = sheet.protect().setDescription("SimpleHackathon: " + (BACKEND_ONLY.indexOf(name) >= 0 ? "백엔드만 씁니다" : "고치기 전에 확인하세요"));
+  var p = sheet.protect().setDescription("SimpleHackathon: " + (BACKEND_ONLY.indexOf(name) >= 0 ? SHK_TEXT.protect_private : SHK_TEXT.protect_warning));
   if (BACKEND_ONLY.indexOf(name) >= 0 || name === TAB.setup) {
     p.removeEditors(p.getEditors());
     if (p.canDomainEdit()) p.setDomainEdit(false);
@@ -273,7 +273,7 @@ function menuConnect() {
 
 function menuAddOperator() {
   var ui = SpreadsheetApp.getUi();
-  var r = ui.prompt("운영자 추가", "이 운영자를 알아볼 이름(예: 진행팀 노트북)을 적어 주세요. 이름은 기록에만 씁니다.", ui.ButtonSet.OK_CANCEL);
+  var r = ui.prompt(SHK_TEXT.add_operator, SHK_TEXT.name_prompt, ui.ButtonSet.OK_CANCEL);
   if (r.getSelectedButton() !== ui.Button.OK) return;
   showCode_(String(r.getResponseText() || "").trim().slice(0, 60) || "operator");
 }
@@ -283,11 +283,11 @@ function menuRevokeOperator() {
   var ops = operators_();
   var ids = Object.keys(ops);
   if (!ids.length) {
-    ui.alert("운영자 폐기", "연결된 운영자가 없습니다.", ui.ButtonSet.OK);
+    ui.alert(SHK_TEXT.revoke_operator, SHK_TEXT.no_operators, ui.ButtonSet.OK);
     return;
   }
   var list = ids.map(function (id) { return id + "  " + ops[id].label + "  (" + ops[id].created.slice(0, 10) + ")"; }).join("\n");
-  var r = ui.prompt("운영자 폐기", "폐기할 운영자의 id를 적어 주세요. 그 운영자의 키는 바로 쓸 수 없게 됩니다.\n\n" + list, ui.ButtonSet.OK_CANCEL);
+  var r = ui.prompt(SHK_TEXT.revoke_operator, SHK_TEXT.revoke_prompt + list, ui.ButtonSet.OK_CANCEL);
   if (r.getSelectedButton() !== ui.Button.OK) return;
   var id = String(r.getResponseText() || "").trim();
   var gone = withLock_(function () {
@@ -298,7 +298,7 @@ function menuRevokeOperator() {
     return true;
   });
   if (gone) log_("owner", "operator_revoke", { operator: id });
-  ui.alert("운영자 폐기", gone ? id + "의 키를 폐기했습니다." : id + "라는 운영자가 없습니다.", ui.ButtonSet.OK);
+  ui.alert(SHK_TEXT.revoke_operator, gone ? id + SHK_TEXT.revoked : id + SHK_TEXT.unknown_operator, ui.ButtonSet.OK);
 }
 
 // ── connection codes and operator keys (SET-6) ────────────────────────────────────────────────
@@ -330,12 +330,12 @@ function liveCodes_() {
 function showCode_(label) {
   var code = newCode_(label);
   var html = HtmlService.createHtmlOutput(
-    '<p style="font-family:sans-serif">설정 마법사에 이 연결 코드를 적어 주세요. 10분 동안 한 번만 쓸 수 있습니다.</p>' +
+    SHK_TEXT.connect_instructions +
       '<p style="font:600 28px monospace;letter-spacing:3px">' + code.slice(0, 4) + "-" + code.slice(4, 8) + "-" + code.slice(8) + "</p>",
   )
     .setWidth(420)
     .setHeight(180);
-  SpreadsheetApp.getUi().showModalDialog(html, "SimpleHackathon 연결 코드");
+  SpreadsheetApp.getUi().showModalDialog(html, SHK_TEXT.connect_title);
 }
 
 /** Exchanges a connection code for a new operator key. The key is shown here once and never again. */
@@ -343,13 +343,13 @@ function connect_(body) {
   var code = String(body.code || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
   return withLock_(function () {
     var failures = Number(cache_().get("connect_failures") || 0);
-    if (failures >= CODE_FAILURES) fail_("too_many", "틀린 연결 코드가 많아 10분 동안 연결을 받지 않습니다.");
+    if (failures >= CODE_FAILURES) fail_("too_many", SHK_TEXT.too_many);
     var codes = liveCodes_();
     var hash = sha256_(code);
     var entry = code.length === 12 ? codes[hash] : null;
     if (!entry) {
       cache_().put("connect_failures", String(failures + 1), 600);
-      fail_("bad_code", "연결 코드가 맞지 않거나 10분이 지났습니다. 시트 메뉴에서 새 코드를 받아 주세요.");
+      fail_("bad_code", SHK_TEXT.bad_code);
     }
     delete codes[hash];
     props_().setProperty("SHK_CODES", JSON.stringify(codes));
@@ -372,20 +372,20 @@ function signedText_(r) {
 
 function operatorRequest_(r) {
   if (typeof r.operator !== "string" || typeof r.body !== "string" || typeof r.sig !== "string" || typeof r.nonce !== "string" || !/^[A-Za-z0-9_-]{16,64}$/.test(r.nonce)) {
-    fail_("bad_request", "운영자 요청에는 operator, ts, nonce, body, sig가 있어야 합니다.");
+    fail_("bad_request", SHK_TEXT.operator_params);
   }
   var op = operators_()[r.operator];
-  if (!op) fail_("unauthorized", "모르는 운영자이거나 폐기된 키입니다.");
+  if (!op) fail_("unauthorized", SHK_TEXT.operator_unknown);
   var want = b64url_(Utilities.computeHmacSha256Signature(signedText_(r), op.key));
-  if (!sameText_(want, r.sig)) fail_("unauthorized", "서명이 맞지 않습니다.");
-  if (typeof r.ts !== "number" || Math.abs(Date.now() - r.ts) > CLOCK_SKEW_MS) fail_("clock", "요청 시각이 백엔드 시각과 5분 넘게 다릅니다. PC 시계를 맞춰 주세요.");
+  if (!sameText_(want, r.sig)) fail_("unauthorized", SHK_TEXT.signature);
+  if (typeof r.ts !== "number" || Math.abs(Date.now() - r.ts) > CLOCK_SKEW_MS) fail_("clock", SHK_TEXT.clock);
   var nonceKey = "nonce:" + r.operator + ":" + r.nonce;
-  if (cache_().get(nonceKey) !== null) fail_("replay", "이미 받은 요청입니다.");
+  if (cache_().get(nonceKey) !== null) fail_("replay", SHK_TEXT.replay);
   cache_().put(nonceKey, "1", NONCE_TTL_S);
   var body = parseJson_(r.body);
-  if (!body || typeof body.type !== "string") fail_("bad_request", "body는 type이 있는 JSON이어야 합니다.");
+  if (!body || typeof body.type !== "string") fail_("bad_request", SHK_TEXT.operator_body);
   var handler = OPERATOR_HANDLERS[body.type];
-  if (!handler) fail_("not_found", "모르는 운영자 요청입니다: " + body.type);
+  if (!handler) fail_("not_found", SHK_TEXT.operator_action + body.type);
   return handler(body, r.operator);
 }
 
@@ -417,16 +417,16 @@ function putConfig_(tab, operator) {
   var text = JSON.stringify(shaped);
   var chunks = [];
   for (var i = 0; i < text.length; i += CONFIG_CHUNK) chunks.push(text.slice(i, i + CONFIG_CHUNK));
-  if (chunks.length > CONFIG_MAX_CHUNKS) fail_("too_large", "설정이 너무 큽니다.");
+  if (chunks.length > CONFIG_MAX_CHUNKS) fail_("too_large", SHK_TEXT.config_size);
   return withLock_(function () {
     var sheet = sheet_(TAB.config);
-    if (!sheet) fail_("not_set_up", "시트 메뉴 SimpleHackathon › 연결로 백엔드를 먼저 준비해 주세요.");
+    if (!sheet) fail_("not_set_up", SHK_TEXT.setup_required);
     // The head rows alone: a write that stopped halfway must not block the next one.
     var head = sheet.getLastRow() >= 3 ? sheet.getRange(2, 1, 2, 2).getValues() : [];
     var revision = head.length && head[0][0] === "revision" ? Number(head[0][1]) : 0;
     var hash = head.length && head[1][0] === "config_hash" ? String(head[1][1]) : null;
     if (revision === shaped.revision && hash === shaped.config_hash) return { ok: true, revision: revision, unchanged: true };
-    if (shaped.revision <= revision) fail_("stale_revision", "백엔드에 revision " + revision + "이 이미 있습니다. 새 계획을 만들어 주세요.");
+    if (shaped.revision <= revision) fail_("stale_revision", SHK_TEXT.stale_revision + revision + SHK_TEXT.stale_revision_hint);
     var rows = [["config_hash", shaped.config_hash, ""], ["public_hash", shaped.public_hash, ""], ["chunks", String(chunks.length), ""]].concat(
       chunks.map(function (c) { return ["chunk", c, String(shaped.revision)]; }),
     );
@@ -449,7 +449,7 @@ function readConfigSheet_(sheet) {
   var count = Number(rows[3] && rows[3][0] === "chunks" ? rows[3][1] : NaN);
   var chunks = rows.slice(4, 4 + count);
   if (!(count > 0) || chunks.length !== count || chunks.some(function (c) { return c[0] !== "chunk" || String(c[2]) !== revision; })) {
-    fail_("config_in_progress", "설정을 쓰는 중이거나 _config 탭이 손상되었습니다. 잠시 뒤 다시 시도해 주세요.");
+    fail_("config_in_progress", SHK_TEXT.config_in_progress);
   }
   var tab = parseJson_(chunks.map(function (c) { return String(c[1]); }).join(""));
   return SHK.readConfigShape(tab);
@@ -492,13 +492,13 @@ var P = { email: 0, status: 1, track: 2, answers: 3, consents: 4, applied_at: 5,
 function participantRequest_(body) {
   var config = config_();
   var clientId = config && config.config.site && config.config.site.google_client_id;
-  if (!config || !clientId) fail_("not_ready", "아직 신청을 받을 준비가 되지 않았습니다. 운영진에게 알려 주세요.");
+  if (!config || !clientId) fail_("not_ready", SHK_TEXT.not_ready);
   var busy = { value: false };
   var claims = verifyIdToken_(body.id_token, clientId, busy);
-  if (!claims) fail_(busy.value ? "busy" : "auth_failed", busy.value ? "로그인 확인이 몰려 있습니다. 1분 뒤 다시 시도해 주세요." : "Google 로그인을 확인하지 못했습니다. 다시 로그인해 주세요.");
+  if (!claims) fail_(busy.value ? "busy" : "auth_failed", busy.value ? SHK_TEXT.auth_busy : SHK_TEXT.auth_failed);
   var who = { email: String(claims.email).toLowerCase(), sub: String(claims.sub), hd: claims.hd ? String(claims.hd) : null };
   if (body.action === "me") return me_(config, who);
-  if (typeof body.nonce !== "string" || !/^[A-Za-z0-9_-]{16,64}$/.test(body.nonce)) fail_("bad_request", "요청에 nonce가 있어야 합니다.");
+  if (typeof body.nonce !== "string" || !/^[A-Za-z0-9_-]{16,64}$/.test(body.nonce)) fail_("bad_request", SHK_TEXT.nonce_required);
   var payload = body.payload && typeof body.payload === "object" && !Array.isArray(body.payload) ? body.payload : {};
   var onceKey = "once:" + who.sub + ":" + body.nonce;
   var seen = parseJson_(cache_().get(onceKey));
@@ -575,7 +575,7 @@ function recruitFor_(config, track) {
 /** The account's row number and values in participants, or null. One account, one row (locked). */
 function findRow_(who) {
   var sheet = sheet_(TAB.participants);
-  if (!sheet) fail_("not_ready", "아직 신청을 받을 준비가 되지 않았습니다. 운영진에게 알려 주세요.");
+  if (!sheet) fail_("not_ready", SHK_TEXT.not_ready);
   var last = sheet.getLastRow();
   if (last < 2) return { sheet: sheet, row: null, values: null };
   var rows = sheet.getRange(2, 1, last - 1, HEADERS.participants.length).getValues();
@@ -610,20 +610,20 @@ function apply_(config, who, payload, nonce, action) {
   var found = findRow_(who);
   var active = found.values && String(found.values[P.status]) !== "cancelled";
   if (action === "apply" && found.values && String(found.values[P.nonce]) === nonce) return { ok: true, application: mine_(found.values) };
-  if (action === "apply" && active) fail_("already_applied", "이 계정으로 이미 신청했습니다. 고치려면 신청 수정을 쓰세요.");
-  if (action === "update" && !active) fail_("not_found", "이 계정의 신청이 없습니다.");
+  if (action === "apply" && active) fail_("already_applied", SHK_TEXT.already_applied);
+  if (action === "update" && !active) fail_("not_found", SHK_TEXT.application_missing);
   var tracks = tracks_(config);
   var track = payload.track === undefined && tracks.length === 1 ? tracks[0] : payload.track;
-  if (tracks.indexOf(track) < 0) fail_("bad_request", "트랙을 골라 주세요: " + tracks.join(", "));
+  if (tracks.indexOf(track) < 0) fail_("bad_request", SHK_TEXT.track_required + tracks.join(", "));
   var state = recruitFor_(config, track);
-  if (state !== "open") fail_(state === "before" ? "not_open" : "closed", state === "before" ? "아직 신청 기간이 아닙니다." : "신청 기간이 끝났습니다.");
+  if (state !== "open") fail_(state === "before" ? "not_open" : "closed", state === "before" ? SHK_TEXT.not_open : SHK_TEXT.closed);
   var check = SHK.validateApplication(config.config.intake, {
     identity: { email: who.email, hosted_domain: who.hd },
     answers: payload.answers || {},
     accepted: payload.accepted || {},
     eligibility_override: null,
   });
-  if (!check.ok) return { ok: false, error: "invalid", message: "신청서를 다시 확인해 주세요.", fields: check.errors, eligibility: check.eligibility };
+  if (!check.ok) return { ok: false, error: "invalid", message: SHK_TEXT.invalid_application, fields: check.errors, eligibility: check.eligibility };
   // The consent versions the person agreed to, as the config states them (APP-4).
   var consents = {};
   SHK.BUILTIN_CONSENTS.concat(config.config.intake.consents || []).forEach(function (c) { consents[c.key] = c.version; });
@@ -640,9 +640,9 @@ function apply_(config, who, payload, nonce, action) {
 
 function cancel_(config, who, payload, nonce) {
   var found = findRow_(who);
-  if (!found.values || String(found.values[P.status]) === "cancelled") fail_("not_found", "이 계정의 신청이 없습니다.");
+  if (!found.values || String(found.values[P.status]) === "cancelled") fail_("not_found", SHK_TEXT.application_missing);
   var state = recruitFor_(config, String(found.values[P.track]));
-  if (state !== "open") fail_("closed", "신청 기간이 끝나 취소할 수 없습니다. 운영진에게 알려 주세요.");
+  if (state !== "open") fail_("closed", SHK_TEXT.cancel_closed);
   var row = found.values.map(String);
   row[P.status] = "cancelled";
   row[P.updated_at] = new Date().toISOString();
