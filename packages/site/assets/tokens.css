@@ -2,7 +2,7 @@
  * Theme tokens (SPEC 11.5, SITE-11): the only place colours, type and spacing are defined. theme.css and the
  * pages use these variables and nothing else. Grey scale with light and dark modes; the primary button is black
  * (white in dark mode); red and blue are for meaning only (warnings, links). An event sets the accent colour
- * (site.accent), which the shell writes as --accent. No ENDPoinT logo, name or school mark.
+ * (site.accent), which the shell writes as --accent. No logo, name or school mark of the event the design came from.
  */
 :root {
   --font: "Gothic A1", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
