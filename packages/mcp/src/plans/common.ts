@@ -33,7 +33,7 @@ export function selectTeams(ctx: Ctx, roster: Roster, teamNos?: string[] | "all"
   return picked;
 }
 
-export async function teamsByName(ctx: Ctx): Promise<Map<string, TeamInfo>> {
+async function teamsByName(ctx: Ctx): Promise<Map<string, TeamInfo>> {
   return new Map((await ctx.gh.listTeams()).map((t) => [t.name.toLowerCase(), t]));
 }
 

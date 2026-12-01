@@ -32,7 +32,7 @@ export interface ReadmeReport {
 }
 
 /** README text and lines are capped so a hostile README cannot make the check slow. */
-export const README_MAX_CHARS = 200_000;
+const README_MAX_CHARS = 200_000;
 const LINE_MAX_CHARS = 2_000;
 const PLACEHOLDER_WORDS = new Set(["todo", "tbd", "tba", "n/a", "-", "작성", "작성 예정", "미정", "(작성)"]);
 

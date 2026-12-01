@@ -13,7 +13,7 @@ const MAX_WAIT_MS = 60_000;
 const log = (m: string) => console.error(`[simple-hackathon-ops] ${m}`);
 
 /** An HTTP error with GitHub's message; isStatus() and errorMessage() read `status` and `response.data.message`. */
-export class GhHttpError extends Error {
+class GhHttpError extends Error {
   constructor(readonly status: number, message: string, readonly response: { data: { message: string } } = { data: { message } }) {
     super(message);
     this.name = "GhHttpError";
@@ -199,7 +199,7 @@ const emailKey = (email: string) => "email:" + createHash("sha256").update(email
 const enc = encodeURIComponent;
 
 /** GitHub reports legacy names ("read", "write") in some places. */
-export function normalizeRole(role: string | null | undefined): string | null {
+function normalizeRole(role: string | null | undefined): string | null {
   if (!role) return null;
   const r = role.toLowerCase();
   return r === "read" ? "pull" : r === "write" ? "push" : r;

@@ -10,12 +10,12 @@ export interface ReviewersInput {
 }
 
 /** Repos a reviewer should be able to read: their teams' repos, or every event repo when scope is "all". */
-export function reposFor(r: ReviewerRow, repos: EventRepo[]): EventRepo[] {
+function reposFor(r: ReviewerRow, repos: EventRepo[]): EventRepo[] {
   return r.scope === "all" ? repos : repos.filter((x) => r.teams.includes(x.team_no));
 }
 
 /** Why a participant cannot have this assignment, or null when it is fine (only their own team). */
-export function participantConflict(r: Pick<ReviewerRow, "login" | "scope" | "teams">, own: string[] | undefined): string | null {
+function participantConflict(r: Pick<ReviewerRow, "login" | "scope" | "teams">, own: string[] | undefined): string | null {
   if (!own?.length) return null;
   if (r.scope === "all") return `@${r.login} is a participant (team ${own.join(", ")}); "all" would show them every other team's code.`;
   const other = r.teams.filter((t) => !own.includes(t));

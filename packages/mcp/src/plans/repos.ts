@@ -4,10 +4,10 @@ import { type Change, type Ctx, type PlanKind, unknownOp } from "./engine.js";
 import { rank, resolveTeam, selectTeams, sortChanges, strictRoster } from "./common.js";
 import { display } from "../roster/roster.js";
 
-export const RULESET_NAME = "hackathon-ops";
+const RULESET_NAME = "hackathon-ops";
 const UNSUPPORTED = "ruleset_unsupported";
 
-export function topicsFor(ctx: Ctx): string[] {
+function topicsFor(ctx: Ctx): string[] {
   return ctx.ev.cfg.repo.topics
     .map((t) =>
       fill(t, { event_id: ctx.ev.id })
@@ -19,7 +19,7 @@ export function topicsFor(ctx: Ctx): string[] {
     .filter(Boolean);
 }
 
-export function rulesetBody(ctx: Ctx): Record<string, unknown> {
+function rulesetBody(ctx: Ctx): Record<string, unknown> {
   const r = ctx.ev.cfg.repo.ruleset;
   const rules: { type: string }[] = [];
   if (r.block_deletion) rules.push({ type: "deletion" });

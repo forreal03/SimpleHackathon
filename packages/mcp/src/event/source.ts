@@ -8,7 +8,7 @@ import { eventDir, homeDir } from "../config/load.js";
 import { UserError } from "../lib/util.js";
 
 /** Most diagnostics a result lists (SPEC 12.3 caps result size); the counts always cover all of them. */
-export const MAX_DIAGNOSTICS = 200;
+const MAX_DIAGNOSTICS = 200;
 
 export interface V2Event {
   id: string;

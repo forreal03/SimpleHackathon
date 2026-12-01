@@ -14,7 +14,7 @@ const json = (uri: URL, value: unknown) => ({ contents: [{ uri: uri.href, mimeTy
  * The current config of one event: the applied revision (applied/_config.json) when there is one,
  * otherwise the resolved config file with its check counts. A 0.1.0 file has no resolved config.
  */
-export function currentConfig(eventId: string) {
+function currentConfig(eventId: string) {
   const ev = loadV2Event(eventId);
   const applied = readApplied(ev.dir);
   const file = { format: ev.format, check: checkSummary(ev.diagnostics), config: ev.config };
@@ -75,7 +75,7 @@ export function registerResources(server: McpServer): void {
 }
 
 /** The import_decisions prompt (SPEC 10.3): how to read the document and what not to do. */
-export function importPrompt(event: string, file: string): string {
+function importPrompt(event: string, file: string): string {
   return [
     `Read ${file} and extract what it decided for the event "${event}" as a decision patch (resource hackathon://schema/decision-patch).`,
     "Take only decisions, not ideas or options still open; put open questions under unresolved and count what you left out under skipped.",

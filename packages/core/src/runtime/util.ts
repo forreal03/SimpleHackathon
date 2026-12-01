@@ -8,7 +8,7 @@ export function hasOwn(obj: object, key: string): boolean {
 }
 
 /** Names no id or key may take (design doc 0.2, D86); another table than the formula's forbidden parts. */
-export const FORBIDDEN_KEYS: readonly string[] = ["constructor", "prototype", "toString", "valueOf", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable", "toLocaleString"];
+const FORBIDDEN_KEYS: readonly string[] = ["constructor", "prototype", "toString", "valueOf", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable", "toLocaleString"];
 
 /** A team or person id of design doc 0.2: no `@` or `.`, so an email can never be one. */
 export function isId(value: unknown): value is string {

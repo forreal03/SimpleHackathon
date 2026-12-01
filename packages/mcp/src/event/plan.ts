@@ -208,7 +208,7 @@ export function notShippedTurnedOn(before: ResolvedConfig | null, after: Resolve
 }
 
 /** Writes event.json, then _config.json (the base the next plan diffs against), each through a temp file and rename. */
-export function writeApplied(dir: string, config: ResolvedConfig, revision: number, now: Date): AppliedConfig {
+function writeApplied(dir: string, config: ResolvedConfig, revision: number, now: Date): AppliedConfig {
   const out = path.join(dir, APPLIED_DIR);
   mkdirSync(out, { recursive: true });
   const eventJson = buildEventJson(config);
