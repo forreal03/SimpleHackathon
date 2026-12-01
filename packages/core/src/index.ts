@@ -18,4 +18,6 @@ export * from "./results/prizes.js";
 export * from "./results/simulate.js";
 export * from "./config/json-schema.js";
 export * from "./config/decisions.js";
+export * from "./config/layer.js";
+export * from "./config/export.js";
 export * from "./formula/reference.js";

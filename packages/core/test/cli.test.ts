@@ -1,8 +1,10 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runCli } from "../src/cli.js";
+import { DEV_GITIGNORE, exportDev, trackedInDev } from "../src/config/export.js";
 import { EXAMPLES, buildExample, type ExampleName } from "./examples.js";
 
 let out = "";
@@ -87,5 +89,48 @@ describe("simple-hackathon CLI errors", () => {
       expect(await runCli(argv), argv.join(" ")).toBe(2);
       expect(lines.join("\n")).toContain("사용법:");
     }
+  });
+});
+
+describe("simple-hackathon export --dev (MODE-2)", () => {
+  it("copies the work folder, tracks only the config sources and never copies secrets.env", async () => {
+    const home = path.join(out, "home");
+    const ev = path.join(home, "events", "corp-hack-2027");
+    cpSync(path.resolve(import.meta.dirname, "../../../examples/company-internal"), home, { recursive: true });
+    writeFileSync(path.join(home, "secrets.env"), "GITHUB_APP_PRIVATE_KEY=fake\n");
+    writeFileSync(path.join(home, "config.json"), '{"mode":"developer"}');
+    writeFileSync(path.join(ev, "binding.json"), '{"BACKEND_SCRIPT_ID":"script-test-0001"}');
+    writeFileSync(path.join(ev, "roster.csv"), "email\nkim@example.com\n");
+    writeFileSync(path.join(ev, "state.db"), "");
+    mkdirSync(path.join(ev, "applied"));
+    writeFileSync(path.join(ev, "applied", "_config.json"), "{}");
+    const repo = path.join(out, "repo");
+    expect(await runCli(["export", "--dev", repo, "--home", home])).toBe(0);
+    const out1 = exportDev(home, path.join(out, "repo2"));
+    expect(out1.tracked.sort()).toEqual(["events/corp-hack-2027/event.yaml", "profiles/example-corp.yaml"]);
+    expect(out1.ignored.sort()).toEqual(["config.json", "events/corp-hack-2027/applied/_config.json", "events/corp-hack-2027/binding.json", "events/corp-hack-2027/roster.csv", "events/corp-hack-2027/state.db"]);
+    expect(out1.skipped).toEqual(["secrets.env"]);
+    expect(existsSync(path.join(repo, "secrets.env"))).toBe(false);
+    expect(readFileSync(path.join(repo, ".gitignore"), "utf8")).toBe(DEV_GITIGNORE);
+    expect(await runCli(["check", path.join(repo, "events/corp-hack-2027/event.yaml")])).toBe(0);
+    // git itself agrees with trackedInDev about the .gitignore. A git hook (pre-push runs this test) sets GIT_DIR and
+    // friends for the repository being pushed; without clearing them, these commands would work on that repository.
+    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_")));
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: repo, env, encoding: "utf8" });
+    git("init", "-q");
+    git("add", "-A");
+    const staged = git("ls-files").trim().split("\n").sort();
+    expect(staged).toEqual([".gitignore", "events/corp-hack-2027/event.yaml", "profiles/example-corp.yaml"]);
+    expect(trackedInDev("events/x/assets/logo.svg")).toBe(true);
+    expect(trackedInDev("profiles/assets/roster.csv")).toBe(false);
+  });
+
+  it("refuses a folder that is not empty or sits inside the work folder, and needs --dev", async () => {
+    const home = path.join(out, "home");
+    cpSync(path.resolve(import.meta.dirname, "../../../examples/company-internal"), home, { recursive: true });
+    expect(await runCli(["export", "--dev", path.join(home, "events"), "--home", home])).toBe(1);
+    expect(await runCli(["export", "--dev", home, "--home", home])).toBe(1);
+    expect(await runCli(["export", path.join(out, "x"), "--home", home])).toBe(2);
+    expect(lines.join("\n")).toMatch(/작업 폴더 밖에 있어야/);
   });
 });

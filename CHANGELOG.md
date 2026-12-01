@@ -8,9 +8,11 @@ npm 패키지 [`simple-hackathon-ops-mcp`](https://www.npmjs.com/package/simple-
 
 ## 0.4.0 (출판 전)
 
-설정 영향: 없음
+설정 영향: 수동 조치
 
-M3에 앞서 코드를 정리했습니다. 사용자가 보는 동작은 바뀌지 않습니다. 도구 14개의 이름, 입력 스키마, 출력 모양, `event.json`과 결과는 0.3.0과 같습니다.
+`repo_activity`나 `apps_review_plan`을 쓰는 대회는 그 대회의 `event.yaml`에서 add-on `integrity_check`나 `apps_review`를 켭니다(`addons: { integrity_check: { enabled: true } }`). 0.4.0부터 두 도구는 켠 대회가 있을 때만 보입니다. 0.1.0 형식 `event.yaml`은 변환본에서 `integrity_check`가 켜지고 `app_policy`가 있으면 `apps_review`도 켜집니다.
+
+M3에 앞서 코드를 정리했습니다. 이 정리만으로 사용자가 보는 동작은 바뀌지 않습니다. 도구 14개의 이름, 입력 스키마, 출력 모양, `event.json`과 결과는 0.3.0과 같습니다.
 
 - 도구 설명(description)과 인자 설명을 줄였습니다(MCP-7). 줄인 사용법은 새 resource `hackathon://guide/tools`에 있고 서버 instructions가 그 resource를 가리킵니다.
 - MCP 소스의 중복과 쓰지 않는 코드를 걷어 냈습니다. 번들은 조금 작아졌습니다.
@@ -20,6 +22,9 @@ M3(신청 시트 백엔드, 구글 자동 설치, 사이트)를 만드는 중입
 - 설정에 `site.google_client_id`(참가자 로그인 클라이언트 ID, 공개 값)와 `intake.identity.hosted_domains`(Google Workspace 도메인 제한)를 적을 수 있습니다. 둘 다 선택 값이라 지금 설정은 그대로 통과합니다.
 - 모든 신청서에 "만 14세 이상" 동의(`age_14_plus`)가 키트에서 들어갑니다(SPEC 15.1). 설정의 동의 key로 `age_14_plus`를 쓰면 V11 오류입니다.
 - `event.json`의 `intake.identity`에 `hosted_domains: []`가 생겨 `config_hash`가 바뀝니다. 그래서 0.3.0에서 반영한 대회에 `event_plan`을 부르면 설정을 고치지 않았어도 이 한 칸의 차이가 계획에 나옵니다.
+- add-on 도구 `repo_activity`(`integrity_check`)와 `apps_review_plan`(`apps_review`)은 작업 폴더의 어느 대회든 그 add-on을 켰을 때만 등록합니다(ADD-6). 기본 도구는 12개이고 켜거나 끄면 서버가 `notifications/tools/list_changed`를 보냅니다. 알림을 무시하는 클라이언트에서는 add-on을 켠 뒤 서버를 다시 띄웁니다.
+- `decisions_plan`이 조직 공통 설정(개인정보 고지, 연락처, 로그인 도메인, 시간대)을 대회가 상속하는 작업 폴더의 profile에 씁니다(CFG-3). 그 profile을 쓰는 다른 대회를 함께 검사하고 하나라도 오류가 늘면 계획을 만들지 않습니다. 계획의 `info.layer`와 편집마다의 `layer`가 어느 파일에 쓰는지 알려 줍니다.
+- 개발자 모드로 바꿀 때 `setup_wizard` action `mode`의 `export_to`나 CLI `simple-hackathon export --dev <폴더>`로 작업 폴더를 git 저장소용 폴더에 내보냅니다(MODE-2). `.gitignore`가 설정 원본만 추적하게 하고 `secrets.env`는 복사하지 않습니다.
 
 ## 0.3.0 (2026-12-01)
 
