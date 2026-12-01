@@ -1,0 +1,14 @@
+{
+  "name": "@simple-hackathon/backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The generic Google Apps Script backend of the SimpleHackathon kit (one code base for every event; the event's settings are data in the sheet's _config tab). Not published on its own: the MCP package ships its build.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}
