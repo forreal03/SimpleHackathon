@@ -1,19 +1,22 @@
 #!/usr/bin/env node
 // `simple-hackathon check <event.yaml> [--home <dir>]` and
 // `simple-hackathon build <event.yaml> --out <dir> [--home <dir>]` (design doc 8.2) and
-// `simple-hackathon migrate <event.yaml> --from 0.1.0 --out <dir>` (design doc 11.6).
+// `simple-hackathon migrate <event.yaml> --from 0.1.0 --out <dir>` (design doc 11.6) and
+// `simple-hackathon export --dev <dir> [--home <dir>]` (SPEC MODE-2).
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildEventJson } from "./build/event-json.js";
 import { checkFile, type Diagnostic } from "./config/check.js";
+import { exportDev } from "./config/export.js";
 import { displayPath } from "./config/load.js";
 import { migrateV010 } from "./config/migrate.js";
 
 const USAGE = `사용법:
   simple-hackathon check <event.yaml> [--home <dir>]               설정을 검사합니다. 오류가 있으면 exit 1
   simple-hackathon build <event.yaml> --out <dir> [--home <dir>]   검사한 뒤 <dir>/event.json을 씁니다
-  simple-hackathon migrate <event.yaml> --from 0.1.0 --out <dir>   MCP 0.1.0 설정을 <dir>/events/<id>/event.yaml(v2)로 옮깁니다`;
+  simple-hackathon migrate <event.yaml> --from 0.1.0 --out <dir>   MCP 0.1.0 설정을 <dir>/events/<id>/event.yaml(v2)로 옮깁니다
+  simple-hackathon export --dev <dir> [--home <dir>]               작업 폴더를 git 저장소로 쓸 <dir>에 내보냅니다(개발자 모드)`;
 
 const LABEL = { error: "ERROR", warning: "WARN ", info: "INFO " } as const;
 
@@ -33,6 +36,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
     return 2;
   }
   if (args.command === "migrate") return migrate(args);
+  if (args.command === "export") return exportCommand(args);
   const { config, diagnostics } = checkFile(args.file, { home: args.home });
   for (const d of diagnostics) console.log(`${LABEL[d.severity]} ${d.id.padEnd(6)} ${d.path}: ${d.message}`);
   const count = (s: Diagnostic["severity"]) => diagnostics.filter((d) => d.severity === s).length;
@@ -82,14 +86,33 @@ function migrate(args: Args): number {
   return 0;
 }
 
+/** `export --dev`: the work folder (--home, else the current folder) into <dir>, with .gitignore. */
+function exportCommand(args: Args): number {
+  try {
+    const out = exportDev(args.home ?? process.cwd(), args.file);
+    console.log(`내보냈습니다: ${displayPath(path.resolve(args.file))}. git이 추적하는 설정 파일 ${out.tracked.length}개, .gitignore로 뺀 파일 ${out.ignored.length}개입니다.`);
+    if (out.skipped.length) console.log(`복사하지 않은 것: ${out.skipped.join(", ")} (비밀과 링크는 옮기지 않습니다)`);
+    console.log("MCP 설정의 HACKATHON_OPS_HOME을 이 폴더로 바꾸면 이 폴더가 원본이 됩니다.");
+    return 0;
+  } catch (e) {
+    console.error(`내보내지 못했습니다: ${(e as Error).message}`);
+    return 1;
+  }
+}
+
 /** The parsed arguments, or what is wrong with them. */
 function parseArgs(argv: readonly string[]): Args | string {
   const [command, ...rest] = argv;
-  if (command !== "check" && command !== "build" && command !== "migrate") return command ? `모르는 명령입니다: ${command}` : "명령이 없습니다.";
+  if (command !== "check" && command !== "build" && command !== "migrate" && command !== "export") return command ? `모르는 명령입니다: ${command}` : "명령이 없습니다.";
   const files: string[] = [];
   const options: { home?: string; out?: string; from?: string } = {};
+  let dev = false;
   for (let i = 0; i < rest.length; i++) {
     const arg = rest[i]!;
+    if (arg === "--dev" && command === "export") {
+      dev = true;
+      continue;
+    }
     if (arg !== "--home" && arg !== "--out" && arg !== "--from") {
       if (arg.startsWith("--")) return `모르는 옵션입니다: ${arg}`;
       files.push(arg);
@@ -99,6 +122,7 @@ function parseArgs(argv: readonly string[]): Args | string {
     if (value === undefined || value.startsWith("--")) return `${arg} 뒤에 ${arg === "--from" ? "버전" : "폴더"}을 적어 주세요.`;
     options[arg.slice(2) as "home" | "out" | "from"] = value;
   }
+  if (command === "export") return !dev ? "export에는 --dev를 적어 주세요. 지금은 개발자 모드 내보내기만 있습니다." : files.length !== 1 ? "내보낼 폴더를 하나 적어 주세요." : { command, file: files[0]!, ...options };
   if (files.length !== 1) return "설정 파일(event.yaml)을 하나 적어 주세요.";
   if ((command === "build" || command === "migrate") && !options.out) return `${command}에는 --out <dir>이 있어야 합니다.`;
   if (command === "migrate" && options.from !== "0.1.0") return "migrate에는 --from 0.1.0을 적어 주세요. 지금은 0.1.0 설정만 옮깁니다.";

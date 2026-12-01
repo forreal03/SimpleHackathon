@@ -19,6 +19,8 @@ export interface LoadOptions {
   home?: string;
   /** Text to use for the entry file instead of reading it (an edit not saved yet). */
   entryText?: string;
+  /** Texts to use for other files of the chain by absolute path (a profile edit not saved yet, SPEC CFG-3). */
+  texts?: Readonly<Record<string, string>>;
 }
 
 export interface LoadResult {
@@ -67,7 +69,7 @@ export function displayPath(file: string): string {
  */
 export function loadConfig(file: string, options: LoadOptions = {}): LoadResult {
   const entry = path.resolve(file);
-  const loader: Loader = { home: options.home ? path.resolve(options.home) : inferHome(entry), files: [], diagnostics: [], reads: 0, entry, entryText: options.entryText };
+  const loader: Loader = { home: options.home ? path.resolve(options.home) : inferHome(entry), files: [], diagnostics: [], reads: 0, entry, entryText: options.entryText, texts: options.texts };
   const read = readLayers(loader, entry, [], null);
   if (!read) return { config: null, files: loader.files, diagnostics: loader.diagnostics };
 
@@ -130,6 +132,7 @@ interface Loader {
   reads: number;
   entry?: string;
   entryText?: string | undefined;
+  texts?: Readonly<Record<string, string>> | undefined;
 }
 
 /** Where a reference points, and the preset major it asks for. */
@@ -162,7 +165,7 @@ function readLayers(loader: Loader, file: string, chain: readonly string[], targ
 
   let text: string;
   try {
-    text = file === loader.entry && loader.entryText !== undefined ? loader.entryText : readFileSync(file, "utf8");
+    text = file === loader.entry && loader.entryText !== undefined ? loader.entryText : loader.texts && Object.hasOwn(loader.texts, file) ? loader.texts[file]! : readFileSync(file, "utf8");
   } catch {
     return v13(loader, file, `파일을 찾을 수 없습니다: ${displayPath(file)}${from}`);
   }
