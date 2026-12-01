@@ -12,9 +12,11 @@
   --fg: #151515;
   --dim: #5f5f5f;
   --line: rgba(0, 0, 0, 0.13);
+  --control: #767676;
   --primary: #111111;
   --on-primary: #ffffff;
   --accent: #111111;
+  --accent-surface: var(--accent);
   --link: #00387f;
   --danger: #ba000c;
   --radius: 10px;
@@ -29,9 +31,11 @@
     --fg: #e8e8e8;
     --dim: #a9a9a9;
     --line: rgba(255, 255, 255, 0.16);
+    --control: #999999;
     --primary: #ffffff;
     --on-primary: #151515;
     --accent: #ffffff;
+    --accent-surface: color-mix(in srgb, var(--accent), var(--fg) 45%);
     --link: #6aa3f0;
     --danger: #f47780;
   }

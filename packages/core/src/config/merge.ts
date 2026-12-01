@@ -23,7 +23,7 @@ const DIRECTIVES = ["add", "remove", "update"];
 export function listKeyAt(path: readonly string[]): "key" | "id" | null {
   const dotted = path.join(".");
   if (dotted === "intake.fields" || dotted === "intake.consents") return "key";
-  if (dotted === "schedule.sessions" || dotted === "prizes" || dotted === "scoring.stages") return "id";
+  if (["schedule.sessions", "prizes", "scoring.stages", "site.sections"].includes(dotted)) return "id";
   return /^scoring\.(?:criteria|rubrics\.[^.]+\.criteria)(?:\.\[\]\.children)*$/.test(dotted) ? "key" : null;
 }
 
