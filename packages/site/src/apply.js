@@ -12,13 +12,13 @@ export function draftStore(ctx, subject) {
   };
 }
 
-function question(field, value, t) {
+function question(field, value, t, index) {
   const name = field.label || field.key;
   const label = [name, field.required && h("small", {}, t("apply.required"))];
   if (field.type === "single" || field.type === "multi") {
     const multi = field.type === "multi";
     const controls = field.options.map(option => h("input", {
-      type: multi ? "checkbox" : "radio", name: field.key, value: option,
+      type: multi ? "checkbox" : "radio", name: "answer-" + index, value: option,
       checked: multi ? Array.isArray(value) && value.includes(option) : value === option,
       required: !multi && field.required,
     }));
@@ -71,11 +71,13 @@ export function renderApplication(ctx, session, { write, show, signOut }) {
   const touched = new Set();
   let sending = false;
 
-  const track = h("select", { "aria-label": t("apply.track"), required: true },
-    h("option", { value: "" }, t("apply.choose")),
-    tracks.map(([id, data]) => h("option", { value: id }, data.name)));
-  track.value = previous.track ?? (tracks.length === 1 ? tracks[0][0] : "");
-  if (tracks.length !== 1) form.append(h("label", { class: "input-label" }, t("apply.track"), track));
+  const trackControls = tracks.map(([id, data]) => {
+    const input = h("input", { name: "track", type: "radio", value: id,
+      checked: id === previous.track || tracks.length === 1, required: true });
+    return { input, label: h("label", { class: "choice" }, input, data.name) };
+  });
+  if (tracks.length !== 1) form.append(h("fieldset", {}, h("legend", {}, t("apply.track")),
+    trackControls.map(({ label }) => label)));
 
   function attach(container, controls, id) {
     const error = h("p", { class: "field-error", id });
@@ -85,7 +87,7 @@ export function renderApplication(ctx, session, { write, show, signOut }) {
   }
   fields.forEach((field, i) => {
     const defaultName = field.roster === "name" && !editing ? claims.name : undefined;
-    const q = question(field, Object.hasOwn(previous.answers, field.key) ? previous.answers[field.key] : defaultName, t);
+    const q = question(field, Object.hasOwn(previous.answers, field.key) ? previous.answers[field.key] : defaultName, t, i);
     fieldUis.set(field.key, { ...attach(q.container, q.controls, "answer-" + i), read: q.read });
     if (!groups.has(field.section)) groups.set(field.section, []);
     groups.get(field.section).push(q.container);
@@ -104,7 +106,7 @@ export function renderApplication(ctx, session, { write, show, signOut }) {
 
   function read() {
     return {
-      track: track.value,
+      track: trackControls.find(({ input }) => input.checked)?.input.value,
       answers: Object.fromEntries([...fieldUis].map(([key, ui]) => [key, ui.read()]).filter(([, value]) => value !== undefined)),
       accepted: Object.fromEntries([...consentUis].filter(([, ui]) => ui.input.checked).map(([key, ui]) => [key, ui.version])),
     };
