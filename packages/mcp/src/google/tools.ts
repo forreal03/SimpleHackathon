@@ -1,4 +1,5 @@
-// backend_plan and doctor section backend (SPEC 12.1, M3 step I). plan_apply applies backend plans (tools/event.ts).
+// backend_plan, doctor section backend (SPEC 12.1, M3 step I) and participants_plan action status (APP-5, M3 K).
+// plan_apply applies their plans (tools/event.ts).
 import { z } from "zod";
 import { VERSION } from "../server.js";
 import { createPlan } from "../plans/engine.js";
@@ -7,8 +8,18 @@ import { backendPlan, tier0Guide } from "../plans/backend.js";
 import { eventArg, eventCtxFor, operator, READ, PLAN, type Registry } from "../tools/common.js";
 import { kitCode } from "./deploy.js";
 import { backendCheck } from "./doctor.js";
+import { hide, statusPlan } from "./roster.js";
 
 export function registerGoogle(r: Registry) {
+  r.op(
+    "participants_status",
+    {
+      description: "Selection status of applicants on the event sheet; they see it on the site.",
+      input: { event: eventArg, status: z.enum(["accepted", "waitlisted", "rejected", "applied"]), emails: z.array(z.string().email().max(254)).min(1).max(1000) },
+      annotations: PLAN,
+    },
+    async (a, call) => createPlan(await eventCtxFor(a.event, call.approver), statusPlan, { status: a.status, emails: a.emails.map(hide) }),
+  );
   r.op(
     "backend_plan",
     {

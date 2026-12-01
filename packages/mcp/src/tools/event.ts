@@ -16,6 +16,7 @@ import { eventDir } from "../config/load.js";
 import { driftCheck } from "../event/drift.js";
 import { initPlan } from "../plans/init.js";
 import { noticeDrafts, noticePlan } from "../plans/notice.js";
+import { statusPlan } from "../google/roster.js";
 import { ctxFor, eventArg, eventCtxFor, idArg, LOCAL_READ, LOCAL_WRITE, operator, PLAN, READ, type Registry } from "./common.js";
 
 const reason = z.string().min(1).max(200);
@@ -108,7 +109,7 @@ export function registerEvent(r: Registry) {
     "decisions_plan",
     {
       description:
-        "Plans decisions from a meeting note, plan or budget (prompt import_decisions) as event.yaml edits.",
+        "Plans decisions from a meeting note, plan or budget (prompt import_decisions): event.yaml, teams, staff.",
       input: { event: eventArg, patch: DecisionPatchSchema },
       annotations: LOCAL_READ,
     },
@@ -215,6 +216,7 @@ export function registerEvent(r: Registry) {
       if (plan.kind === "backend") return applyPlan(ctx, backendPlan, a.plan_id, a.confirm_code);
       if (plan.kind === "event_init") return applyPlan(ctx, initPlan, a.plan_id, a.confirm_code);
       if (plan.kind === "notice") return applyPlan(ctx, noticePlan, a.plan_id, a.confirm_code);
+      if (plan.kind === "participants_status") return applyPlan(ctx, statusPlan, a.plan_id, a.confirm_code);
       const known = r.kinds.get(plan.kind);
       if (!known) throw new UserError(`Plan ${a.plan_id} has an unknown kind "${plan.kind}".`);
       return applyPlan(await ctxFor(a.event, known.online, call.approver), known.kind, a.plan_id, a.confirm_code);

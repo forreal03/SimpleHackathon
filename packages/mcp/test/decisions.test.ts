@@ -58,7 +58,7 @@ describe("decisions_plan", () => {
         ["prizes[0]", "tracks.hackathon.prizes", "found"],
       ]);
       expect(info.refused).toEqual([expect.objectContaining({ ref: "rules[0]", path: "github.org" })]);
-      expect(info.high_impact).toEqual(["judge ju***@example.com 추가(M3에서 반영)"]);
+      expect(info.high_impact).toEqual(["judge ju***@example.com 추가(대회 시트가 생기면 반영)"]);
       expect(info.deferred.staff).toEqual([{ email: "ju***@example.com", role: "judge" }]);
       expect(info.unresolved).toEqual([{ topic: "뒤풀이 장소" }]);
       // 50만 + 20만×3 + 20만 = 130만 > 100만 (amount is per team, D114)

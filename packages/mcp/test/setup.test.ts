@@ -186,7 +186,8 @@ describe("the v2 init example (config/event.example.yaml)", () => {
       const text = initEventYaml(readFileSync(path.join(REPO, "config", "event.example.yaml"), "utf8"), "my-hack-2027", "my-hack-org");
       writeFileSync(path.join(home, "events", "my-hack-2027", "event.yaml"), text);
       const v2 = loadV2Event("my-hack-2027");
-      expect(v2.diagnostics.filter((d) => d.severity !== "info")).toEqual([]);
+      // The example still writes the 0.3.0 roster section, which 0.4.0 reads with a warning until the event sheet exists.
+      expect(v2.diagnostics.filter((d) => d.severity !== "info").map((d) => d.id)).toEqual(["ROSTER_DEPRECATED"]);
       expect(v2.config?.event).toMatchObject({ id: "my-hack-2027", name: "my-hack-2027" });
       expect(loadEvent("my-hack-2027").cfg.github.org).toBe("my-hack-org");
     } finally {

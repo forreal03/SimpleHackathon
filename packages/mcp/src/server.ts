@@ -51,7 +51,7 @@ const SURFACE: { name: string; title: string; summary: string; selector?: "actio
   { name: "event_plan", title: "Plan a config change", summary: "Plans a config revision, or sets the GitHub schedule.", selector: "action", members: [["event_plan"], ["schedule_set", "schedule"]] },
   { name: "decisions_plan", title: "Plan decisions from a document", summary: "", members: [["decisions_plan"]] },
   { name: "notice_plan", title: "Plan notices", summary: "", members: [["notice_plan"]] },
-  { name: "participants_plan", title: "Check participants", summary: "Checks participants' GitHub usernames.", members: [["github_handles_check"]] },
+  { name: "participants_plan", title: "Participants", summary: "GitHub usernames, or selection status.", selector: "action", members: [["github_handles_check"], ["participants_status", "status"]] },
   { name: "teams_plan", title: "Plan teams", summary: "GitHub teams from the roster.", selector: "action", members: [["teams_plan"], ["roster_sync", "roster_sync"], ["team_move_member", "move_member"]] },
   {
     name: "repos_plan",
@@ -85,7 +85,7 @@ export function addonsInUse(): Set<string> {
 }
 
 /** Operations new since 0.3.0: they had no 0.2.0 tool name. */
-const NEW_OPS = new Set(["github_app", "mode_set", "google_wizard", "backend_check", "drift_check", "event_init_plan", "notice_plan"]);
+const NEW_OPS = new Set(["github_app", "mode_set", "google_wizard", "backend_check", "drift_check", "event_init_plan", "notice_plan", "participants_status"]);
 
 /** 0.2.0 tool name → the tool and selector that replace it (SPEC 12.4). Apply tools all became plan_apply. */
 export const OLD_TOOL_NAMES: Record<string, { tool: string; action?: string; section?: string }> = Object.fromEntries([

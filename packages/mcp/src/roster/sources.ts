@@ -4,6 +4,7 @@ import path from "node:path";
 import type { LoadedEvent } from "../config/load.js";
 import { parseCsv } from "./csv.js";
 import { signJwt, untrusted, UserError } from "../lib/util.js";
+import { sheetTables } from "../google/roster.js";
 
 export interface Table {
   name: string;
@@ -132,6 +133,7 @@ const rangeOf = (tab: string, cells = "") => encodeURIComponent(`'${tab.replace(
 /** Read-only access to the event's roster tables. Never writes to the sheet. */
 export function tableReader(ev: LoadedEvent): TableReader {
   const roster = ev.cfg.roster;
+  if (roster.source === "backend") return sheetTables(ev.id);
 
   if (roster.source !== "google_sheets") {
     return async (name) => {
@@ -164,7 +166,9 @@ export async function describeSources(ev: LoadedEvent, wanted: { role: string; t
   let title: string | null = null;
   let tabs: string[];
 
-  if (roster.source !== "google_sheets") {
+  if (roster.source === "backend") {
+    tabs = ["participants", "teams", "staff"];
+  } else if (roster.source !== "google_sheets") {
     tabs = existsSync(ev.dir) ? readdirSync(ev.dir).filter((f) => f.toLowerCase().endsWith(".csv")) : [];
   } else {
     const meta = await sheetsGet<{ properties?: { title?: string }; sheets?: { properties?: { title?: string } }[] }>(

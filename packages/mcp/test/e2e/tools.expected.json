@@ -630,13 +630,13 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 200,
-                            "description": "Where, e.g. \"3. 팀 편성 > 표 1\"."
+                            "description": "e.g. \"3. 팀 편성 > 표 1\""
                           },
                           "quote": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 1000,
-                            "description": "Exact words, copied unchanged."
+                            "description": "Verbatim."
                           }
                         },
                         "required": [
@@ -691,13 +691,13 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 200,
-                            "description": "Where, e.g. \"3. 팀 편성 > 표 1\"."
+                            "description": "e.g. \"3. 팀 편성 > 표 1\""
                           },
                           "quote": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 1000,
-                            "description": "Exact words, copied unchanged."
+                            "description": "Verbatim."
                           }
                         },
                         "required": [
@@ -761,13 +761,13 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 200,
-                            "description": "Where, e.g. \"3. 팀 편성 > 표 1\"."
+                            "description": "e.g. \"3. 팀 편성 > 표 1\""
                           },
                           "quote": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 1000,
-                            "description": "Exact words, copied unchanged."
+                            "description": "Verbatim."
                           }
                         },
                         "required": [
@@ -808,13 +808,13 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 200,
-                            "description": "Where, e.g. \"3. 팀 편성 > 표 1\"."
+                            "description": "e.g. \"3. 팀 편성 > 표 1\""
                           },
                           "quote": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 1000,
-                            "description": "Exact words, copied unchanged."
+                            "description": "Verbatim."
                           }
                         },
                         "required": [
@@ -852,13 +852,13 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 200,
-                            "description": "Where, e.g. \"3. 팀 편성 > 표 1\"."
+                            "description": "e.g. \"3. 팀 편성 > 표 1\""
                           },
                           "quote": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 1000,
-                            "description": "Exact words, copied unchanged."
+                            "description": "Verbatim."
                           }
                         },
                         "required": [
@@ -904,13 +904,13 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 200,
-                            "description": "Where, e.g. \"3. 팀 편성 > 표 1\"."
+                            "description": "e.g. \"3. 팀 편성 > 표 1\""
                           },
                           "quote": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 1000,
-                            "description": "Exact words, copied unchanged."
+                            "description": "Verbatim."
                           }
                         },
                         "required": [
@@ -945,13 +945,13 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 200,
-                      "description": "Where, e.g. \"3. 팀 편성 > 표 1\"."
+                      "description": "e.g. \"3. 팀 편성 > 표 1\""
                     },
                     "quote": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 1000,
-                      "description": "Exact words, copied unchanged."
+                      "description": "Verbatim."
                     }
                   },
                   "required": [
@@ -1075,6 +1075,32 @@
         "event": {
           "type": "string",
           "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "accepted",
+            "waitlisted",
+            "rejected",
+            "applied"
+          ]
+        },
+        "emails": {
+          "minItems": 1,
+          "maxItems": 1000,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          }
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "status"
+          ]
         }
       },
       "required": [

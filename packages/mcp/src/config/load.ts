@@ -5,6 +5,15 @@ import { addonEnabled, findAddon, loadConfig, type ResolvedConfig } from "@simpl
 import { AppPolicySchema, EventConfigSchema, type AppPolicy, type EventConfig } from "./schema.js";
 import { UserError } from "../lib/util.js";
 
+/** The event sheet's tabs as the roster tables (google/roster.ts turns the sheet into them). */
+export const SHEET_ROSTER = {
+  source: "backend",
+  participants_tab: "participants",
+  assignment_tab: "teams",
+  columns: { email: "email", name: "name", github_login: "github_login" },
+  assignment_columns: { team_no: "team", email: "email", role: "role", track: "track" },
+};
+
 export const EVENT_ID_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
 
 /** Folder that holds `events/` and `policies/`. Set HACKATHON_OPS_HOME when the client starts the server elsewhere. */
@@ -118,7 +127,11 @@ function v2Data(text: string, file: string): unknown {
     const errors = loaded.diagnostics.filter((d) => d.severity === "error");
     throw new UserError(`${file} is invalid:\n` + errors.map((d) => `  - [${d.id}] ${d.path}: ${d.message}`).join("\n"));
   }
-  if (!loaded.config.roster) throw new UserError(`${file}: the GitHub tools need a roster section until the event sheet exists (SPEC M3).`);
+  // An event bound to a backend reads its roster from the event sheet and ignores a roster section (SPEC 17, M3 K).
+  const binding = path.join(path.dirname(file), "binding.json");
+  const bound = path.isAbsolute(file) && existsSync(binding) && !!(JSON.parse(readFileSync(binding, "utf8")) as { web_app_url?: string }).web_app_url;
+  if (bound) return { ...(fromV2(loaded.config, file) as object), roster: SHEET_ROSTER };
+  if (!loaded.config.roster) throw new UserError(`${file}: the GitHub tools read the roster from the event sheet, and this event has none yet. Make it with event_init_plan (or backend_plan action create), or keep a roster section until 0.5.0.`);
   return fromV2(loaded.config, file);
 }
 
