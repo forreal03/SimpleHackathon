@@ -19,8 +19,8 @@ export const EventConfigSchema = z.object({
   }),
 
   roster: z.object({
-    /** local: CSV files in the event folder. google_sheets: a Google Sheet read with read-only credentials. csv = local. */
-    source: z.enum(["google_sheets", "local", "csv"]),
+    /** local: CSV files in the event folder. google_sheets: a Google Sheet read with read-only credentials. csv = local. backend: the event sheet (M3 K). */
+    source: z.enum(["google_sheets", "local", "csv", "backend"]),
     /** Google Sheets link as copied from the browser or Drive ("Copy link"), or the bare ID. */
     spreadsheet: z.string().optional(),
     /** Older name for `spreadsheet`. */

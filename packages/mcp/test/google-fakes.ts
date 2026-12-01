@@ -18,6 +18,12 @@ import { readState, run, writeState } from "./fake-clasp.mjs";
 export const DEPLOYMENT = "AKfycb-test-deployment-0001";
 export const WEB_APP = `https://script.google.com/macros/s/${DEPLOYMENT}/exec`;
 
+/** A tab of the harness's spreadsheet, as far as the tests touch it. */
+export interface FakeTab {
+  appendRow(values: string[]): void;
+  getDataRange(): { getValues(): string[][] };
+}
+
 /** A Gas-like object; `files` swaps the code it runs (what the fake clasp pushed). */
 export interface Gas {
   get(params: object): unknown;
@@ -97,6 +103,9 @@ export async function claspWebApp(clasp: { state(): { projects: Record<string, C
     get stores() {
       return (current() as unknown as { stores: Record<string, Record<string, string>> }).stores;
     },
+    get sheets() {
+      return (current() as unknown as { sheets: Map<string, FakeTab> }).sheets;
+    },
   };
-  return fakeWebApp(proxy as Gas & { stores: Record<string, Record<string, string>> });
+  return fakeWebApp(proxy as Gas & { stores: Record<string, Record<string, string>>; sheets: Map<string, FakeTab> });
 }

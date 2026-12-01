@@ -69,7 +69,7 @@ describe("import_decisions -> decisions_plan -> plan_apply", () => {
         ["schedule.results_at", "found"],
         ["tracks.hackathon.prizes", "found"],
       ]);
-      expect(plan.json.info.high_impact).toEqual(["judge ju***@example.com 추가(M3에서 반영)"]);
+      expect(plan.json.info.high_impact).toEqual(["judge ju***@example.com 추가(대회 시트가 생기면 반영)"]);
       expect(plan.json.info.unresolved).toEqual([{ topic: "뒤풀이 장소" }]);
       expect(readFileSync(yamlFile, "utf8")).toBe(before);
 

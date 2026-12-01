@@ -12,6 +12,8 @@ npm 패키지 [`simple-hackathon-ops-mcp`](https://www.npmjs.com/package/simple-
 
 기존 신청 사이트를 운영 중이면 질문과 모집 기간을 대회 설정의 `intake`와 `schedule.recruit`로 옮겨 새 사이트와 범용 백엔드를 배포합니다. 기존 신청 기록은 기존 시트에서 보관합니다.
 
+0.3.0의 `roster` 칸(명단 시트나 CSV의 위치와 열 이름)은 0.4.0에서도 읽지만 검사가 경고(`ROSTER_DEPRECATED`)를 내고 0.5.0에서 없어집니다. 대회 시트(백엔드)에 묶인 대회는 시트의 `participants`·`teams` 탭에서 명단을 읽고 `roster`를 무시합니다. 옛 명단 시트와 새 시트는 열 이름과 내용이 달라 자동으로 옮기지 않습니다. 참가자는 새 사이트에서 신청해야 `participants` 탭에 들어가고 팀 편성은 `decisions_plan`의 `teams` 결정이나 시트의 `teams` 탭에 다시 적은 뒤 `event.yaml`에서 `roster` 칸을 지웁니다. GitHub App에는 권한 `pages: write`를 더합니다(아래 항목).
+
 - 참가자 사이트에서 대회 안내, 규칙, 개인정보 고지와 공지를 볼 수 있습니다. 로그인하면 신청서를 작성하고 모집 기간에 수정하거나 취소할 수 있습니다. 공개 데모는 예제 대회와 브라우저에 저장한 신청 내역을 씁니다.
 `repo_activity`나 `apps_review_plan`을 쓰는 대회는 그 대회의 `event.yaml`에서 add-on `integrity_check`나 `apps_review`를 켭니다(`addons: { integrity_check: { enabled: true } }`). 0.4.0부터 두 도구는 켠 대회가 있을 때만 보입니다. 0.1.0 형식 `event.yaml`은 변환본에서 `integrity_check`가 켜지고 `app_policy`가 있으면 `apps_review`도 켜집니다.
 
@@ -37,6 +39,9 @@ M3(신청 시트 백엔드, 구글 자동 설치, 사이트)를 만드는 중입
 - 새 계획 도구 `notice_plan`이 사이트의 공지(`notices.json`)를 올리고 고치고 내립니다. 메일은 보내지 않습니다. action `draft`는 앞으로 남은 단계 전환(모집 시작, 모집 마감 3일 전, 일정 전날, 제출 마감 3일 전, 결과 발표)의 공지 초안과 올릴 시각을 돌려줍니다. 기본 도구는 16개가 됩니다.
 - `doctor`에 section `drift`가 생겼습니다. 설정 원본, 시트의 `_config`, 사이트의 `event.json`이 같은 revision인지 보고 어긋나면 고치는 방법을 알려 줍니다.
 - GitHub App이 사이트 저장소의 Pages를 켜도록 권한 `pages: write`를 더했습니다. 이미 만든 App은 GitHub의 App 설정에서 이 권한을 더하고 org가 새 권한을 승인해야 하며 `doctor`가 빠진 권한을 알려 줍니다.
+- 백엔드에 묶인 대회의 명단은 대회 시트 하나입니다(BE-3). 팀·저장소 도구가 시트의 `participants`·`teams` 탭에서 명단을 읽고 신청을 취소했거나 대기·불합격인 사람은 넣지 않습니다. 시트가 없는 대회에서 시트가 필요한 호출은 `event_init_plan`을 가리키고 GitHub 일과 로컬 계획은 지금처럼 됩니다(SET-1).
+- `participants_plan`에 action `status`가 생겼습니다. 이메일 목록으로 신청자의 선발 상태(합격, 대기, 불합격, 접수)를 한꺼번에 바꾸고 참가자는 사이트의 내 신청에서 봅니다(APP-5). 참가자가 신청을 고쳐도 선발 상태는 그대로입니다.
+- `decisions_plan`의 팀·스태프 결정을 대회 시트의 `teams`·`staff` 탭에 씁니다. 결정한 팀으로 옮긴 사람은 원래 팀에서 빠지고 팀원은 이메일로 적어야 합니다. 스태프 역할은 심사위원, 멘토, 운영진뿐이고 운영자는 시트 메뉴 "운영자 추가"로만 더합니다. 시트가 없는 대회는 지금처럼 검사만 합니다. 계획에는 이메일 대신 그 해시만 남기므로 계획을 만든 뒤 서버를 다시 띄웠으면 계획을 새로 만듭니다.
 - 클라이언트가 URL 모드 elicitation을 지원하면 `setup_wizard`의 페이지(GitHub, Google)를 클라이언트가 직접 엽니다. 결과의 `opened`가 `accepted`가 아니면 지금처럼 링크를 전합니다.
 - 개발자 모드로 바꿀 때 `setup_wizard` action `mode`의 `export_to`나 CLI `simple-hackathon export --dev <폴더>`로 작업 폴더를 git 저장소용 폴더에 내보냅니다(MODE-2). `.gitignore`가 설정 원본만 추적하게 하고 `secrets.env`는 복사하지 않습니다.
 

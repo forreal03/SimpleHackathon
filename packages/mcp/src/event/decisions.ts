@@ -1,7 +1,7 @@
 // decisions_plan (SPEC 10.3, 10.4, 17 item 12): a decision patch Claude extracted from a document becomes a plan
-// that writes event.yaml and the applied revision. Teams and staff are checked and shown but wait for the event
-// sheet (M3). The plan and the audit log keep the source file's name, its kind, each locator and a hash of each
-// quote, never the document or the quotes themselves.
+// that writes event.yaml and the applied revision. Teams and staff go to the event sheet's teams and staff tabs when
+// the event has one (M3 K); otherwise they are only checked. The plan and the audit log keep the source file's name,
+// its kind, each locator and a hash of each quote, never the document or the quotes themselves.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import {
@@ -25,6 +25,8 @@ import { unknownOp, type Change, type PlanKind } from "../plans/engine.js";
 import { V010_NOTE } from "./get.js";
 import { appliedOf, eventPlan, notShippedTurnedOn, type EventCtx } from "./plan.js";
 import { configErrors, loadV2Event } from "./source.js";
+import { hide, rosterChanges, writeRoster, type RosterDecisions, type RosterOp } from "../google/roster.js";
+import { readBinding } from "../google/binding.js";
 
 const QUOTE_FILES = new Set([".md", ".txt", ".csv", ".json", ".yaml", ".yml", ".html"]);
 const MAX_QUOTE_FILE = 2 * 1024 * 1024;
@@ -39,6 +41,8 @@ export interface DecisionsInput {
   quotes: { checked: boolean; note?: string; by_ref: Record<string, QuoteCheck> };
   budget_total?: number;
   deferred: { teams: { team: string; track: string; members: string[] }[]; staff: { email: string; role: string; tracks?: string[] }[]; problems: string[] };
+  /** What the sheet gets, people as hide(email) (the state DB holds no email). */
+  roster: RosterDecisions;
   unresolved: { topic: string; note?: string }[];
   skipped?: { count: number; examples: string[] };
 }
@@ -80,7 +84,11 @@ export function decisionsInput(dir: string, patch: DecisionPatch, cfg: ResolvedC
     deferred: {
       teams: d.teams.map((t) => ({ team: untrusted(t.team.no, 16), track: t.track, members: t.members.map((m) => ("email" in m ? maskEmail(m.email) : `application ${untrusted(m.application_id, 64)}`) + (m.role === "leader" ? " (조장)" : "")) })),
       staff: d.staff.map((s) => ({ email: maskEmail(s.email), role: s.role, ...(s.tracks ? { tracks: s.tracks } : {}) })),
-      problems: cfg ? checkRosterDecisions(cfg, d) : [],
+      problems: [...(cfg ? checkRosterDecisions(cfg, d) : []), ...(d.teams.some((t) => t.members.some((m) => !("email" in m))) ? ["application_id는 시트에 없으므로 팀원은 이메일로 적어 주세요."] : [])],
+    },
+    roster: {
+      teams: d.teams.map((t) => ({ team: untrusted(t.team.no, 16), track: t.track, members: t.members.flatMap((m) => ("email" in m ? [{ email: hide(m.email), role: m.role ?? "member" }] : [])) })),
+      staff: d.staff.map((s) => ({ email: hide(s.email), role: s.role, tracks: s.tracks ?? [] })),
     },
     unresolved: patch.unresolved.map((u) => ({ topic: untrusted(u.topic, 200), ...(u.note ? { note: untrusted(u.note, 500) } : {}) })),
     ...(patch.skipped ? { skipped: { count: patch.skipped.count, examples: patch.skipped.examples.map((e) => untrusted(e, 100)) } } : {}),
@@ -119,7 +127,7 @@ export function othersUsing(eventId: string, profileFile: string, texts: Record<
   return out;
 }
 
-type Op = "write_profile_yaml" | "write_event_yaml" | "write_revision";
+type Op = "write_profile_yaml" | "write_event_yaml" | "write_revision" | RosterOp;
 
 export const decisionsPlan: PlanKind<DecisionsInput, Op, EventCtx> = {
   kind: "decisions",
@@ -133,7 +141,8 @@ export const decisionsPlan: PlanKind<DecisionsInput, Op, EventCtx> = {
     const out = applyDecisions(text, ev.config, input.decisions);
 
     const high = out.edits.flatMap((e) => (e.high_impact ? [e.high_impact] : []));
-    const staffHigh = input.deferred.staff.map((s) => `${s.role} ${s.email} 추가(M3에서 반영)`);
+    const bound = !!readBinding(ev.id)?.web_app_url;
+    const staffHigh = input.deferred.staff.map((s) => `${s.role} ${s.email} 추가${bound ? "" : "(대회 시트가 생기면 반영)"}`);
     const warnings: string[] = [];
     if (high.length) warnings.push(`높은 영향: ${high.join(", ")}. 참가자와 운영 흐름이 바뀝니다.`);
     warnings.push(...out.refused.map((r) => `${r.ref} ${r.path}: ${r.reason}`));
@@ -187,7 +196,9 @@ export const decisionsPlan: PlanKind<DecisionsInput, Op, EventCtx> = {
         });
       }
     }
-    if (input.deferred.problems.length) warnings.push(`팀·스태프 검사에서 문제 ${input.deferred.problems.length}건: info.deferred.problems를 보세요.`);
+    if (input.deferred.problems.length) warnings.push(`팀·스태프 검사에서 문제 ${input.deferred.problems.length}건: info.deferred.problems를 보세요. 고칠 때까지 시트에 쓰지 않습니다.`);
+    // Staff first: the approval prompt shows the high-impact line before the rest (DEC-7).
+    if (bound && !input.deferred.problems.length) changes.unshift(...(await rosterChanges(ctx, input.roster)));
     if (input.budget_total !== undefined) {
       const total = prizeTotal(next);
       if (total > input.budget_total) warnings.push(`상금 합계 ${total.toLocaleString("ko-KR")}이(가) 예산 ${input.budget_total.toLocaleString("ko-KR")}보다 큽니다(팀마다 amount를 받습니다, D114).`);
@@ -204,7 +215,7 @@ export const decisionsPlan: PlanKind<DecisionsInput, Op, EventCtx> = {
         refused: out.refused,
         high_impact: [...high, ...staffHigh],
         quotes: { checked: input.quotes.checked, ...(input.quotes.note ? { note: input.quotes.note } : {}) },
-        deferred: { note: "팀과 스태프는 대회 시트가 생기는 M3에서 반영합니다. 지금은 검사만 했습니다.", ...input.deferred },
+        deferred: { note: bound ? "팀과 스태프는 대회 시트의 teams·staff 탭에 씁니다." : "대회 시트가 없어 팀과 스태프는 검사만 했습니다. event_init_plan으로 시트를 만든 뒤 다시 계획하면 씁니다.", ...input.deferred },
         unresolved: input.unresolved,
         ...(input.skipped ? { skipped: input.skipped } : {}),
         ...(input.budget_total !== undefined ? { prize_total: prizeTotal(next), budget_total: input.budget_total } : {}),
@@ -238,6 +249,9 @@ export const decisionsPlan: PlanKind<DecisionsInput, Op, EventCtx> = {
       }
       case "write_revision":
         return eventPlan.execute(ctx, change as Change<"write_revision">, scratch);
+      case "write_teams":
+      case "write_staff":
+        return writeRoster(ctx, change as Change<RosterOp>);
       default:
         return unknownOp(change.op);
     }

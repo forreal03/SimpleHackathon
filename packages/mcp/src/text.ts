@@ -15,7 +15,7 @@ v2 config (schema: 2): event_get shows the checked config; event_plan diffs it a
 given sample scores, simulates scores, ranks and prizes. A 0.1.0 event.yaml still works for the GitHub tools;
 event_get shows its v2 conversion (CLI: simple-hackathon migrate).
 
-Typical order: setup_status -> setup_wizard(github) -> setup_wizard -> doctor -> repos_plan(org_settings) -> setup_wizard(roster_source) -> doctor(roster)
+Typical order: setup_status -> setup_wizard(github) -> setup_wizard -> doctor -> repos_plan(org_settings) -> event_init_plan -> doctor(roster)
 -> teams_plan(roster_sync) until no errors -> participants_plan -> teams_plan -> repos_plan
 -> repos_plan(reviewer_set, then reviewers mode sync) -> apps_review_plan during the event
 -> event_get(schedule) / event_plan(schedule) -> status any time
@@ -28,7 +28,7 @@ plan_apply asks the operator directly; otherwise the plan gives confirm_code and
 not verify a person's approval. Plans expire after 15 minutes and are refused if GitHub, the sheet or the config
 changed. event_plan(schedule) plans only changes that turn a deadline off, remove it or move it earlier.
 decisions_plan takes decisions extracted from a meeting note, plan or budget (prompt import_decisions) and plans
-event.yaml edits plus a new applied revision; show its high-impact items and refused decisions first.
+event.yaml edits, a new revision and the sheet's teams and staff; show its high-impact items and refused decisions first.
 Organisation-wide values (privacy notice, contact, sign-in domains) go into the profile the event extends, and
 every other event using that profile is checked (info.layer, info.profile_shared_with).
 
@@ -78,7 +78,8 @@ What is set up and what is missing, without values or network. Start here.
   export_to (an absolute path to a new or empty folder) copies the work folder there for git: only profiles/,
   policies/ and events/<id>/event.yaml (and assets/) are tracked; secrets.env is not copied. Then point
   HACKATHON_OPS_HOME at it (CLI: simple-hackathon export --dev <dir>).
-- roster_source: local (writes empty CSVs with headers) or google_sheets.
+- roster_source: local (writes empty CSVs with headers) or google_sheets. Only for an event without the event sheet,
+  until 0.5.0; an event bound to a backend reads participants and teams from the sheet and ignores roster.
 
 ## doctor
 - default: org permissions, 2FA, the GitHub App's permissions, roster access, templates.
@@ -146,14 +147,18 @@ What is set up and what is missing, without values or network. Start here.
 ## decisions_plan
 Decisions from a meeting note, plan or budget (prompt import_decisions, resource hackathon://schema/decision-patch),
 each with evidence (locator, exact quote). Rules, schedule, prizes and site text become event.yaml edits and a new
-revision; teams and staff are only checked until M3. budget_total is compared with the prize total.
+revision; teams and staff go to the event sheet's teams and staff tabs (only checked while the event has no sheet;
+use emails, not application ids). budget_total is compared with the prize total.
 Each edit names its layer: what describes the organisation (privacy notice, site contact, sign-in domains, time
 zone) goes into the work folder's profile the event extends, unless event.yaml sets that value itself or there is
 no such profile. A profile edit is checked against every event that extends it; one that would break another
 event stops the plan.
 
 ## participants_plan
-Checks that every roster GitHub username is a real user account.
+- default: checks that every roster GitHub username is a real user account.
+- status: sets the selection status (accepted, waitlisted, rejected, or back to applied) of the applicants with these
+  emails on the event sheet (APP-5); they see it on the site's /me/. Cancelled applications are skipped. Needs the event
+  sheet; the result shows emails masked.
 
 ## teams_plan
 - default: secret teams from the roster: create, add, invite and move members, leaders as maintainers.

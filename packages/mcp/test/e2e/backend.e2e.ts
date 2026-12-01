@@ -58,6 +58,16 @@ describe("backend_plan in the bundle", () => {
         problems: [],
       });
       expect((await server.call("backend_plan", { event: EVENT, action: "upgrade" })).json.plan_id).toBeNull();
+
+      // M3 K: an applicant in the event sheet, accepted with participants_plan action status. The participant's /me/
+      // reading the status is tested in packages/backend (participant.test.mjs).
+      const tab = google.gas.sheets.get("participants")!;
+      tab.appendRow(["kim@example.com", "applied", "hackathon", JSON.stringify({ 성함: "김예시" }), "{}", "t", "t", "n", "sub-kim"]);
+      const select = await server.call("participants_plan", { event: EVENT, action: "status", status: "accepted", emails: ["kim@example.com"] });
+      expect(select.json.changes[0].summary).toMatch(/1명의 선발 상태를 합격/);
+      expect(select.text).not.toContain("kim@");
+      expect((await server.call("plan_apply", { event: EVENT, plan_id: select.json.plan_id })).json.status).toBe("done");
+      expect(tab.getDataRange().getValues()[1]![1]).toBe("accepted");
     } finally {
       await server.close();
       await google.close();

@@ -66,8 +66,13 @@ export function checkConfig(resolved: ResolvedConfig, ctx: CheckContext): Diagno
     ...checkIdentifiers(resolved),
     ...checkImages(ctx.assets),
     ...checkPublic(resolved),
+    ...(resolved.roster !== undefined ? [warning("ROSTER_DEPRECATED", "roster", ROSTER_DEPRECATED)] : []),
   ];
 }
+
+/** The MCP-only roster section of 0.3.0 (Q16): read with a warning in 0.4.0 and removed in 0.5.0 (SPEC 17, 18.2). */
+const ROSTER_DEPRECATED =
+  "roster는 0.4.0까지만 읽고 0.5.0에서 지웁니다. 대회 시트(백엔드)에 묶인 대회는 시트의 participants·teams 탭을 쓰고 이 칸을 무시하므로 지워도 됩니다. 묶이지 않은 대회는 event_init_plan으로 시트를 만들고 명단을 옮긴 뒤 지우세요(CHANGELOG 0.4.0의 수동 조치).";
 
 /** What checkFile found: the merged config (null when loading failed), the files read, and every diagnostic. */
 export interface CheckedFile {
