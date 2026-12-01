@@ -6,7 +6,13 @@
 //   jump 15 minutes ahead without waiting.
 // - E2E_FAKE_GITHUB: base URL of the test's fake GitHub API. fetch() to https://api.github.com goes there; fetch()
 //   to any other host than 127.0.0.1 fails. The server has no setting that moves the API, so production cannot.
+// - E2E_FAKE_GOOGLE: base URL of the test's fake web app (packages/backend/test/fake-webapp.mjs). fetch() to
+//   script.google.com and script.googleusercontent.com goes there, so a deployed backend's /exec address works.
+// - E2E_FAKE_CLASP: path of test/fake-clasp.mjs. A child process `npx -y @google/clasp@<version> ...` runs that
+//   file with the same arguments instead (its state is in FAKE_CLASP_HOME).
+import childProcess from "node:child_process";
 import { readFileSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 
 const clockFile = process.env.E2E_CLOCK_FILE;
 if (clockFile) {
@@ -47,6 +53,28 @@ globalThis.fetch = async function fetch(input, init) {
     if (!fakeGithub) throw new Error(`e2e: no fake GitHub for ${url}`);
     return realFetch(fakeGithub + url.slice("https://api.github.com".length), init);
   }
-  if (new URL(url).hostname === "127.0.0.1") return realFetch(input, init);
+  const host = new URL(url).hostname;
+  if (host === "script.google.com" || host === "script.googleusercontent.com") {
+    if (!process.env.E2E_FAKE_GOOGLE) throw new Error(`e2e: no fake Google for ${url}`);
+    return realFetch(process.env.E2E_FAKE_GOOGLE + url.slice(url.indexOf("/", 8)), init);
+  }
+  if (host === "127.0.0.1") return realFetch(input, init);
   throw new Error(`e2e: the server under test may not reach ${url}`);
 };
+
+const fakeClasp = process.env.E2E_FAKE_CLASP;
+if (fakeClasp) {
+  /** [file, args] with `npx -y @google/clasp@x ...` turned into `node fake-clasp.mjs ...`; anything else as it was. */
+  const swap = (file, args) => {
+    const at = Array.isArray(args) ? args.findIndex((a) => /^@google\/clasp@/.test(a)) : -1;
+    if (!/(^|[\\/])npx(\.cmd)?$/.test(file) || at < 0) return [file, args];
+    return [process.execPath, [fakeClasp, ...args.slice(at + 1)]];
+  };
+  for (const name of ["spawn", "execFile", "spawnSync", "execFileSync"]) {
+    const real = childProcess[name];
+    childProcess[name] = function (file, args, ...rest) {
+      return real.call(this, ...swap(file, args), ...rest);
+    };
+  }
+  syncBuiltinESMExports();
+}
