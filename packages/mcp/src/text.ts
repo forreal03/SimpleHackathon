@@ -7,7 +7,7 @@ export const INSTRUCTIONS = `hackathon-ops manages one GitHub organization per h
 
 Every tool takes "event" (the folder under events/), except setup_status and setup_wizard (init: event_id,
 github: org, mode: mode). Start with setup_status. Secrets (the App's key, backend operator keys) are only
-entered on the local pages setup_wizard opens, never in the chat. Google: google_preflight first.
+entered on the local pages setup_wizard opens, never in the chat. Google: google_preflight, backend_plan.
 Tools with "action" or "section" do one of several jobs; omit it for the default. What each action and
 argument does, with examples: resource hackathon://guide/tools.
 
@@ -83,6 +83,9 @@ What is set up and what is missing, without values or network. Start here.
 ## doctor
 - default: org permissions, 2FA, the GitHub App's permissions, roster access, templates.
 - roster: the sheet's tabs and columns against event.yaml and whom to share it with.
+- backend (event): the Google backend's anonymous health (kit, revision, missing scopes, setup), the deployed
+  code's sha256 against this kit's release values (BE-8), whether this operator's key still signs requests, and
+  approvals that are missing or asked again (about every 7 days, U7). problems and next say what to do.
 
 ## status
 - default: teams, leaders, repo access, locks, pushes, phases, apps, reviewers, plans, next steps. html: true also
@@ -90,6 +93,17 @@ What is set up and what is missing, without values or network. Start here.
 - teams: GitHub teams and pending invitations; team_no filters by name.
 - github: registered mentors and judges.
 - audit: the local audit log, newest first; tool keeps 0.2.0 operation names (e.g. "teams:apply").
+
+## backend_plan
+- action create (default): tier 1 (default) plans making the sheet and its bound Apps Script project with clasp,
+  pushing the kit's backend after a sha256 check, a version, the web app deployment (Execute as: Me, access:
+  Anyone) and an anonymous health check. tier 0 returns the template (or paste-in) steps; nothing to apply.
+- upgrade: pushes this kit's code into the same project and moves the same deployment id to a new version, so
+  the address stays. Added scopes show as a high-impact warning: the owner approves again in the sheet menu.
+- addons: the same for a changed add-on set (manifest scopes, ADD-5). Add-ons this kit does not ship are refused.
+- rollback (version): moves the deployment back to a recorded version.
+- plan_apply runs the steps; each one is recorded in events/<id>/binding.json, so after an error or the time
+  limit plan_apply with the same plan_id continues. Projects keep at most 200 versions.
 
 ## google_preflight
 - event optional. Checks Node, npx, clasp login (without downloading clasp), the Apps Script API and Workspace

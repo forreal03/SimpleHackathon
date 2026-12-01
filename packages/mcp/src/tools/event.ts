@@ -6,6 +6,7 @@ import { describeSchedule, editSchedule, liftedDeadlines, setSchedule } from "..
 import { eventGet } from "../event/get.js";
 import { eventPlan } from "../event/plan.js";
 import { decisionsInput, decisionsPlan } from "../event/decisions.js";
+import { backendPlan } from "../plans/backend.js";
 import { loadV2Event } from "../event/source.js";
 import { DecisionPatchSchema } from "@simple-hackathon/core";
 import { UserError } from "../lib/util.js";
@@ -163,6 +164,7 @@ export function registerEvent(r: Registry) {
       if (!plan) throw new UserError(`Unknown plan "${a.plan_id}".`);
       if (plan.kind === "event") return applyPlan(ctx, eventPlan, a.plan_id, a.confirm_code);
       if (plan.kind === "decisions") return applyPlan(ctx, decisionsPlan, a.plan_id, a.confirm_code);
+      if (plan.kind === "backend") return applyPlan(ctx, backendPlan, a.plan_id, a.confirm_code);
       const known = r.kinds.get(plan.kind);
       if (!known) throw new UserError(`Plan ${a.plan_id} has an unknown kind "${plan.kind}".`);
       return applyPlan(await ctxFor(a.event, known.online, call.approver), known.kind, a.plan_id, a.confirm_code);

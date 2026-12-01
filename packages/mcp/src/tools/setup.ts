@@ -44,7 +44,7 @@ export function registerSetup(r: Registry) {
   r.op(
     "google_wizard",
     {
-      description: "Local one-time page: participant sign-in client id, clasp login, and the sheet's connection code; the operator key never enters the chat.",
+      description: "Local one-time page: sign-in client id and the sheet's connection code; the key never enters the chat.",
       input: { event: eventArg },
       annotations: LOCAL_WRITE,
     },
@@ -57,7 +57,7 @@ export function registerSetup(r: Registry) {
   r.op(
     "google_preflight",
     {
-      description: "Which Google Tier fits this PC and account (Node, npx, clasp login, API toggle, Workspace policy), and the steps only a person can do.",
+      description: "Which Google tier fits this PC and account, and the steps only a person can do.",
       input: { event: eventArg.optional() },
       annotations: LOCAL_READ,
     },

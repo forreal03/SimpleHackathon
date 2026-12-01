@@ -11,6 +11,8 @@ import { backend, codeFromDialog } from "../../backend/test/helpers.mjs";
 // @ts-expect-error: plain .mjs test helper without type declarations
 import { startFakeWebapp } from "../../backend/test/fake-webapp.mjs";
 // @ts-expect-error: plain .mjs test helper without type declarations
+import { createGas } from "../../backend/test/harness/index.mjs";
+// @ts-expect-error: plain .mjs test helper without type declarations
 import { readState, run, writeState } from "./fake-clasp.mjs";
 
 export const DEPLOYMENT = "AKfycb-test-deployment-0001";
@@ -26,7 +28,7 @@ export interface Gas {
 }
 
 /** Starts the fake web app over `gas` (any deployment id) and routes Google's hosts to it until close(). */
-export async function fakeWebApp(gas: Gas = backend()) {
+export async function fakeWebApp<G extends Gas>(gas: G = backend()) {
   const web = await startFakeWebapp(gas, { deployment: null, echo: "https://script.googleusercontent.com" });
   const real = globalThis.fetch;
   vi.stubGlobal("fetch", (input: string | URL | Request, init?: RequestInit) => {
@@ -62,4 +64,39 @@ export function fakeClasp(fail: string | null = null) {
     return out.stdout;
   };
   return { home, runner, calls, state: () => readState(home), setFail: (f: string | null) => writeState(home, { ...readState(home), fail: f }) };
+}
+
+type ClaspProject = { versions: { files: { name: string; source: string }[] }[]; deployments: { deploymentId: string; versionNumber: number }[] };
+
+/**
+ * The fake web app serving what the fake clasp deployed: the project's first deployment and the version it points
+ * at, run in one harness (the sheet and properties stay when the deployment moves to another version).
+ */
+export async function claspWebApp(clasp: { state(): { projects: Record<string, ClaspProject> } }) {
+  let gas: Gas & { deploy(files: object[]): void } | null = null;
+  let served = "";
+  const current = () => {
+    const [scriptId, p] = Object.entries(clasp.state().projects)[0] ?? [];
+    const d = p?.deployments[0];
+    if (!p || !d) throw new Error("fake clasp has deployed nothing yet");
+    const files = p.versions[d.versionNumber - 1]!.files.filter((f) => f.name.endsWith(".gs")).map((f) => ({ name: f.name, code: f.source }));
+    const key = `${d.deploymentId}@${d.versionNumber}`;
+    if (!gas) gas = createGas({ files, scriptId, url: `https://script.google.com/macros/s/${d.deploymentId}/exec` });
+    else if (served !== key) gas.deploy(files);
+    served = key;
+    return gas!;
+  };
+  const proxy = {
+    get: (q: object) => current().get(q),
+    postText: (b: string, t: string) => current().postText(b, t),
+    post: (b: object) => current().post(b),
+    run: (n: string) => current().run(n),
+    get ui() {
+      return current().ui;
+    },
+    get stores() {
+      return (current() as unknown as { stores: Record<string, Record<string, string>> }).stores;
+    },
+  };
+  return fakeWebApp(proxy as Gas & { stores: Record<string, Record<string, string>> });
 }

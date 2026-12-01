@@ -31,7 +31,7 @@ describe("fake clasp", () => {
     const id = /Deployed (\S+) @1/.exec(deployed)![1]!;
     clasp("push");
     clasp("create-version", "v2");
-    expect(clasp("update-deployment", id, "--versionNumber", "2").stdout).toBe(`Deployed ${id} @2.\n`);
+    expect(clasp("update-deployment", id, "--versionNumber", "2").stdout).toBe(`Deployed ${id} @2.\nWeb app: https://script.google.com/macros/s/${id}/exec\n`);
     const [project] = Object.values(readState(ws.home).projects) as { files: { name: string }[]; deployments: unknown[] }[];
     expect(project!.files.map((f) => f.name)).toEqual(["Core.gs", "appsscript.json"]);
     expect(project!.deployments).toHaveLength(1);
