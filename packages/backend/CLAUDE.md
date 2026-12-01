@@ -16,7 +16,7 @@ Google 계정 없이 돕니다(M3 계획서 4절). `node --test`로 `test/*.test
 
 - `src/Core.gs`: 대회별 코드가 없는 백엔드입니다(BE-1). LEAN-4에 따라 1,000코드줄 이하이고 `test/operator.test.mjs`가 셉니다. Apps Script V8에서 돌지만 내장 함수는 ES2019까지만 씁니다.
 - `src/manifest.mjs`: `appsscript.json` 생성기입니다(PROV-3, ADD-5). 웹 앱은 `USER_DEPLOYING` + `ANYONE_ANONYMOUS`이고 권한은 기본 셋에 켠 add-on의 권한만 더합니다.
-- `scripts/build.mjs`: `dist/`에 `Core.gs`, `Rules.gs`(core rules 번들, 전역 `SHK`), `Build.gs`(킷 버전, 두 파일의 sha256, 권한), `appsscript.json`, `SHA256SUMS`를 씁니다. MCP의 `scripts/bundle.mjs`가 같은 함수로 tarball의 `dist/backend/`와 `dist/SHA256SUMS`를 만듭니다(소유자 결정 6). 시험은 빌드 결과를 메모리에서 만들어 씁니다.
+- `scripts/build.mjs`: `dist/`에 `Core.gs`(소스와 `i18n/ko.json`의 안내 문구), `Rules.gs`(core rules 번들, 전역 `SHK`), `Build.gs`(킷 버전, 두 파일의 sha256, 권한), `appsscript.json`, `SHA256SUMS`를 씁니다. MCP의 `scripts/bundle.mjs`가 같은 함수로 tarball의 `dist/backend/`와 `dist/SHA256SUMS`를 만듭니다(소유자 결정 6). 시험은 빌드 결과를 메모리에서 만들어 씁니다.
 
 ## 요청 형식
 
