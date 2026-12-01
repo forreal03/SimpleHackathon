@@ -17,6 +17,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { build } from "esbuild";
+import { writeKit } from "../../site/scripts/build.mjs";
 import { buildBackend, sha256 } from "../../backend/scripts/build.mjs";
 
 const pkgDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -137,6 +138,7 @@ if (process.argv.includes("--compare")) {
   writeFileSync(BUNDLE, contents);
   cpSync(PRESETS_FROM, PRESETS_TO, { recursive: true });
   await writeBackend();
+  await writeKit(path.join(pkgDir, "dist", "site"));
   mkdirSync(path.dirname(METAFILE), { recursive: true });
   writeFileSync(METAFILE, JSON.stringify(metafile, null, 1) + "\n");
   console.log(`bundled dist/index.js: ${fmt(contents.length)} B, gzip ${fmt(gzip)} B (${CHOSEN})`);
