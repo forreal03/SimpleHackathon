@@ -5,7 +5,7 @@
 // Requests: GET (anonymous) is the health check (BE-7). POST bodies are JSON sent as text/plain:
 //   { action: "connect", code }                            one-time connection code -> operator key (SET-6)
 //   { action: "op", operator, ts, nonce, body, sig }       operator request signed with HMAC-SHA256 (BE-5)
-// Participant requests ({ action: "me" | "apply" | "update" | "cancel", id_token, nonce, payload }) are M3 step E.
+//   { action: "me" | "apply" | "update" | "cancel", id_token, nonce, payload }   participant request (BE-4, APP-7)
 //
 // Assumptions checked against real Apps Script in M3 step B are marked "B:".
 
@@ -88,7 +88,7 @@ function doPost(e) {
     if (!body || typeof body !== "object" || Array.isArray(body)) fail_("bad_request", "요청 본문은 JSON 객체여야 합니다.");
     if (body.action === "connect") return connect_(body);
     if (body.action === "op") return operatorRequest_(body);
-    if (typeof participantRequest_ === "function" && ["me", "apply", "update", "cancel"].indexOf(body.action) >= 0) return participantRequest_(body);
+    if (["me", "apply", "update", "cancel"].indexOf(body.action) >= 0) return participantRequest_(body);
     return fail_("not_found", "모르는 요청입니다.");
   });
 }
@@ -480,3 +480,175 @@ function config_() {
   }
   return tab;
 }
+
+// ── participants (BE-4, BE-9, BE-11, APP-4, APP-7) ────────────────────────────────────────────
+// The public address takes anyone's request, so asking Google about a token is rationed (ported from the forms
+// backend): a token is first checked for free (shape, this site, not expired), a token Google refused is
+// remembered, and refused checks are capped per minute so junk cannot spend the UrlFetch quota.
+
+var VERIFY = { rejectedSeconds: 600, refusalsPerMinute: 10 };
+var P = { email: 0, status: 1, track: 2, answers: 3, consents: 4, applied_at: 5, updated_at: 6, nonce: 7, sub: 8 };
+
+function participantRequest_(body) {
+  var config = config_();
+  var clientId = config && config.config.site && config.config.site.google_client_id;
+  if (!config || !clientId) fail_("not_ready", "아직 신청을 받을 준비가 되지 않았습니다. 운영진에게 알려 주세요.");
+  var busy = { value: false };
+  var claims = verifyIdToken_(body.id_token, clientId, busy);
+  if (!claims) fail_(busy.value ? "busy" : "auth_failed", busy.value ? "로그인 확인이 몰려 있습니다. 1분 뒤 다시 시도해 주세요." : "Google 로그인을 확인하지 못했습니다. 다시 로그인해 주세요.");
+  var who = { email: String(claims.email).toLowerCase(), sub: String(claims.sub), hd: claims.hd ? String(claims.hd) : null };
+  if (body.action === "me") return me_(config, who);
+  if (typeof body.nonce !== "string" || !/^[A-Za-z0-9_-]{16,64}$/.test(body.nonce)) fail_("bad_request", "요청에 nonce가 있어야 합니다.");
+  var payload = body.payload && typeof body.payload === "object" && !Array.isArray(body.payload) ? body.payload : {};
+  var onceKey = "once:" + who.sub + ":" + body.nonce;
+  var seen = parseJson_(cache_().get(onceKey));
+  if (seen) return seen;
+  var result = withLock_(function () {
+    return { apply: apply_, update: apply_, cancel: cancel_ }[body.action](config, who, payload, body.nonce, body.action);
+  });
+  try {
+    cache_().put(onceKey, JSON.stringify(result), 600);
+  } catch (err) {
+    // the nonce column of the row still stops a repeat of the same apply
+  }
+  return result;
+}
+
+/** Google's answer for a token, or null. busy.value is set when the per-minute cap kept it from being asked. */
+function verifyIdToken_(token, clientId, busy) {
+  if (typeof token !== "string" || token.length > 4096 || !claimsFit_(unverifiedClaims_(token), clientId)) return null;
+  var cache = cache_();
+  var key = sha256_(token);
+  var hit = parseJson_(cache.get("tok:" + key));
+  if (hit) return hit;
+  if (cache.get("bad:" + key)) return null;
+  var refusals = "refused:" + Math.floor(Date.now() / 60000);
+  if (Number(cache.get(refusals) || 0) >= VERIFY.refusalsPerMinute) {
+    busy.value = true;
+    return null;
+  }
+  var res = UrlFetchApp.fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(token), { muteHttpExceptions: true });
+  var code = res.getResponseCode();
+  var claims = code === 200 ? parseJson_(res.getContentText()) : null;
+  if (!claimsFit_(claims, clientId)) {
+    // A token Google answered about is remembered; a Google outage (5xx) is not the token's fault. B: tokeninfo codes.
+    if (code === 200 || code === 400) cache.put("bad:" + key, "1", VERIFY.rejectedSeconds);
+    cache.put(refusals, String(Number(cache.get(refusals) || 0) + 1), 120);
+    return null;
+  }
+  var left = Math.floor(Number(claims.exp) - Date.now() / 1000) - 30;
+  if (left > 0) cache.put("tok:" + key, JSON.stringify(claims), Math.min(left, 300));
+  return claims;
+}
+
+/** A token for this site from Google, for a verified email, not expired (aud, iss, email_verified, exp). */
+function claimsFit_(p, clientId) {
+  if (!p || typeof p !== "object" || p.aud !== clientId) return false;
+  if (p.iss !== "accounts.google.com" && p.iss !== "https://accounts.google.com") return false;
+  if (String(p.email_verified) !== "true" || typeof p.email !== "string" || !p.email || typeof p.sub !== "string" || !p.sub) return false;
+  return Number(p.exp) * 1000 >= Date.now();
+}
+
+/** The JWT payload read without the signature (never trusted alone), or null when it is not a JWT. */
+function unverifiedClaims_(token) {
+  var parts = token.split(".");
+  if (parts.length !== 3 || !parts.every(function (x) { return /^[A-Za-z0-9_-]+$/.test(x); })) return null;
+  var b64 = parts[1];
+  while (b64.length % 4) b64 += "=";
+  try {
+    var p = parseJson_(Utilities.newBlob(Utilities.base64DecodeWebSafe(b64)).getDataAsString());
+    return p && typeof p === "object" && !Array.isArray(p) ? p : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+/** Recruiting by the server clock (BE-9), for a track when it has its own window. */
+function recruitFor_(config, track) {
+  var w = SHK.trackWindows(config.config, track).recruit;
+  var now = Date.now();
+  if (w.open !== null && now < SHK.isoToMs(w.open)) return "before";
+  if (w.close !== null && now > SHK.isoToMs(w.close)) return "closed";
+  return "open";
+}
+
+/** The account's row number and values in participants, or null. One account, one row (locked). */
+function findRow_(who) {
+  var sheet = sheet_(TAB.participants);
+  if (!sheet) fail_("not_ready", "아직 신청을 받을 준비가 되지 않았습니다. 운영진에게 알려 주세요.");
+  var last = sheet.getLastRow();
+  if (last < 2) return { sheet: sheet, row: null, values: null };
+  var rows = sheet.getRange(2, 1, last - 1, HEADERS.participants.length).getValues();
+  for (var i = 0; i < rows.length; i++) {
+    if (String(rows[i][P.sub]) === who.sub || String(rows[i][P.email]).toLowerCase() === who.email) return { sheet: sheet, row: i + 2, values: rows[i] };
+  }
+  return { sheet: sheet, row: null, values: null };
+}
+
+/** What the person may see of their own row. Nobody else's value is ever in an answer. */
+function mine_(values) {
+  return {
+    status: String(values[P.status]),
+    track: String(values[P.track]),
+    answers: parseJson_(values[P.answers]) || {},
+    consents: parseJson_(values[P.consents]) || {},
+    applied_at: String(values[P.applied_at]),
+    updated_at: String(values[P.updated_at]),
+  };
+}
+
+function me_(config, who) {
+  var found = findRow_(who);
+  return { ok: true, email: who.email, recruit: recruitFor_(config, null), application: found.values ? mine_(found.values) : null };
+}
+
+function tracks_(config) {
+  return Object.keys(config.config.tracks || {});
+}
+
+function apply_(config, who, payload, nonce, action) {
+  var found = findRow_(who);
+  var active = found.values && String(found.values[P.status]) !== "cancelled";
+  if (action === "apply" && found.values && String(found.values[P.nonce]) === nonce) return { ok: true, application: mine_(found.values) };
+  if (action === "apply" && active) fail_("already_applied", "이 계정으로 이미 신청했습니다. 고치려면 신청 수정을 쓰세요.");
+  if (action === "update" && !active) fail_("not_found", "이 계정의 신청이 없습니다.");
+  var tracks = tracks_(config);
+  var track = payload.track === undefined && tracks.length === 1 ? tracks[0] : payload.track;
+  if (tracks.indexOf(track) < 0) fail_("bad_request", "트랙을 골라 주세요: " + tracks.join(", "));
+  var state = recruitFor_(config, track);
+  if (state !== "open") fail_(state === "before" ? "not_open" : "closed", state === "before" ? "아직 신청 기간이 아닙니다." : "신청 기간이 끝났습니다.");
+  var check = SHK.validateApplication(config.config.intake, {
+    identity: { email: who.email, hosted_domain: who.hd },
+    answers: payload.answers || {},
+    accepted: payload.accepted || {},
+    eligibility_override: null,
+  });
+  if (!check.ok) return { ok: false, error: "invalid", message: "신청서를 다시 확인해 주세요.", fields: check.errors, eligibility: check.eligibility };
+  // The consent versions the person agreed to, as the config states them (APP-4).
+  var consents = {};
+  SHK.BUILTIN_CONSENTS.concat(config.config.intake.consents || []).forEach(function (c) { consents[c.key] = c.version; });
+  var now = new Date().toISOString();
+  var row = [who.email, "applied", track, JSON.stringify(check.values), JSON.stringify(consents), action === "update" ? found.values[P.applied_at] : now, now, nonce, who.sub];
+  if (found.row) {
+    found.sheet.getRange(found.row, 1, 1, row.length).setNumberFormat("@").setValues([row.map(String)]);
+  } else {
+    appendText_(found.sheet, row);
+  }
+  log_("participant", action, { track: track, dropped: check.dropped });
+  return { ok: true, application: mine_(row) };
+}
+
+function cancel_(config, who, payload, nonce) {
+  var found = findRow_(who);
+  if (!found.values || String(found.values[P.status]) === "cancelled") fail_("not_found", "이 계정의 신청이 없습니다.");
+  var state = recruitFor_(config, String(found.values[P.track]));
+  if (state !== "open") fail_("closed", "신청 기간이 끝나 취소할 수 없습니다. 운영진에게 알려 주세요.");
+  var row = found.values.map(String);
+  row[P.status] = "cancelled";
+  row[P.updated_at] = new Date().toISOString();
+  row[P.nonce] = nonce;
+  found.sheet.getRange(found.row, 1, 1, row.length).setNumberFormat("@").setValues([row]);
+  log_("participant", "cancel", {});
+  return { ok: true, application: mine_(row) };
+}
+
