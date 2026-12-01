@@ -23,6 +23,8 @@ export interface Binding {
   /** Local operator name -> the backend's operator id; the key itself is in the keychain. */
   operators?: Record<string, string>;
   connected_at?: string;
+  /** The participant site (M3 J): its repository as org/name, the branch Pages serves and the Pages address. */
+  site?: { repo: string; branch: string; url: string };
 }
 
 const file = (event: string) => path.join(eventDir(event), "binding.json");

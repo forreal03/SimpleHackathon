@@ -423,6 +423,30 @@ export class FetchGh {
       return Buffer.from(d.content, d.encoding || "base64").toString("utf8");
     });
   }
+  /** A text file on the default branch, or null when the file or the repo is missing (the participant site, J). */
+  getText(repo: string, file: string) {
+    return this.nullOn404(async () => {
+      const d = await this.get(`${this.r(repo)}/contents/${file.split("/").map(enc).join("/")}`);
+      return Buffer.from(d.content, d.encoding || "base64").toString("utf8");
+    });
+  }
+  /** One commit on `branch` writing these text files over its tree (git data API); returns the commit sha. */
+  async commitFiles(repo: string, branch: string, files: { path: string; content: string }[], message: string): Promise<string> {
+    const head = await this.getRefSha(repo, `heads/${branch}`);
+    const base = head ? String((await this.get(`${this.r(repo)}/git/commits/${head}`)).tree.sha) : undefined;
+    const tree = await this.send("POST", `${this.r(repo)}/git/trees`, { ...(base ? { base_tree: base } : {}), tree: files.map((f) => ({ path: f.path, mode: "100644", type: "blob", content: f.content })) });
+    const commit = await this.send("POST", `${this.r(repo)}/git/commits`, { message, tree: tree.sha, parents: head ? [head] : [] });
+    if (head) await this.send("PATCH", `${this.r(repo)}/git/refs/heads/${enc(branch)}`, { sha: commit.sha });
+    else await this.createRef(repo, `heads/${branch}`, String(commit.sha));
+    return String(commit.sha);
+  }
+  /** The Pages site of the repo: its address, or null when Pages is off. */
+  getPages(repo: string) {
+    return this.nullOn404(async () => ({ url: String((await this.get(`${this.r(repo)}/pages`)).html_url) }));
+  }
+  async enablePages(repo: string, branch: string) {
+    return { url: String((await this.send("POST", `${this.r(repo)}/pages`, { source: { branch, path: "/" } })).html_url) };
+  }
   async listCommits(repo: string, ref: string, max: number): Promise<CommitInfo[]> {
     return (await this.upTo(`${this.r(repo)}/commits`, { sha: ref }, max)).map((c) => ({
       sha: c.sha,

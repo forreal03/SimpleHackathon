@@ -9,7 +9,7 @@
 
 ## 런타임 계약
 
-셸 생성기(`src/shell.mjs`), 화면 진입점(`src/app.js`), 공개 화면, 신청 화면과 브라우저용 데모 백엔드가 있습니다. `scripts/build.mjs`가 데모를 만들고 MCP 빌드가 같은 코드로 배포 자산을 복사합니다.
+셸 생성기(`src/shell.mjs`, MCP가 가져다 쓰는 타입은 `src/shell.d.mts`), 화면 진입점(`src/app.js`), 공개 화면, 신청 화면과 브라우저용 데모 백엔드가 있습니다. `scripts/build.mjs`가 데모를 만들고 MCP 빌드가 같은 코드로 배포 자산을 복사합니다.
 
 - 모든 화면을 `event.json`과 문자열 표에서 그립니다. 런타임 코드에 ISO 날짜, Google 외 주소, 문자열 표 밖의 한국어를 넣지 않습니다(`scripts/runtime-lint.mjs`, LEAN-7).
 - 판정은 core의 rules 번들(`packages/core/dist/rules.min.js`, 전역 `SHK`)로 합니다. 신청서 검사는 `SHK.validateApplication(eventJson.intake, input)`, 모집 기간과 마감은 `SHK.trackWindows(eventJson, track)`와 `SHK.isoToMs`입니다. 같은 함수를 백엔드가 권위 있게 다시 돌리므로 사이트는 미리보기만 합니다.

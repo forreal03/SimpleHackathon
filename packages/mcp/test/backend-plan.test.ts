@@ -13,14 +13,8 @@ import { backendPlan, tier0Guide, type BackendCtx } from "../src/plans/backend.j
 import { applyPlan, createPlan } from "../src/plans/engine.js";
 import { eventCtxFor } from "../src/tools/common.js";
 import { claspWebApp, fakeClasp } from "./google-fakes.js";
-import { exampleHome } from "./v2-helpers.js";
+import { exampleHome, withoutVotes } from "./v2-helpers.js";
 
-/** The reference example turns on popular_vote, which this kit does not ship yet (D99): these tests turn it off. */
-export function withoutVotes(home: string) {
-  const f = path.join(home, "events", "example-2027", "event.yaml");
-  writeFileSync(f, readFileSync(f, "utf8").replace(/  popular_vote: .*\n/, "").replace(/  formula: .*\n/, '  formula: "judge"\n'));
-  return home;
-}
 // @ts-expect-error: plain .mjs test helpers without type declarations
 import { BUILT } from "../../backend/test/helpers.mjs";
 // @ts-expect-error: plain .mjs test helper without type declarations

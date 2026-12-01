@@ -142,6 +142,19 @@ describe("_config (BE-2)", () => {
     assert.equal(gas.sheets.get("_config").cells.filter((r) => r[0] === "chunk").length, 1, "left-over chunks are cleared");
   });
 
+  it("with expect, writes only over that revision and may go back one (MCP undoing a revision, CFG-6)", () => {
+    const gas = backend();
+    const op = connectOwner(gas);
+    const put = (tab, expect) => gas.post(signed(op, { type: "config_put", tab, expect })).json;
+    put(tabAt(1));
+    assert.deepEqual(put(tabAt(2), 1), { ok: true, revision: 2 });
+    assert.equal(put(tabAt(3), 1).error, "stale_revision", "another writer moved the sheet on");
+    assert.equal(gas.get().json.config_revision, 2);
+    assert.deepEqual(put(tabAt(1), 2), { ok: true, revision: 1 });
+    assert.equal(gas.get().json.config_revision, 1, "the cache follows the step back at once");
+    assert.equal(put(tabAt(1)).unchanged, true);
+  });
+
   it("refuses to read a write in progress and serves the cached revision for 6 hours at most", () => {
     const gas = backend();
     const op = connectOwner(gas);

@@ -1,14 +1,16 @@
 // event_plan and its apply through plan_apply (SPEC 12.1, 12.2, 17 M2): the difference between the event's v2
 // config file and the applied revision, the config check, and a trial of the scoring engine on sample scores.
 //
-// The applied revision stands in for the sheet's _config and the site's event.json until M3 makes them: it is
-// applied/_config.json and applied/event.json in the event folder, always written together with one revision.
+// The applied revision is applied/_config.json and applied/event.json in the event folder, always written together
+// with one revision. An event bound to a backend (binding.json, M3 J) also gets it in the sheet's _config and the
+// site's event.json at the same revision before the folder records it (site/publish.ts).
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import {
   addonEnabled,
   addonNotShippedMessage,
   addonShipped,
+  buildConfigTab,
   buildEventJson,
   diffConfigs,
   hashOf,
@@ -21,6 +23,8 @@ import {
 } from "@simple-hackathon/core";
 import { untrusted, UserError, writeAtomic } from "../lib/util.js";
 import { unknownOp, type PlanCtx, type PlanKind } from "../plans/engine.js";
+import { addonsOf } from "../plans/backend.js";
+import { publish, sheetState, siteState, targets, type SiteDeps } from "../site/publish.js";
 import { V010_NOTE } from "./get.js";
 import { checkSummary, configErrors, loadV2Event } from "./source.js";
 
@@ -41,7 +45,7 @@ export interface EventPlanInput {
   sample?: SimulationSample;
 }
 
-export type EventCtx = PlanCtx & { dir: string };
+export type EventCtx = PlanCtx & { dir: string; site?: SiteDeps };
 
 const APPLIED_DIR = "applied";
 const MAX_PATCH_OPS = 200;
@@ -122,10 +126,14 @@ export const eventPlan: PlanKind<EventPlanInput, "write_revision", EventCtx> = {
     if (ev.format === "0.1.0") throw new UserError(V010_NOTE);
     if (!ev.config || ev.errors > 0) throw configErrors(ev.diagnostics, `events/${ev.id}/event.yaml`, " Fix them and call event_plan again (event_get shows the same list):");
     const config = ev.config;
-    const applied = readApplied(ev.dir);
-    const patch = diffConfigs(applied?.config ?? null, config);
+    const { bound, sheet, applied, comparable } = await appliedOf(ctx, ev.id);
+    if (bound) addonsOf(ev.id); // D99: a bound event's config goes to the sheet and the site, so refuse what the kit lacks
+    const mine = comparable(config);
+    const patch = diffConfigs(applied?.config ?? null, mine);
     const base = { revision: applied?.revision ?? 0, config_hash: applied?.config_hash ?? null };
-    const target = { revision: base.revision + 1, config_hash: hashOf(config), public_hash: buildEventJson(config).config_hash };
+    // The site lags when a commit failed and the step back did too, or the site was changed by hand.
+    const behind = bound?.site && sheet?.tab && patch.length === 0 ? !inStep(await siteState(bound.site, ctx.site ?? {}), sheet) : false;
+    const target = { revision: base.revision + (patch.length ? 1 : 0), config_hash: hashOf(config), public_hash: buildEventJson(config).config_hash };
     const sections = touched(patch);
 
     const simulation = input.sample
@@ -153,15 +161,15 @@ export const eventPlan: PlanKind<EventPlanInput, "write_revision", EventCtx> = {
     const notShipped = notShippedTurnedOn(applied?.config ?? null, config);
     return {
       changes:
-        patch.length === 0
+        patch.length === 0 && !behind
           ? []
           : [
               {
                 op: "write_revision",
                 target: `revision ${target.revision}`,
                 summary:
-                  `설정 revision ${target.revision}을(를) 반영본(applied/_config.json, applied/event.json)에 씁니다. ` +
-                  (applied ? `바뀌는 곳 ${patch.length}개: ${sections.join(", ")}` : "처음 반영하는 설정입니다."),
+                  `설정 revision ${target.revision}을(를) ${bound ? "대회 시트의 _config와 사이트의 event.json에 같은 revision으로 쓰고 " : ""}반영본(applied/_config.json, applied/event.json)에 씁니다. ` +
+                  (behind ? "설정은 그대로이고 사이트가 시트의 revision과 다릅니다." : applied ? `바뀌는 곳 ${patch.length}개: ${sections.join(", ")}` : "처음 반영하는 설정입니다."),
                 // Base and target hashes make the plan stale when the file or the applied revision changes in between.
                 params: { base, target },
               },
@@ -174,7 +182,9 @@ export const eventPlan: PlanKind<EventPlanInput, "write_revision", EventCtx> = {
         patch: shownPatch(patch),
         check: { errors: check.errors, warnings: check.warnings, infos: check.infos, diagnostics: check.diagnostics.filter((d) => d.severity === "info") },
         simulation,
-        note: "Until the event sheet and the participant site exist (SPEC M3), plan_apply writes the applied revision into the event folder (applied/).",
+        note: bound
+          ? "plan_apply writes the sheet's _config and the site's event.json at the target revision, then the event folder (applied/). If the site commit fails, the sheet is put back."
+          : "The event has no backend yet (backend_plan or event_init_plan), so plan_apply writes the applied revision into the event folder (applied/) only.",
       },
     };
   },
@@ -187,15 +197,35 @@ export const eventPlan: PlanKind<EventPlanInput, "write_revision", EventCtx> = {
         if (!ev.config || ev.errors > 0 || hashOf(ev.config) !== target.config_hash) {
           throw new UserError("event.yaml changed while the plan was being applied. Nothing was written; make a new plan.");
         }
-        if ((readApplied(ev.dir)?.revision ?? 0) !== base.revision) throw new UserError("The applied revision changed while the plan was being applied. Make a new plan.");
+        const bound = targets(ev.id, ctx.actor);
+        if (!bound && (readApplied(ev.dir)?.revision ?? 0) !== base.revision) throw new UserError("The applied revision changed while the plan was being applied. Make a new plan.");
+        const remote = bound ? `${await publish(ev.id, ctx.actor, ev.config, target.revision, ctx.site ?? {})}; ` : "";
         writeApplied(ctx.dir, ev.config, target.revision, ctx.now?.() ?? new Date());
-        return `applied revision ${target.revision} (config ${target.config_hash}, event.json ${target.public_hash})`;
+        return `${remote}applied revision ${target.revision} (config ${target.config_hash}, event.json ${target.public_hash})`;
       }
       default:
         return unknownOp(change.op);
     }
   },
 };
+
+/**
+ * The applied revision a plan builds on: for an event bound to a backend the sheet's _config, whichever operator's PC
+ * wrote it (the folder's applied/ is then only a copy), else the folder's applied/. `comparable` drops what the sheet
+ * does not keep (the MCP-only roster) so the diff shows real changes only.
+ */
+export async function appliedOf(ctx: EventCtx, id: string) {
+  const bound = targets(id, ctx.actor);
+  const sheet = bound ? await sheetState(bound) : null;
+  const applied: { revision: number; config_hash: string; config: ResolvedConfig } | null = sheet
+    ? sheet.tab && { revision: sheet.revision, config_hash: sheet.config_hash!, config: sheet.tab.config as unknown as ResolvedConfig }
+    : readApplied(ctx.dir);
+  const comparable = (c: ResolvedConfig) => (sheet ? (buildConfigTab(c, { revision: 1 }).config as unknown as ResolvedConfig) : c);
+  return { bound, sheet, applied, comparable };
+}
+
+const inStep = (site: { revision: number; config_hash: string | null }, sheet: { revision: number; public_hash: string | null }) =>
+  site.revision === sheet.revision && site.config_hash === sheet.public_hash;
 
 /**
  * Add-ons the new config turns on that this kit version does not hold (D99). The applied revision is local until M3,

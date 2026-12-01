@@ -79,6 +79,8 @@ export const REQUIRED_APP_PERMS: Record<string, string> = {
   administration: "write",
   contents: "write",
   metadata: "read",
+  /** The participant site (SITE-15): Pages on the site repository. */
+  pages: "write",
 };
 const LEVEL: Record<string, number> = { read: 1, write: 2, admin: 3 };
 
