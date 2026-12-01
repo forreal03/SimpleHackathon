@@ -102,7 +102,7 @@ record(4, 'secret scan', secretHits.length ? 'fail' : 'ok',
   secretHits.length ? secretHits.join('; ') : `추적 중인 파일 전부, 패턴 ${SECRET_PATTERNS.length + 1}종`);
 // 4b. Brand scan (18.3): the same script CI runs.
 const branded = run('brand scan', process.execPath, [path.join(root, 'scripts/brand-scan.mjs')]);
-record(4, 'brand scan', branded ? 'ok' : 'fail', branded ? '런타임 코드·설정 템플릿·예제의 이메일, Google ID, reference case 흔적' : 'brand-scan.mjs 출력 참고');
+record(4, 'brand scan', branded ? 'ok' : 'fail', branded ? '런타임 코드·설정 템플릿·예제·시험 폴더의 이메일과 Google ID, 런타임 코드의 reference case 흔적' : 'brand-scan.mjs 출력 참고');
 record(4, '대회 값 lint(LEAN-7)', 'todo', '사이트와 백엔드를 다시 쓰는 M3에 그 코드와 함께 더합니다.');
 record(4, 'npm 번들 크기 예산, 런타임 의존성 0', 'ok', '1번의 smoke 안에서 check-package가 확인');
 const budgetTest = existsSync(path.join(root, 'packages/core/test/budget.test.ts'));
