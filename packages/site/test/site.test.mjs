@@ -7,7 +7,7 @@ import { violations } from "../../../scripts/runtime-lint.mjs";
 import { strings } from "../scripts/build.mjs";
 import { createShells } from "../src/shell.mjs";
 import { primaryFor, renderHome } from "../src/home.js";
-import { safeUrl } from "../src/ui.js";
+import { dateLabel, safeUrl } from "../src/ui.js";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 const demo = JSON.parse(read("../demo/event.json"));
@@ -36,6 +36,16 @@ it("homepage primary action follows the recruitment phase and application status
 it("policy links allow only absolute HTTP and HTTPS URLs", () => {
   for (const link of ["javascript:alert(1)", "data:text/html,hi", "//example.com"]) assert.equal(safeUrl(link), null);
   for (const link of ["http://example.com/", "https://example.com/"]) assert.equal(safeUrl(link), link);
+});
+
+it("dates include an event-time label only when the viewer is in a different time zone", () => {
+  const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const date = "2027-03-06T09:00:00+09:00";
+  const event = { event: { timezone: zone } };
+  const ctx = { event, lang: "ko", t: (_, { local, event }) => local + " (" + event + ")" };
+  assert.equal(dateLabel(ctx, date), new Intl.DateTimeFormat("ko", { dateStyle: "medium", timeStyle: "short" }).format(new Date(date)));
+  event.event.timezone = zone === "Asia/Seoul" ? "America/New_York" : "Asia/Seoul";
+  assert.ok(dateLabel(ctx, date).endsWith(event.event.timezone + ")"));
 });
 
 it("runtime lint catches configuration leaking into runtime code", () => {
@@ -74,6 +84,14 @@ it("both example projections render sections in order and honor coming_soon", { 
   const previous = { document: globalThis.document, Node: globalThis.Node, window: globalThis.window, SHK: globalThis.SHK };
   Object.assign(globalThis, { document: dom.window.document, Node: dom.window.Node, window: dom.window, SHK: dom.window.SHK });
   try {
+    const noAmount = structuredClone(demo);
+    noAmount.tracks.build.prizes.push({ place: 2, teams: 1 });
+    for (const [lang, amount] of [["ko", "300,000원"], ["en", "KRW 300,000"]]) {
+      const blocks = renderHome({ event: noAmount, lang, t: (key, params) => strings[lang][key]?.replace(/\{(\w+)\}/g, (_, p) => params?.[p]), url: p => p });
+      const awards = blocks.find(block => block?.id === "prizes").querySelectorAll("li");
+      assert.ok(awards[0].textContent.endsWith(amount));
+      assert.ok(!awards[1].textContent.endsWith(" · "));
+    }
     for (const name of ["reference", "company"]) {
       const event = JSON.parse(read("../../core/test/__snapshots__/" + name + ".event.json"));
       event.site.sections = [{ id: "about", coming_soon: true }];

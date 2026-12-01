@@ -65,10 +65,13 @@ export function renderHome(ctx) {
     schedule: times.length ? [node("ol", { class: "timeline" }, times.map(([at, title, place], i) =>
       node("li", { "data-next": i === next ? "" : null }, node("strong", {}, title), place && node("span", {}, place),
         node("time", { datetime: at }, dateLabel(ctx, at)))))] : [],
-    prizes: prizes.length ? [list(prizes.map(([name, p]) => t("home.prize", {
-      name: name || t("home.prizes"), place: p.place, count: p.count ?? p.teams,
-      amount: p.amount == null ? "" : new Intl.NumberFormat(ctx.lang).format(p.amount),
-    }))), node("p", { class: "dim" }, t("home.prizes_may_change"))] : [],
+    prizes: prizes.length ? [list(prizes.map(([name, p]) => {
+      const award = t("home.prize", { name: name || t("home.prizes"), place: p.place, count: p.count ?? p.teams });
+      if (p.amount == null) return award;
+      return t("home.prize_with_amount", { award, amount: t("home.prize_currency", {
+        amount: new Intl.NumberFormat(ctx.lang).format(p.amount),
+      }) });
+    })), node("p", { class: "dim" }, t("home.prizes_may_change"))] : [],
     judging: rubric,
     faq: faq(site),
     sponsors: (site.sponsors ?? []).map(({ name, url }) => node("p", {}, safeUrl(url) ? node("a", { href: safeUrl(url) }, name) : name)),
