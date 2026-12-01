@@ -192,9 +192,9 @@ for (const file of trackedFiles('*.md')) {
 record(5, '문서 링크', brokenLinks.length ? 'fail' : 'ok',
   brokenLinks.length ? brokenLinks.join('; ') : '추적 중인 Markdown의 상대 링크와 #제목이 모두 있음');
 
-// 6. npm pack contents are checked by check-package in the smoke; the backend bundle arrives with M3.
+// 6. npm pack contents and the backend's dist/SHA256SUMS are checked by check-package in the smoke.
 record(6, 'npm pack --dry-run 내용', 'ok', '1번의 smoke 안에서 check-package가 확인');
-record(6, '백엔드 번들 sha256 목록', 'todo', '범용 백엔드(BE-8)가 생기는 M3에 더합니다.');
+record(6, '백엔드 번들 sha256 목록', 'ok', '1번의 smoke 안에서 check-package가 dist/SHA256SUMS와 dist/backend/의 파일을 대조');
 
 // 7. CHANGELOG has a dated section for this version that says how existing settings are affected (REL-3),
 //    and the READMEs no longer call this version unpublished (the release commit, CLAUDE.md 릴리스).

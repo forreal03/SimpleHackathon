@@ -9,6 +9,7 @@
 //      and every section of THIRD_PARTY_LICENSES carries the text of its license
 //   6. the READMEs pin this package's version wherever an example runs it
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { isBuiltin } from "node:module";
 import { tmpdir } from "node:os";
@@ -32,6 +33,11 @@ const PACKED_FILES = [
   "config/app-policy.yaml",
   "config/event.example.yaml",
   "config/team-readme.template.md",
+  "dist/SHA256SUMS",
+  "dist/backend/Build.gs",
+  "dist/backend/Core.gs",
+  "dist/backend/Rules.gs",
+  "dist/backend/appsscript.json",
   "dist/index.js",
   "dist/presets/company-internal.yaml",
   "dist/presets/single-track.yaml",
@@ -178,6 +184,21 @@ for (const file of [path.join(pkgDir, "README.md"), path.join(pkgDir, "..", ".."
   if (bare > 0) fail(`${name} runs ${pkg.name} without a version in ${bare} example(s); write ${pkg.name}@${pkg.version}`);
   const other = [...new Set([...text.matchAll(ANY)].filter((m) => m[1] !== undefined).map(pinned).filter((v) => v !== pkg.version))];
   if (other.length > 0) fail(`${name} pins ${other.map((v) => `@${v}`).join(", ")}; package.json is ${pkg.version}`);
+}
+
+// 7. dist/SHA256SUMS lists every file of dist/backend/ with its sha256 (BE-8, owner decision 6).
+const sumsFile = path.join(pkgDir, "dist", "SHA256SUMS");
+if (!existsSync(sumsFile)) fail("dist/SHA256SUMS is missing; run npm run build");
+else {
+  const sums = readFileSync(sumsFile, "utf8").trim().split("\n").map((l) => l.split("  "));
+  const listed = sums.map(([, f]) => `dist/${f}`).sort();
+  const backendFiles = PACKED_FILES.filter((f) => f.startsWith("dist/backend/"));
+  if (JSON.stringify(listed) !== JSON.stringify(backendFiles)) fail(`dist/SHA256SUMS lists ${listed.join(", ")}, not ${backendFiles.join(", ")}`);
+  for (const [hash, f] of sums) {
+    const file = path.join(pkgDir, "dist", f);
+    if (existsSync(file) && createHash("sha256").update(readFileSync(file)).digest("hex") !== hash) fail(`dist/SHA256SUMS does not match dist/${f}`);
+  }
+  console.log(`backend: dist/SHA256SUMS matches ${sums.length} files of dist/backend/`);
 }
 
 if (failures.length > 0) {

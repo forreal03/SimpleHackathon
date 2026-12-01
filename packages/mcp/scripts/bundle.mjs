@@ -17,6 +17,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { build } from "esbuild";
+import { buildBackend, sha256 } from "../../backend/scripts/build.mjs";
 
 const pkgDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BUNDLE = path.join(pkgDir, "dist", "index.js");
@@ -135,7 +136,24 @@ if (process.argv.includes("--compare")) {
   mkdirSync(path.dirname(BUNDLE), { recursive: true });
   writeFileSync(BUNDLE, contents);
   cpSync(PRESETS_FROM, PRESETS_TO, { recursive: true });
+  await writeBackend();
   mkdirSync(path.dirname(METAFILE), { recursive: true });
   writeFileSync(METAFILE, JSON.stringify(metafile, null, 1) + "\n");
   console.log(`bundled dist/index.js: ${fmt(contents.length)} B, gzip ${fmt(gzip)} B (${CHOSEN})`);
 }
+
+/**
+ * The generic backend goes into the tarball as separate files (owner decision 6, SPEC 18.1): dist/backend/ holds
+ * what clasp pushes, and dist/SHA256SUMS lists them by path so `shasum -a 256 -c` and doctor can compare (BE-8).
+ */
+async function writeBackend() {
+  const files = await buildBackend({ write: false });
+  const dir = path.join(pkgDir, "dist", "backend");
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const shipped = ["Core.gs", "Rules.gs", "Build.gs", "appsscript.json"];
+  for (const name of shipped) writeFileSync(path.join(dir, name), files[name]);
+  writeFileSync(path.join(pkgDir, "dist", "SHA256SUMS"), shipped.map((name) => `${sha256(files[name])}  backend/${name}\n`).join(""));
+  console.log(`backend: dist/backend/ ${shipped.join(", ")} and dist/SHA256SUMS`);
+}
+
