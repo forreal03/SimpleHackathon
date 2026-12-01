@@ -130,7 +130,7 @@ describe("validateApplication", () => {
   });
 
   it("checks the account: email domain by label boundary, hosted domain exactly", () => {
-    expect(codes(good, { identity: { email: "kim@badexample.ac.kr", hosted_domain: null } })).toEqual(["email:IDENTITY_DOMAIN"]);
+    expect(codes(good, { identity: { email: "kim@badexample.ac.kr", hosted_domain: null } })).toEqual(["email:IDENTITY_DOMAIN"]); // brand-scan: allow (a fake domain that ends in example.ac.kr without a label boundary)
     expect(codes(good, { identity: { email: "KIM@EXAMPLE.AC.KR", hosted_domain: null } })).toEqual([]);
     const hosted = { ...intake, identity: { hosted_domains: ["Example.ac.kr"] } };
     const hd = (h: string | null) => validateApplication(hosted, input(good, { identity: { email: "a@example.com", hosted_domain: h } })).errors.map((e) => e.code);
