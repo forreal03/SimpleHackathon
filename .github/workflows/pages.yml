@@ -1,17 +1,17 @@
 name: pages
 
-# Publishes the application form demo (packages/forms/site) to GitHub Pages.
-# config.js leaves CLIENT_ID and ENDPOINT empty, so the published page runs in
-# demo mode: it signs in a fake user and sends nothing anywhere.
-# Pages must use "GitHub Actions" as its source (Settings > Pages).
-# The build and deploy jobs run only after the check job: the forms tests pass and config.js still
-# has both values empty.
+# Publishes the participant site with the browser-only demo backend.
 
 on:
   push:
     branches: [main]
     paths:
-      - 'packages/forms/site/**'
+      - 'packages/site/**'
+      - 'packages/core/src/runtime/**'
+      - 'packages/core/src/i18n/**'
+      - 'packages/core/scripts/build-runtime.mjs'
+      - 'packages/mcp/package.json'
+      - 'package-lock.json'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -33,28 +33,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # This repository publishes the demo, so it must not talk to a real sign-in or Apps Script.
-      # A fork that publishes its own live form leaves this step out (it runs here only).
-      - name: config.js keeps the demo mode
-        if: github.repository == 'forreal03/SimpleHackathon'
-        run: |
-          node - <<'JS'
-          const fs = require('node:fs');
-          const vm = require('node:vm');
-          const window = {};
-          vm.runInNewContext(fs.readFileSync('packages/forms/site/config.js', 'utf8'), { window });
-          const c = window.SHO_CONFIG || {};
-          if (c.CLIENT_ID !== '' || c.ENDPOINT !== '') {
-            console.log('::error file=packages/forms/site/config.js::CLIENT_ID and ENDPOINT must stay empty for the public demo.');
-            process.exit(1);
-          }
-          JS
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm test -w packages/forms
+      - run: npm test -w packages/site
+      - run: node scripts/runtime-lint.mjs
+      - run: node scripts/brand-scan.mjs
 
   # Upload and deploy run in separate jobs, as in the GitHub Pages starter workflow. deploy-pages
   # lists the run's artifacts once and fails with 'No artifacts named "github-pages"' when the
@@ -70,10 +56,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build -w packages/site
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
-          path: packages/forms/site
+          path: packages/site/dist
 
   deploy:
     needs: build
