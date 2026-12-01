@@ -39,5 +39,8 @@
   "not_open": "아직 신청 기간이 아닙니다.",
   "closed": "신청 기간이 끝났습니다.",
   "invalid_application": "신청서를 다시 확인해 주세요.",
-  "cancel_closed": "신청 기간이 끝나 취소할 수 없습니다. 운영진에게 알려 주세요."
+  "cancel_closed": "신청 기간이 끝나 취소할 수 없습니다. 운영진에게 알려 주세요.",
+  "roster_invalid": "명단 요청이 올바르지 않습니다: ",
+  "roster_changed": "계획을 만든 뒤 시트의 명단이 바뀌었습니다. 새 계획을 만들어 주세요.",
+  "staff_role": "staff의 역할은 judge, mentor, staff 가운데 하나입니다. 운영자는 시트 메뉴의 운영자 추가로만 더합니다."
 }

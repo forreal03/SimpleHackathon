@@ -397,6 +397,10 @@ var OPERATOR_HANDLERS = {
   config_put: function (body, operator) {
     return putConfig_(body.tab, operator, body.expect);
   },
+  roster_get: rosterGet_,
+  status_put: statusPut_,
+  teams_put: teamsPut_,
+  staff_put: staffPut_,
   log_get: function (body) {
     var sheet = sheet_(TAB.log);
     var limit = Math.max(1, Math.min(200, Number(body.limit) || 50));
@@ -481,6 +485,112 @@ function config_() {
     // a cache that refuses (size, quota) only costs a sheet read next time
   }
   return tab;
+}
+
+// ── roster (BE-3, APP-5) ──────────────────────────────────────────────────────────────────────
+// MCP reads the three data tabs and writes teams, staff and selection status. teams_put and staff_put replace the
+// tab and only when it still has the hash roster_get gave (the plan was made on it). Operators are never added here:
+// staff roles are judge, mentor and staff, and an operator key comes only from the sheet menu (SPEC 10.5).
+
+var STATUSES = ["applied", "accepted", "waitlisted", "rejected"];
+var STAFF_ROLES = ["judge", "mentor", "staff"];
+
+/** A data tab's rows below the header, as text; row i is sheet row i + 2. */
+function rows_(name) {
+  var sheet = sheet_(name);
+  if (!sheet) fail_("not_set_up", SHK_TEXT.setup_required);
+  var last = sheet.getLastRow();
+  var values = last < 2 ? [] : sheet.getRange(2, 1, last - 1, HEADERS[name].length).getValues();
+  return { sheet: sheet, values: values.map(function (r) { return r.map(String); }) };
+}
+
+function rosterOf_() {
+  var filled = function (r) { return r[0] !== ""; };
+  var teams = rows_(TAB.teams).values.filter(filled).map(function (r) { return { team: r[0], track: r[1], name: r[2], members: parseJson_(r[3]) || [] }; });
+  var staff = rows_(TAB.staff).values.filter(filled).map(function (r) { return { email: r[0], role: r[1], tracks: parseJson_(r[2]) || [] }; });
+  return { teams: teams, staff: staff };
+}
+
+function rosterHash_(list) {
+  return sha256_(JSON.stringify(list));
+}
+
+/** Replaces a data tab's rows with `rows` (text), clearing what is left below. */
+function replaceRows_(name, rows) {
+  var sheet = sheet_(name);
+  var last = sheet.getLastRow();
+  var width = HEADERS[name].length;
+  if (last > 1) sheet.getRange(2, 1, last - 1, width).clearContent();
+  if (rows.length) sheet.getRange(2, 1, rows.length, width).setNumberFormat("@").setValues(rows.map(function (r) { return r.map(String); }));
+}
+
+function rosterGet_() {
+  var people = rows_(TAB.participants).values.filter(function (r) { return r[P.email] !== ""; }).map(function (r) {
+    return { email: r[P.email].toLowerCase(), status: r[P.status], track: r[P.track], answers: parseJson_(r[P.answers]) || {} };
+  });
+  var roster = rosterOf_();
+  return { ok: true, participants: people, teams: roster.teams, staff: roster.staff, teams_hash: rosterHash_(roster.teams), staff_hash: rosterHash_(roster.staff) };
+}
+
+/** changes: [{ email, from, to }]. A row whose status is not `from` any more stops the whole write. */
+function statusPut_(body, operator) {
+  var changes = Array.isArray(body.changes) ? body.changes : [];
+  return withLock_(function () {
+    var tab = rows_(TAB.participants);
+    var at = {};
+    tab.values.forEach(function (r, i) { at[r[P.email].toLowerCase()] = i; });
+    changes.forEach(function (c) {
+      if (STATUSES.indexOf(c.to) < 0) fail_("bad_request", SHK_TEXT.roster_invalid + c.to);
+      var i = at[String(c.email).toLowerCase()];
+      if (i === undefined || tab.values[i][P.status] !== c.from) fail_("stale_roster", SHK_TEXT.roster_changed);
+    });
+    var now = new Date().toISOString();
+    changes.forEach(function (c) {
+      var i = at[String(c.email).toLowerCase()];
+      tab.values[i][P.status] = c.to;
+      tab.values[i][P.updated_at] = now;
+      tab.sheet.getRange(i + 2, 1, 1, HEADERS.participants.length).setNumberFormat("@").setValues([tab.values[i]]);
+    });
+    log_(operator, "status_put", { count: changes.length });
+    return { ok: true, changed: changes.length };
+  });
+}
+
+/** teams: [{ team, track, name, members: [{ email, role }] }]. One person, one team (BE-3). */
+function teamsPut_(body, operator) {
+  var teams = Array.isArray(body.teams) ? body.teams : [];
+  var seen = {};
+  teams.forEach(function (t) {
+    if (!t.team || seen["t:" + t.team] || !Array.isArray(t.members)) fail_("bad_request", SHK_TEXT.roster_invalid + t.team);
+    seen["t:" + t.team] = true;
+    t.members.forEach(function (m) {
+      var email = String(m.email).toLowerCase();
+      if (seen[email] || ["leader", "member"].indexOf(m.role) < 0) fail_("bad_request", SHK_TEXT.roster_invalid + t.team);
+      seen[email] = true;
+    });
+  });
+  return withLock_(function () {
+    if (rosterHash_(rosterOf_().teams) !== body.expect) fail_("stale_roster", SHK_TEXT.roster_changed);
+    var now = new Date().toISOString();
+    replaceRows_(TAB.teams, teams.map(function (t) { return [t.team, t.track || "", t.name || "", JSON.stringify(t.members), now]; }));
+    log_(operator, "teams_put", { teams: teams.length });
+    return { ok: true, teams: teams.length };
+  });
+}
+
+/** staff: [{ email, role, tracks }]. */
+function staffPut_(body, operator) {
+  var staff = Array.isArray(body.staff) ? body.staff : [];
+  staff.forEach(function (s) {
+    if (STAFF_ROLES.indexOf(s.role) < 0) fail_("bad_request", SHK_TEXT.staff_role);
+  });
+  return withLock_(function () {
+    if (rosterHash_(rosterOf_().staff) !== body.expect) fail_("stale_roster", SHK_TEXT.roster_changed);
+    var now = new Date().toISOString();
+    replaceRows_(TAB.staff, staff.map(function (s) { return [String(s.email).toLowerCase(), s.role, JSON.stringify(s.tracks || []), s.added_at || now]; }));
+    log_(operator, "staff_put", { staff: staff.length });
+    return { ok: true, staff: staff.length };
+  });
 }
 
 // ── participants (BE-4, BE-9, BE-11, APP-4, APP-7) ────────────────────────────────────────────
@@ -630,7 +740,7 @@ function apply_(config, who, payload, nonce, action) {
   var consents = {};
   SHK.BUILTIN_CONSENTS.concat(config.config.intake.consents || []).forEach(function (c) { consents[c.key] = c.version; });
   var now = new Date().toISOString();
-  var row = [who.email, "applied", track, JSON.stringify(check.values), JSON.stringify(consents), action === "update" ? found.values[P.applied_at] : now, now, nonce, who.sub];
+  var row = [who.email, action === "update" ? found.values[P.status] : "applied", track, JSON.stringify(check.values), JSON.stringify(consents), action === "update" ? found.values[P.applied_at] : now, now, nonce, who.sub];
   if (found.row) {
     found.sheet.getRange(found.row, 1, 1, row.length).setNumberFormat("@").setValues([row.map(String)]);
   } else {
