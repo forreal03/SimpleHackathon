@@ -72,14 +72,14 @@ export function unknownOp(op: never): never {
   throw new Error(`unknown op ${String(op)}`);
 }
 
-export const PLAN_TTL_MS = 15 * 60 * 1000;
+const PLAN_TTL_MS = 15 * 60 * 1000;
 /** Wrong confirm codes a plan takes before it is invalidated (SPEC 12.2). */
-export const MAX_WRONG_CODES = 5;
+const MAX_WRONG_CODES = 5;
 const key = (c: Change) => `${c.op}|${c.target}`;
 const publicChange = (c: Change) => ({ op: c.op, target: c.target, summary: c.summary });
 
 /** Said in every result made without elicitation, so the operator and the audit log know what was (not) checked. */
-export const UNVERIFIED_APPROVAL =
+const UNVERIFIED_APPROVAL =
   "This client cannot show the server's own approval prompt (MCP elicitation), so the server cannot check that a person approved. " +
   "The confirm code is visible to the model; pass it only after the operator said yes in this conversation.";
 const MAX_PROMPT_CHANGES = 40;

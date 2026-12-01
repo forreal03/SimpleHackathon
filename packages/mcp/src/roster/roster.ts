@@ -43,12 +43,12 @@ export interface Roster {
 }
 
 /** Longest name shown in tool output. A name comes from the public application form (SPEC 12.3). */
-export const MAX_NAME = 40;
+const MAX_NAME = 40;
 
 /** Who a person is in tool output: never the raw email, and the name only as cleaned-up, capped data. */
 export const display = (p: Pick<Person, "name" | "email">) => untrusted(p.name, MAX_NAME) || maskEmail(p.email);
 
-export function resolveTrack(cfg: EventConfig, raw: string): string | null {
+function resolveTrack(cfg: EventConfig, raw: string): string | null {
   const v = raw.trim().toLowerCase();
   if (!v) return null;
   for (const [key, t] of Object.entries(cfg.tracks)) {
@@ -61,7 +61,7 @@ export function resolveTrack(cfg: EventConfig, raw: string): string | null {
 
 const isLeader = (raw: string) => /leader|lead|조장|팀장|리더/i.test(raw);
 
-export function teamNames(cfg: EventConfig, teamNo: string, track: string | null) {
+function teamNames(cfg: EventConfig, teamNo: string, track: string | null) {
   const trackId = track ? cfg.tracks[track]?.id ?? "" : "";
   const vars = { team_no: teamNo, track_id: trackId, track: track ?? "", event_id: cfg.event_id };
   const team_name = fill(cfg.github.team_name, vars);

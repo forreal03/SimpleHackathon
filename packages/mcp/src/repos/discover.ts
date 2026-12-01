@@ -34,7 +34,7 @@ function nameRegex(cfg: EventConfig, pattern: string, forRepo: boolean): RegExp 
 }
 
 /** Regex for repo names made from repo.name_pattern, capturing team_no (and track_id when used). */
-export function repoNameRegex(cfg: EventConfig): RegExp {
+function repoNameRegex(cfg: EventConfig): RegExp {
   return nameRegex(cfg, cfg.repo.name_pattern.replace("{team_name}", cfg.github.team_name), true);
 }
 
@@ -92,7 +92,7 @@ export function deadlineOf(cfg: EventConfig, track: string | null): string | nul
   return (track ? cfg.tracks[track]?.freeze_at : undefined) ?? cfg.schedule.freeze_at ?? null;
 }
 
-export function checkTrack(cfg: EventConfig, track?: string) {
+function checkTrack(cfg: EventConfig, track?: string) {
   if (track && !Object.hasOwn(cfg.tracks, track)) throw new UserError(`Unknown track "${track}". Tracks in event.yaml: ${Object.keys(cfg.tracks).join(", ") || "(none)"}.`);
 }
 

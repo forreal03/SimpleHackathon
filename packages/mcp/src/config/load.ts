@@ -52,7 +52,7 @@ export function spreadsheetIdFrom(value: string): string | null {
 }
 
 /** Whether the text is a v2 config (it has `schema`); 0.1.0 files have `event_id` at the top instead. */
-export function isV2Text(text: string): boolean {
+function isV2Text(text: string): boolean {
   const data: unknown = YAML.parse(text);
   return typeof data === "object" && data !== null && !Array.isArray(data) && Object.hasOwn(data, "schema");
 }
@@ -64,7 +64,7 @@ export function isV2Text(text: string): boolean {
  * Deadlines are always on in v2 (going public waits for them, SPEC 15.1), so freeze_enabled stays true;
  * addons.integrity_check.prep is the preparation period and its late_push switches the late-push flags.
  */
-export function fromV2(config: ResolvedConfig, file: string): unknown {
+function fromV2(config: ResolvedConfig, file: string): unknown {
   if (!addonEnabled(config, "github_ops")) throw new UserError(`${file}: the GitHub tools need addons.github_ops: { enabled: true } and a github section.`);
   const options = (id: string): Record<string, unknown> => {
     const { enabled: _on, ...rest } = (Object.hasOwn(config.addons, id) ? config.addons[id] : {}) as Record<string, unknown>;
@@ -137,7 +137,7 @@ export function parseEventYaml(text: string, file = "event.yaml"): EventConfig {
   return cfg;
 }
 
-export function parsePolicyYaml(text: string, file = "app-policy.yaml"): AppPolicy {
+function parsePolicyYaml(text: string, file = "app-policy.yaml"): AppPolicy {
   const parsed = AppPolicySchema.safeParse(YAML.parse(text) ?? {});
   if (!parsed.success) throw new UserError(formatZodError(file, parsed.error.issues));
   return parsed.data;

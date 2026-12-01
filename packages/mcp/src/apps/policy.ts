@@ -3,7 +3,7 @@ import type { AppPolicy } from "../config/schema.js";
 export type Tier = "allow" | "review1" | "review2" | "reject";
 
 export const TIER_ORDER: Record<Tier, number> = { allow: 0, review1: 1, review2: 2, reject: 3 };
-export const TIER_LABEL: Record<Tier, string> = {
+const TIER_LABEL: Record<Tier, string> = {
   allow: "recommend approve (read-only)",
   review1: "approve after 1 operator checks",
   review2: "2 operators must review",
@@ -33,7 +33,7 @@ const ACCOUNT_PERMS = new Set([
 
 export type Scope = "organization" | "repository" | "account";
 
-export function scopeOf(permission: string): Scope {
+function scopeOf(permission: string): Scope {
   if (ORG_PERMS.has(permission) || permission.startsWith("organization_")) return "organization";
   if (ACCOUNT_PERMS.has(permission)) return "account";
   return "repository";

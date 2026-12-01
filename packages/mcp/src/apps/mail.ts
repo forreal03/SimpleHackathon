@@ -40,7 +40,7 @@ const BODY_RE =
 const LINK_RE =
   /(?<![\w.:/?=&%#-])https:\/\/github\.com\/apps\/([a-z0-9][a-z0-9-]{0,99})\/installations\/new\/permissions\?request_id=(\d{1,15})&target_id=(\d{1,15})(?![\w&=%-])/g;
 
-export function senderAddress(sender: string): string {
+function senderAddress(sender: string): string {
   const angle = sender.match(/<([^<>\s]+)>/);
   return (angle?.[1] ?? sender).trim().toLowerCase();
 }

@@ -7,7 +7,7 @@ import { untrusted, UserError } from "../lib/util.js";
 /** Set while this tool has a repo unarchived to switch it, so an interrupted run still re-archives it. */
 const UNARCHIVED = "unarchived_for_visibility";
 /** Every branch becomes readable once a repo is public, so each one is scanned (up to this many). */
-export const MAX_SCANNED_BRANCHES = 50;
+const MAX_SCANNED_BRANCHES = 50;
 
 export interface VisibilityInput {
   track?: string;
