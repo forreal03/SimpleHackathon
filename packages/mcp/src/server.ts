@@ -16,6 +16,7 @@ import { registerStatus } from "./tools/status.js";
 import { registerEvent } from "./tools/event.js";
 import { registerGithub } from "./tools/github.js";
 import { registerApps } from "./tools/apps.js";
+import { registerGoogle } from "./google/tools.js";
 
 /**
  * The version the server reports, read from package.json so that it cannot drift from the published one.
@@ -42,7 +43,7 @@ const SURFACE: { name: string; title: string; summary: string; selector?: "actio
     selector: "action",
     members: [["event_init", "init"], ["github_app", "github"], ["google_wizard", "google"], ["mode_set", "mode"], ["roster_source_set", "roster_source"]],
   },
-  { name: "doctor", title: "Check the setup", summary: "Checks the org and App, or the roster sheet.", selector: "section", members: [["org_check"], ["roster_sources", "roster"]] },
+  { name: "doctor", title: "Check the setup", summary: "Checks the org and App, the roster sheet, or the Google backend.", selector: "section", members: [["org_check"], ["roster_sources", "roster"], ["backend_check", "backend"]] },
   { name: "status", title: "Event status", summary: "Where the event stands, or one section.", selector: "section", members: [["status_report"], ["teams_list", "teams"], ["reviewers_list", "github"], ["audit_query", "audit"]] },
   { name: "event_get", title: "Show the event config", summary: "The v2 config, or the GitHub schedule.", selector: "section", members: [["event_get"], ["schedule_get", "schedule"]] },
   { name: "google_preflight", title: "Check Google setup", summary: "", members: [["google_preflight"]] },
@@ -59,6 +60,7 @@ const SURFACE: { name: string; title: string; summary: string; selector?: "actio
   },
   { name: "repo_activity", title: "Repository activity", summary: "Commit and push activity around the start and the deadline.", members: [["repos_activity"]] },
   { name: "apps_review_plan", title: "Review GitHub Apps", summary: "Third-party GitHub Apps.", selector: "action", members: [["apps_list", "list"], ["app_review", "review"], ["app_decide", "decide"], ["apps_drift", "drift"], ["app_requests_ingest", "ingest"]] },
+  { name: "backend_plan", title: "Plan the Google backend", summary: "", members: [["backend_plan"]] },
   { name: "privacy_plan", title: "Delete personal data", summary: "Plans deleting personal data from the event's local state.", members: [["event_close"]] },
   { name: "plan_apply", title: "Apply a plan", summary: "", members: [["plan_apply"]] },
 ];
@@ -81,7 +83,7 @@ export function addonsInUse(): Set<string> {
 }
 
 /** Operations new since 0.3.0: they had no 0.2.0 tool name. */
-const NEW_OPS = new Set(["github_app", "mode_set", "google_wizard"]);
+const NEW_OPS = new Set(["github_app", "mode_set", "google_wizard", "backend_check"]);
 
 /** 0.2.0 tool name → the tool and selector that replace it (SPEC 12.4). Apply tools all became plan_apply. */
 export const OLD_TOOL_NAMES: Record<string, { tool: string; action?: string; section?: string }> = Object.fromEntries([
@@ -226,7 +228,7 @@ export function createServer(): McpServer {
   const server = new McpServer({ name: "simple-hackathon-ops", version: VERSION }, { instructions: INSTRUCTIONS });
   registerResources(server);
   const reg = new Registry();
-  for (const register of [registerSetup, registerStatus, registerEvent, registerGithub, registerApps]) register(reg);
+  for (const register of [registerSetup, registerStatus, registerEvent, registerGithub, registerApps, registerGoogle]) register(reg);
   registerSurface(server, reg);
   return server;
 }

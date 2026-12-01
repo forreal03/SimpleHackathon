@@ -76,10 +76,11 @@ export function run(argv, { home, cwd }) {
       if (!p.versions[versionNumber - 1]) throw new Error(`Version ${versionNumber} does not exist.`);
       let d = deploymentId ? p.deployments.find((x) => x.deploymentId === deploymentId) : null;
       if (deploymentId && !d) throw new Error(`Deployment ${deploymentId} not found.`);
-      if (!d) p.deployments.push((d = { deploymentId: id("AKfy-deployment-"), versionNumber, description: "" }));
+      if (!d) p.deployments.push((d = { deploymentId: id("AKfycb-fake-deployment-"), versionNumber, description: "" }));
       d.versionNumber = versionNumber;
       d.description = flag("description") ?? d.description;
-      out.push(`Deployed ${d.deploymentId} @${versionNumber}.`);
+      // B: whether clasp 3.4.1 prints the web app address; the kit only uses an address it is given (SPEC 8.4 step 4).
+      out.push(`Deployed ${d.deploymentId} @${versionNumber}.`, `Web app: https://script.google.com/macros/s/${d.deploymentId}/exec`);
     } else if (command === "list-deployments") {
       const { p } = project();
       out.push(`${p.deployments.length} Deployments.`, ...p.deployments.map((d) => `- ${d.deploymentId} @${d.versionNumber} - ${d.description}`));
