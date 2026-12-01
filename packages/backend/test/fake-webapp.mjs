@@ -12,9 +12,12 @@ export const UNAUTHORIZED_PAGE = "<!DOCTYPE html><html><head><title>Error</title
 
 /**
  * @param {{ get: Function, postText: Function }} gas  a harness from createGas
+ * @param {{ deployment?: string | null, echo?: string }} [options]  `deployment: null` answers any deployment id (the
+ *   fake clasp makes new ones); `echo` is the origin the 302 points at, e.g. "https://script.googleusercontent.com"
+ *   as on Google when a preload maps that host back here (default: this server)
  * @returns {Promise<{ url: string, base: string, setState(s: "ok"|"unauthorized"|"login"): void, requests: object[], close(): Promise<void> }>}
  */
-export async function startFakeWebapp(gas, { deployment = "deployment-test-0001" } = {}) {
+export async function startFakeWebapp(gas, { deployment = "deployment-test-0001", echo = null } = {}) {
   let state = "ok";
   const outputs = new Map();
   const requests = [];
@@ -30,7 +33,8 @@ export async function startFakeWebapp(gas, { deployment = "deployment-test-0001"
       if (!out) return send(res, 404, "text/html", "<html><body>Sorry, unable to open the file at this time.</body></html>");
       return send(res, 200, `${out.mime}; charset=utf-8`, out.body);
     }
-    if (u.pathname !== `/macros/s/${deployment}/exec`) return send(res, 404, "text/html", "<html><body>Sorry, unable to open the file at this time.</body></html>");
+    const exec = /^\/macros\/s\/([\w-]+)\/exec$/.exec(u.pathname);
+    if (!exec || (deployment !== null && exec[1] !== deployment)) return send(res, 404, "text/html", "<html><body>Sorry, unable to open the file at this time.</body></html>");
     if (state === "login") return redirect(res, `https://accounts.google.com/v3/signin/identifier?continue=${encodeURIComponent(u.href)}`);
     if (state === "unauthorized") return send(res, 200, "text/html; charset=utf-8", UNAUTHORIZED_PAGE);
     let out;
@@ -41,13 +45,13 @@ export async function startFakeWebapp(gas, { deployment = "deployment-test-0001"
     }
     const key = randomUUID();
     outputs.set(key, out);
-    redirect(res, `http://${req.headers.host}/macros/echo?user_content_key=${key}`);
+    redirect(res, `${echo ?? `http://${req.headers.host}`}/macros/echo?user_content_key=${key}`);
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
   return {
     base,
-    url: `${base}/macros/s/${deployment}/exec`,
+    url: `${base}/macros/s/${deployment ?? "deployment-test-0001"}/exec`,
     setState: (s) => void (state = s),
     requests,
     close: () => new Promise((resolve) => server.close(() => resolve())),
