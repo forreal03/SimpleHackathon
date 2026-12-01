@@ -15,6 +15,12 @@ M3에 앞서 코드를 정리했습니다. 사용자가 보는 동작은 바뀌�
 - 도구 설명(description)과 인자 설명을 줄였습니다(MCP-7). 줄인 사용법은 새 resource `hackathon://guide/tools`에 있고 서버 instructions가 그 resource를 가리킵니다.
 - MCP 소스의 중복과 쓰지 않는 코드를 걷어 냈습니다. 번들은 조금 작아졌습니다.
 
+M3(신청 시트 백엔드, 구글 자동 설치, 사이트)를 만드는 중입니다. 지금까지 바뀐 것은 이렇습니다.
+
+- 설정에 `site.google_client_id`(참가자 로그인 클라이언트 ID, 공개 값)와 `intake.identity.hosted_domains`(Google Workspace 도메인 제한)를 적을 수 있습니다. 둘 다 선택 값이라 지금 설정은 그대로 통과합니다.
+- 모든 신청서에 "만 14세 이상" 동의(`age_14_plus`)가 키트에서 들어갑니다(SPEC 15.1). 설정의 동의 key로 `age_14_plus`를 쓰면 V11 오류입니다.
+- `event.json`의 `intake.identity`에 `hosted_domains: []`가 생겨 `config_hash`가 바뀝니다. 그래서 0.3.0에서 반영한 대회에 `event_plan`을 부르면 설정을 고치지 않았어도 이 한 칸의 차이가 계획에 나옵니다.
+
 ## 0.3.0 (2026-12-01)
 
 설정 영향: 수동 조치

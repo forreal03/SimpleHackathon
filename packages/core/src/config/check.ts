@@ -8,6 +8,7 @@ import { compileFormula } from "../formula/parse.js";
 import { bonusStages, compilePlan, earlierStageVars, rubricCriteria } from "../results/compute.js";
 import { normalizePrizes, poolKey, type NPrize } from "../results/prizes.js";
 import { isName } from "../runtime/formula/ast.js";
+import { BUILTIN_CONSENTS } from "../runtime/intake.js";
 import { maxTotal, overrideApplies, scoringVariables } from "../runtime/scoring.js";
 import type { Cond, TeamRule } from "../runtime/types.js";
 import { roundHalfAway } from "../runtime/util.js";
@@ -686,7 +687,7 @@ function checkGithubIdentity(c: ResolvedConfig): Diagnostic[] {
   return [warning("V10", "intake.identity.github.required", "github_ops가 켜져 있는데 신청할 때 GitHub 아이디를 필수로 받지 않습니다. repo에 초대할 계정을 찾지 못할 수 있습니다.")];
 }
 
-/** V11: question keys are unique, each roster role is taken by one question, and one takes `name`. */
+/** V11: question keys are unique, each roster role is taken by one question, one takes `name`, and no consent takes a built-in key. */
 function checkFields(c: ResolvedConfig): Diagnostic[] {
   const out: Diagnostic[] = [];
   const keys = new Map<string, number>();
@@ -701,6 +702,9 @@ function checkFields(c: ResolvedConfig): Diagnostic[] {
     else roles.set(f.roster, i);
   });
   if (!roles.has("name")) out.push(error("V11", "intake.fields", "이름을 받는 질문이 없습니다. 질문 하나에 roster: name을 적어 주세요."));
+  c.intake.consents.forEach((k, i) => {
+    if (BUILTIN_CONSENTS.some((b) => b.key === k.key)) out.push(error("V11", `intake.consents[${i}].key`, `동의 key "${k.key}"는 키트가 모든 신청서에 넣는 동의(만 14세 이상 확인)와 겹칩니다. 다른 key를 적어 주세요.`));
+  });
   return out;
 }
 

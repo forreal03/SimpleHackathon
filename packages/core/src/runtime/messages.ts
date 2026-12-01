@@ -2,6 +2,12 @@
 // warnings and EngineError reasons. Data only — budget.test.ts checks that this file holds no code.
 // `{name}` placeholders are filled by fmt() in util.ts.
 
+// Shared by FORMULA_ERRORS and AST_ISSUES as plain constants, so a bundle that uses neither (rules) drops both.
+const F_ARITY = '"{f}" 함수는 인자를 {want} 받습니다(지금 {n}개).';
+const F_ROUND_DIGITS = '"round" 함수의 두 번째 인자(자릿수)는 0~6 사이의 정수로 적어야 합니다.';
+const F_NODE_LIMIT = "식이 너무 복잡합니다. 노드는 200개까지 쓸 수 있습니다.";
+const F_DEPTH_LIMIT = "식이 너무 깊게 중첩되어 있습니다. 32단계까지 쓸 수 있습니다.";
+
 /** compileFormula errors (design doc 2.8), by code. A code with two wordings has a second key with a suffix (F_PAREN_CLOSE). */
 export const FORMULA_ERRORS = {
   F_EMPTY: "식이 비어 있습니다.",
@@ -16,9 +22,9 @@ export const FORMULA_ERRORS = {
   F_UNKNOWN_FUNCTION: '알 수 없는 함수 "{name}"입니다.{hint} 쓸 수 있는 함수: {list}',
   F_UNKNOWN_NAME: '"{name}"는 쓸 수 없는 변수입니다.{hint}',
   F_ADDON_OFF: '"{name}"는 인기투표 add-on(popular_vote)이 켜져 있을 때만 쓸 수 있습니다.',
-  F_ARITY: '"{f}" 함수는 인자를 {want} 받습니다(지금 {n}개).',
+  F_ARITY,
   F_ARG_LIMIT: "함수 인자는 16개까지 쓸 수 있습니다.",
-  F_ROUND_DIGITS: '"round" 함수의 두 번째 인자(자릿수)는 0~6 사이의 정수로 적어야 합니다.',
+  F_ROUND_DIGITS,
   F_EXPONENT: "거듭제곱(^)의 지수는 0, 1, 2, 3, 4 중 하나를 숫자로 바로 적어야 합니다. 제곱근은 sqrt(x)를 쓰세요.",
   F_POW_CHAIN: "거듭제곱(^)은 이어 쓸 수 없습니다. (a^2)^2처럼 괄호로 묶어 주세요.",
   F_NEG_POW: "괄호 없이 -a^b를 쓸 수 없습니다. -(a^b) 또는 (-a)^b로 적어 주세요.",
@@ -31,8 +37,8 @@ export const FORMULA_ERRORS = {
   F_EXPECTED_VALUE: "식이 끝나기 전에 값(숫자, 변수, 함수, 괄호)이 하나 더 와야 합니다.",
   F_EXPECTED_VALUE_TOK: '"{tok}" 앞에 값(숫자, 변수, 함수, 괄호)이 와야 합니다.{hint}',
   F_EXPECTED_OPERATOR: '"{tok}" 앞에 연산자(+, -, *, /, and, or 등)가 빠졌습니다.',
-  F_NODE_LIMIT: "식이 너무 복잡합니다. 노드는 200개까지 쓸 수 있습니다.",
-  F_DEPTH_LIMIT: "식이 너무 깊게 중첩되어 있습니다. 32단계까지 쓸 수 있습니다.",
+  F_NODE_LIMIT,
+  F_DEPTH_LIMIT,
   F_INTERNAL: "수식을 해석하지 못했습니다(키트 버그). 이슈로 알려 주세요.",
 } as const;
 
@@ -65,10 +71,10 @@ export const AST_ISSUES = {
   A_EXPONENT: "거듭제곱(^)의 지수는 0부터 4까지의 정수를 담은 숫자 노드여야 합니다.",
   A_FUNC: "알 수 없는 함수 {value}입니다.",
   A_ARGS: "함수의 인자 목록은 16개 이하의 배열이어야 합니다.",
-  A_ARITY: FORMULA_ERRORS.F_ARITY,
-  A_ROUND_DIGITS: FORMULA_ERRORS.F_ROUND_DIGITS,
-  A_NODE_LIMIT: FORMULA_ERRORS.F_NODE_LIMIT,
-  A_DEPTH_LIMIT: FORMULA_ERRORS.F_DEPTH_LIMIT,
+  A_ARITY: F_ARITY,
+  A_ROUND_DIGITS: F_ROUND_DIGITS,
+  A_NODE_LIMIT: F_NODE_LIMIT,
+  A_DEPTH_LIMIT: F_DEPTH_LIMIT,
 } as const;
 
 /** What a numeric fault in evaluate means (design doc 2.6, 6.8). */
@@ -93,4 +99,8 @@ export const ENGINE_MESSAGES = {
   INDIVIDUAL_MEMBERS: "개인 트랙(unit: individual)의 판정에는 팀원이 정확히 한 명이어야 합니다.",
   OVERRIDE_REASON: "부문 덮어쓰기에는 1자부터 500자까지의 사유가 있어야 합니다.",
   FORMAT_PRESET: "알 수 없는 형식 프리셋입니다.",
+  ISO: "시각은 YYYY-MM-DDTHH:mm:ss+09:00 꼴로 날짜, 시각, UTC 오프셋(또는 Z)을 붙여 적어야 합니다.",
+  TRACK_UNKNOWN: '모르는 트랙 "{id}"입니다.',
+  APPLICATION_INPUT: "신청 입력의 모양이 올바르지 않습니다. answers와 accepted는 객체이고 질문 수보다 20개 넘게 많은 키를 받지 않습니다.",
+  CONFIG_SHAPE: "_config의 {path} 값이 올바르지 않습니다.",
 } as const;

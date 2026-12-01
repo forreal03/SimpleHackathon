@@ -1,0 +1,768 @@
+{
+ "_comment": "Calls of the rules bundle (design doc 13.3): rules-bundle.test.ts runs each in Node, dist/rules.gs.js, dist/rules.min.js and dist/engine.gs.js and compares the results (or the error's name and code). The site package runs them in the browser bundle too. rules.test.ts checks what the results mean.",
+ "calls": [
+  {
+   "fn": "isoToMs",
+   "args": [
+    "2027-03-01T09:00:00+09:00"
+   ]
+  },
+  {
+   "fn": "isoToMs",
+   "args": [
+    "2028-02-29T23:59:59.999Z"
+   ]
+  },
+  {
+   "fn": "isoToMs",
+   "args": [
+    "1969-12-31T23:59:59-00:30"
+   ]
+  },
+  {
+   "fn": "isoToMs",
+   "args": [
+    "2027-02-29T00:00:00Z"
+   ]
+  },
+  {
+   "fn": "isoToMs",
+   "args": [
+    "2027-03-01T09:00:00"
+   ]
+  },
+  {
+   "fn": "trackWindows",
+   "args": [
+    {
+     "schedule": {
+      "recruit": {
+       "open": "2027-02-01T00:00:00+09:00",
+       "close": "2027-02-20T23:59:59+09:00"
+      },
+      "main": {
+       "submit_deadline": "2027-03-02T09:00:00+09:00",
+       "grace_min": 5
+      }
+     },
+     "tracks": {
+      "h": {
+       "submit_deadline": "2027-03-02T12:00:00+09:00",
+       "vote": {
+        "from": "2027-03-02T13:00:00+09:00",
+        "until": "2027-03-02T14:00:00+09:00"
+       }
+      }
+     },
+     "addons": {
+      "popular_vote": {
+       "votes_per_voter": 3
+      }
+     }
+    },
+    "h"
+   ]
+  },
+  {
+   "fn": "trackWindows",
+   "args": [
+    {
+     "schedule": {
+      "recruit": {
+       "open": "2027-02-01T00:00:00+09:00",
+       "close": "2027-02-20T23:59:59+09:00"
+      },
+      "main": {
+       "submit_deadline": "2027-03-02T09:00:00+09:00",
+       "grace_min": 5
+      }
+     },
+     "tracks": {
+      "h": {
+       "submit_deadline": "2027-03-02T12:00:00+09:00",
+       "vote": {
+        "from": "2027-03-02T13:00:00+09:00",
+        "until": "2027-03-02T14:00:00+09:00"
+       }
+      }
+     },
+     "addons": {
+      "popular_vote": {
+       "votes_per_voter": 3
+      }
+     }
+    },
+    null
+   ]
+  },
+  {
+   "fn": "trackWindows",
+   "args": [
+    {
+     "schedule": {
+      "recruit": {
+       "open": "2027-02-01T00:00:00+09:00",
+       "close": "2027-02-20T23:59:59+09:00"
+      },
+      "main": {
+       "submit_deadline": "2027-03-02T09:00:00+09:00",
+       "grace_min": 5
+      }
+     },
+     "tracks": {
+      "h": {
+       "submit_deadline": "2027-03-02T12:00:00+09:00",
+       "vote": {
+        "from": "2027-03-02T13:00:00+09:00",
+        "until": "2027-03-02T14:00:00+09:00"
+       }
+      }
+     },
+     "addons": {
+      "popular_vote": {
+       "votes_per_voter": 3
+      }
+     }
+    },
+    "nope"
+   ]
+  },
+  {
+   "fn": "recruitState",
+   "args": [
+    {
+     "schedule": {
+      "recruit": {
+       "open": "2027-02-01T00:00:00+09:00",
+       "close": "2027-02-20T23:59:59+09:00"
+      },
+      "main": {
+       "submit_deadline": "2027-03-02T09:00:00+09:00",
+       "grace_min": 5
+      }
+     },
+     "tracks": {
+      "h": {
+       "submit_deadline": "2027-03-02T12:00:00+09:00",
+       "vote": {
+        "from": "2027-03-02T13:00:00+09:00",
+        "until": "2027-03-02T14:00:00+09:00"
+       }
+      }
+     },
+     "addons": {
+      "popular_vote": {
+       "votes_per_voter": 3
+      }
+     }
+    },
+    1801407599999
+   ]
+  },
+  {
+   "fn": "recruitState",
+   "args": [
+    {
+     "schedule": {
+      "recruit": {
+       "open": "2027-02-01T00:00:00+09:00",
+       "close": "2027-02-20T23:59:59+09:00"
+      },
+      "main": {
+       "submit_deadline": "2027-03-02T09:00:00+09:00",
+       "grace_min": 5
+      }
+     },
+     "tracks": {
+      "h": {
+       "submit_deadline": "2027-03-02T12:00:00+09:00",
+       "vote": {
+        "from": "2027-03-02T13:00:00+09:00",
+        "until": "2027-03-02T14:00:00+09:00"
+       }
+      }
+     },
+     "addons": {
+      "popular_vote": {
+       "votes_per_voter": 3
+      }
+     }
+    },
+    1801407600000
+   ]
+  },
+  {
+   "fn": "recruitState",
+   "args": [
+    {
+     "schedule": {
+      "recruit": {
+       "open": "2027-02-01T00:00:00+09:00",
+       "close": "2027-02-20T23:59:59+09:00"
+      },
+      "main": {
+       "submit_deadline": "2027-03-02T09:00:00+09:00",
+       "grace_min": 5
+      }
+     },
+     "tracks": {
+      "h": {
+       "submit_deadline": "2027-03-02T12:00:00+09:00",
+       "vote": {
+        "from": "2027-03-02T13:00:00+09:00",
+        "until": "2027-03-02T14:00:00+09:00"
+       }
+      }
+     },
+     "addons": {
+      "popular_vote": {
+       "votes_per_voter": 3
+      }
+     }
+    },
+    1803135600000
+   ]
+  },
+  {
+   "fn": "checkFormat",
+   "args": [
+    "email",
+    "a.b@example.co"
+   ]
+  },
+  {
+   "fn": "checkFormat",
+   "args": [
+    "url",
+    "https://example.com:8080/x?y#z"
+   ]
+  },
+  {
+   "fn": "checkFormat",
+   "args": [
+    "github_login",
+    "a--b"
+   ]
+  },
+  {
+   "fn": "validateApplication",
+   "args": [
+    {
+     "identity": {
+      "email_domains": [
+       "example.ac.kr"
+      ],
+      "hosted_domains": [
+       "example.ac.kr"
+      ]
+     },
+     "eligibility": [
+      {
+       "when": {
+        "field": "status",
+        "eq": "student"
+       },
+       "message": "students only"
+      }
+     ],
+     "fields": [
+      {
+       "key": "name",
+       "type": "text",
+       "required": true
+      },
+      {
+       "key": "status",
+       "type": "single",
+       "required": true,
+       "options": [
+        "student",
+        "leave"
+       ]
+      },
+      {
+       "key": "id",
+       "type": "text",
+       "format": "digits",
+       "max": 8
+      },
+      {
+       "key": "intro",
+       "type": "textarea"
+      },
+      {
+       "key": "year",
+       "type": "number"
+      },
+      {
+       "key": "day",
+       "type": "date"
+      },
+      {
+       "key": "stack",
+       "type": "multi",
+       "options": [
+        "ts",
+        "py",
+        "none"
+       ],
+       "solo": [
+        "none"
+       ]
+      }
+     ],
+     "consents": [
+      {
+       "key": "rules",
+       "text": "rules",
+       "version": "v1"
+      }
+     ]
+    },
+    {
+     "identity": {
+      "email": "kim@cs.example.ac.kr",
+      "hosted_domain": "example.ac.kr"
+     },
+     "answers": {
+      "name": " 홍길동 ",
+      "status": "student",
+      "id": "2027",
+      "intro": "a\r\nb",
+      "year": "3.5",
+      "day": "2028-02-29",
+      "stack": [
+       "py",
+       "ts"
+      ],
+      "extra": 1
+     },
+     "accepted": {
+      "age_14_plus": "1",
+      "rules": "v1"
+     }
+    }
+   ]
+  },
+  {
+   "fn": "validateApplication",
+   "args": [
+    {
+     "identity": {
+      "email_domains": [
+       "example.ac.kr"
+      ],
+      "hosted_domains": [
+       "example.ac.kr"
+      ]
+     },
+     "eligibility": [
+      {
+       "when": {
+        "field": "status",
+        "eq": "student"
+       },
+       "message": "students only"
+      }
+     ],
+     "fields": [
+      {
+       "key": "name",
+       "type": "text",
+       "required": true
+      },
+      {
+       "key": "status",
+       "type": "single",
+       "required": true,
+       "options": [
+        "student",
+        "leave"
+       ]
+      },
+      {
+       "key": "id",
+       "type": "text",
+       "format": "digits",
+       "max": 8
+      },
+      {
+       "key": "intro",
+       "type": "textarea"
+      },
+      {
+       "key": "year",
+       "type": "number"
+      },
+      {
+       "key": "day",
+       "type": "date"
+      },
+      {
+       "key": "stack",
+       "type": "multi",
+       "options": [
+        "ts",
+        "py",
+        "none"
+       ],
+       "solo": [
+        "none"
+       ]
+      }
+     ],
+     "consents": [
+      {
+       "key": "rules",
+       "text": "rules",
+       "version": "v1"
+      }
+     ]
+    },
+    {
+     "identity": {
+      "email": "kim@cs.example.ac.kr",
+      "hosted_domain": "example.ac.kr"
+     },
+     "answers": {
+      "name": "",
+      "status": "x",
+      "id": "12345678901",
+      "intro": 3,
+      "year": "1e3",
+      "day": "2027-02-29",
+      "stack": [
+       "none",
+       "ts"
+      ]
+     },
+     "accepted": {
+      "age_14_plus": "1",
+      "rules": "v1"
+     }
+    }
+   ]
+  },
+  {
+   "fn": "validateApplication",
+   "args": [
+    {
+     "identity": {
+      "email_domains": [
+       "example.ac.kr"
+      ],
+      "hosted_domains": [
+       "example.ac.kr"
+      ]
+     },
+     "eligibility": [
+      {
+       "when": {
+        "field": "status",
+        "eq": "student"
+       },
+       "message": "students only"
+      }
+     ],
+     "fields": [
+      {
+       "key": "name",
+       "type": "text",
+       "required": true
+      },
+      {
+       "key": "status",
+       "type": "single",
+       "required": true,
+       "options": [
+        "student",
+        "leave"
+       ]
+      },
+      {
+       "key": "id",
+       "type": "text",
+       "format": "digits",
+       "max": 8
+      },
+      {
+       "key": "intro",
+       "type": "textarea"
+      },
+      {
+       "key": "year",
+       "type": "number"
+      },
+      {
+       "key": "day",
+       "type": "date"
+      },
+      {
+       "key": "stack",
+       "type": "multi",
+       "options": [
+        "ts",
+        "py",
+        "none"
+       ],
+       "solo": [
+        "none"
+       ]
+      }
+     ],
+     "consents": [
+      {
+       "key": "rules",
+       "text": "rules",
+       "version": "v1"
+      }
+     ]
+    },
+    {
+     "identity": {
+      "email": "kim@cs.example.ac.kr",
+      "hosted_domain": "example.ac.kr"
+     },
+     "answers": {
+      "name": "a",
+      "status": "leave"
+     },
+     "accepted": {
+      "age_14_plus": "1",
+      "rules": "v1"
+     },
+     "eligibility_override": {
+      "reason": "ok"
+     }
+    }
+   ]
+  },
+  {
+   "fn": "validateApplication",
+   "args": [
+    {
+     "identity": {
+      "email_domains": [
+       "example.ac.kr"
+      ],
+      "hosted_domains": [
+       "example.ac.kr"
+      ]
+     },
+     "eligibility": [
+      {
+       "when": {
+        "field": "status",
+        "eq": "student"
+       },
+       "message": "students only"
+      }
+     ],
+     "fields": [
+      {
+       "key": "name",
+       "type": "text",
+       "required": true
+      },
+      {
+       "key": "status",
+       "type": "single",
+       "required": true,
+       "options": [
+        "student",
+        "leave"
+       ]
+      },
+      {
+       "key": "id",
+       "type": "text",
+       "format": "digits",
+       "max": 8
+      },
+      {
+       "key": "intro",
+       "type": "textarea"
+      },
+      {
+       "key": "year",
+       "type": "number"
+      },
+      {
+       "key": "day",
+       "type": "date"
+      },
+      {
+       "key": "stack",
+       "type": "multi",
+       "options": [
+        "ts",
+        "py",
+        "none"
+       ],
+       "solo": [
+        "none"
+       ]
+      }
+     ],
+     "consents": [
+      {
+       "key": "rules",
+       "text": "rules",
+       "version": "v1"
+      }
+     ]
+    },
+    {
+     "identity": {
+      "email": "a@other.example",
+      "hosted_domain": null
+     },
+     "answers": {
+      "name": "a",
+      "status": "student"
+     },
+     "accepted": {
+      "rules": "v1"
+     }
+    }
+   ]
+  },
+  {
+   "fn": "validateApplication",
+   "args": [
+    {
+     "identity": {
+      "email_domains": [
+       "example.ac.kr"
+      ],
+      "hosted_domains": [
+       "example.ac.kr"
+      ]
+     },
+     "eligibility": [
+      {
+       "when": {
+        "field": "status",
+        "eq": "student"
+       },
+       "message": "students only"
+      }
+     ],
+     "fields": [
+      {
+       "key": "name",
+       "type": "text",
+       "required": true
+      },
+      {
+       "key": "status",
+       "type": "single",
+       "required": true,
+       "options": [
+        "student",
+        "leave"
+       ]
+      },
+      {
+       "key": "id",
+       "type": "text",
+       "format": "digits",
+       "max": 8
+      },
+      {
+       "key": "intro",
+       "type": "textarea"
+      },
+      {
+       "key": "year",
+       "type": "number"
+      },
+      {
+       "key": "day",
+       "type": "date"
+      },
+      {
+       "key": "stack",
+       "type": "multi",
+       "options": [
+        "ts",
+        "py",
+        "none"
+       ],
+       "solo": [
+        "none"
+       ]
+      }
+     ],
+     "consents": [
+      {
+       "key": "rules",
+       "text": "rules",
+       "version": "v1"
+      }
+     ]
+    },
+    {
+     "identity": {
+      "email": "kim@cs.example.ac.kr",
+      "hosted_domain": "example.ac.kr"
+     },
+     "answers": [],
+     "accepted": {
+      "age_14_plus": "1",
+      "rules": "v1"
+     }
+    }
+   ]
+  },
+  {
+   "fn": "evaluateCondition",
+   "args": [
+    {
+     "all": [
+      {
+       "field": "email_domain",
+       "domain_in": [
+        "example.ac.kr"
+       ]
+      },
+      {
+       "not": {
+        "field": "n",
+        "gte": 3
+       }
+      }
+     ]
+    },
+    {
+     "email": "a@cs.example.ac.kr",
+     "answers": {
+      "n": 2
+     }
+    }
+   ]
+  },
+  {
+   "fn": "roundHalfAway",
+   "args": [
+    2.675,
+    2
+   ]
+  },
+  {
+   "fn": "roundHalfAway",
+   "args": [
+    -0.5,
+    0
+   ]
+  },
+  {
+   "fn": "readConfigShape",
+   "args": [
+    {
+     "kind": "config"
+    }
+   ]
+  }
+ ]
+}

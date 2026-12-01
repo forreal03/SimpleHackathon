@@ -6,7 +6,7 @@ import type { CriterionConfig, ResolvedConfig } from "../config/schema.js";
 import { compileFormula } from "../formula/parse.js";
 import { compilePlan } from "../results/compute.js";
 import { scoringVariables } from "../runtime/scoring.js";
-import type { CompiledFormula, Criterion, DivisionDef, JudgeAggregate, TeamRule, PopularNormalize, ScoringConfig, ScoringOverride } from "../runtime/types.js";
+import type { CompiledFormula, ConfigTab, Criterion, DivisionDef, JudgeAggregate, TeamRule, PopularNormalize, ScoringConfig, ScoringOverride } from "../runtime/types.js";
 
 /**
  * Set by a bundler that inlines core (the MCP bundle defines it as the published package's version, SPEC 18.2).
@@ -81,6 +81,17 @@ export function buildEventJson(resolved: ResolvedConfig): EventJson {
   };
   const { schema, kit, ...sections } = structuredClone(body);
   return { schema, kit, config_hash: configHash(body), ...sections };
+}
+
+/**
+ * The sheet's _config tab at `revision` (design doc 11.2): the whole resolved config without the MCP-only roster
+ * section (secrets never pass check, V8), its hash, and the config_hash of the event.json of the same revision as
+ * public_hash. The backend checks it with readConfigShape before using it.
+ */
+export function buildConfigTab(resolved: ResolvedConfig, options: { revision: number }): ConfigTab {
+  if (!(Number.isInteger(options.revision) && options.revision >= 1)) throw new Error("_config의 revision은 1 이상의 정수입니다.");
+  const { roster: _mcpOnly, ...config } = structuredClone(resolved);
+  return { kind: "config", schema: 2, kit: { version: KIT_VERSION }, revision: options.revision, config_hash: configHash(config), public_hash: buildEventJson(resolved).config_hash, config: config as unknown as ConfigTab["config"] };
 }
 
 /** The privacy notice as applicants read it; the team-contact switch is an operations value. */
