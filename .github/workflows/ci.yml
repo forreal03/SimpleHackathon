@@ -27,8 +27,8 @@ jobs:
       fail-fast: false # see every Node version that fails, not only the first
       matrix:
         # 22.13.0 is the runtime minimum (engines of packages/mcp and packages/core), 22.22.2 the development
-        # minimum (root package.json engines, for jsdom in the forms tests). jsdom does not load on 22.13.0,
-        # so that leg runs the core, mcp, backend and site tests only (no jsdom there).
+        # minimum (root package.json engines, for jsdom in the site tests). The site tests skip the
+        # jsdom cases on the 22.13.0 leg.
         node: ['22.13.0', '22.22.2', '22', '24']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -38,10 +38,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
-      - if: matrix.node != '22.13.0'
-        run: npm test
-      - if: matrix.node == '22.13.0'
-        run: npm test -w packages/core -w packages/mcp -w packages/backend -w packages/site
+      - run: npm test
       - run: npm run build
       - run: npm run smoke
       # The built bundle driven by an MCP client over stdio, and the npm pack tarball installed and run with npx.
