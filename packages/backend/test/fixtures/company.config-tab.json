@@ -1,0 +1,266 @@
+{
+  "kind": "config",
+  "schema": 2,
+  "kit": {
+    "version": "0.1.0"
+  },
+  "revision": 1,
+  "config_hash": "58f0a250c0ac1143",
+  "public_hash": "a76458d7cdb6bbcb",
+  "config": {
+    "schema": 2,
+    "kind": "event",
+    "event": {
+      "id": "corp-hack-2027",
+      "name": "사내 해커톤 2027",
+      "timezone": "Asia/Seoul",
+      "locale": "ko",
+      "venue": "본사 3층 라운지",
+      "organizers": [
+        "예시주식회사 개발문화팀"
+      ]
+    },
+    "site": {
+      "accent": "#0f766e",
+      "links": [],
+      "contact": {
+        "email": "hack@example.com"
+      }
+    },
+    "schedule": {
+      "recruit": {
+        "open": "2027-05-03T09:00:00+09:00",
+        "close": "2027-05-14T18:00:00+09:00"
+      },
+      "sessions": [],
+      "main": {
+        "start": "2027-05-20T10:00:00+09:00",
+        "end": "2027-05-21T18:00:00+09:00",
+        "submit_deadline": "2027-05-21T13:00:00+09:00"
+      },
+      "score_until": "2027-05-21T17:00:00+09:00",
+      "results_at": "off"
+    },
+    "tracks": {
+      "main": {
+        "name": "본선",
+        "aliases": [],
+        "teams": [
+          "01-12"
+        ],
+        "order": 1,
+        "divisions": [
+          "intern",
+          "staff"
+        ],
+        "division_mode": "auto",
+        "division_as_of": "submission",
+        "unit": "team",
+        "prizes": {
+          "intern": [
+            {
+              "place": 1,
+              "teams": 1,
+              "label": "인턴상"
+            }
+          ],
+          "staff": [
+            {
+              "place": 1,
+              "teams": 1,
+              "label": "대상"
+            },
+            {
+              "place": 2,
+              "teams": 1,
+              "label": "최우수상"
+            }
+          ]
+        }
+      }
+    },
+    "divisions": {
+      "intern": {
+        "name": "학생 인턴",
+        "when": {
+          "field": "고용 형태",
+          "eq": "학생 인턴"
+        },
+        "team_rule": "all_members"
+      },
+      "staff": {
+        "name": "정직원",
+        "when": {},
+        "team_rule": "all_members"
+      }
+    },
+    "prizes": [],
+    "prize_policy": {
+      "max_per_team": null,
+      "exclusive": [],
+      "allow_vacant": true
+    },
+    "results": {
+      "public_level": "winners"
+    },
+    "bonuses": {},
+    "intake": {
+      "identity": {
+        "google_login": "required",
+        "one_per_account": true,
+        "email_domains": [
+          "example.com"
+        ],
+        "hosted_domains": [],
+        "github": {
+          "required": false,
+          "verify": "format"
+        }
+      },
+      "eligibility": [],
+      "fields": [
+        {
+          "key": "성함",
+          "type": "text",
+          "required": true,
+          "max": 50,
+          "section": "기본 정보",
+          "roster": "name"
+        },
+        {
+          "key": "연락처",
+          "type": "tel",
+          "required": true,
+          "section": "기본 정보"
+        },
+        {
+          "key": "팀 구성",
+          "type": "textarea",
+          "required": false,
+          "section": "팀",
+          "roster": "team_hint"
+        },
+        {
+          "key": "사번",
+          "type": "text",
+          "required": true,
+          "max": 20,
+          "section": "소속"
+        },
+        {
+          "key": "부서",
+          "type": "text",
+          "required": true,
+          "max": 50,
+          "section": "소속"
+        },
+        {
+          "key": "고용 형태",
+          "type": "single",
+          "required": true,
+          "options": [
+            "정직원",
+            "계약직",
+            "학생 인턴"
+          ],
+          "section": "소속"
+        }
+      ],
+      "consents": [
+        {
+          "key": "개인정보",
+          "text": "사내 행사 운영을 위한 개인정보 이용에 동의합니다",
+          "version": "v1"
+        }
+      ]
+    },
+    "scoring": {
+      "criteria": [
+        {
+          "key": "idea",
+          "name": "아이디어",
+          "max": 30
+        },
+        {
+          "key": "impl",
+          "name": "구현",
+          "children": [
+            {
+              "key": "done",
+              "name": "완성도",
+              "max": 20
+            },
+            {
+              "key": "quality",
+              "name": "코드 품질",
+              "max": 20
+            }
+          ]
+        },
+        {
+          "key": "demo",
+          "name": "발표·시연",
+          "max": 30
+        }
+      ],
+      "input_step": 0.01,
+      "judge_aggregate": {
+        "method": "trimmed_mean",
+        "trim": 1
+      },
+      "require_complete": true,
+      "components": {
+        "judge": 1
+      },
+      "popular_normalize": {
+        "method": "share_of_max"
+      },
+      "formula": null,
+      "precision": 2,
+      "tie_break": [],
+      "rank_groups": [
+        "track",
+        "division"
+      ],
+      "overrides": [
+        {
+          "tie_break": [
+            "crit.idea",
+            "judge"
+          ],
+          "when": {
+            "division": "intern"
+          }
+        }
+      ],
+      "unresolved_tie": "manual"
+    },
+    "modules": {
+      "apply": true,
+      "submit": true,
+      "judge": true
+    },
+    "addons": {
+      "award_show": {
+        "enabled": true
+      }
+    },
+    "privacy": {
+      "purpose": "사내 해커톤 참가 확인, 팀 편성, 심사와 시상 안내",
+      "items": [
+        "email",
+        "성함",
+        "연락처",
+        "팀 구성",
+        "사번",
+        "부서",
+        "고용 형태"
+      ],
+      "retention": {
+        "days_after_event": 14
+      },
+      "refusal": "동의하지 않으면 참가 신청을 할 수 없습니다. 사내 행사라 불이익은 없습니다.",
+      "contact": "개발문화팀 hack@example.com"
+    }
+  }
+}

@@ -19,7 +19,7 @@ const toBuffer = (v) => (typeof v === "string" ? Buffer.from(v, "utf8") : Buffer
  * @param {(url: string, params: object) => { status: number, body: string, headers?: object }} [o.fetch]  UrlFetchApp
  * @param {string} [o.prelude]  code run after the files in every new context (test switches)
  */
-export function createGas({ files, fetch = () => ({ status: 404, body: "" }), prelude = "", props = {}, now = Date.now(), scriptId = "script-test-0001", url = "https://script.google.com/macros/s/deployment-test-0001/exec", user = "owner@example.com" } = {}) {
+export function createGas({ files, fetch = () => ({ status: 404, body: "" }), prelude = "", props = {}, now = Date.now(), scriptId = "script-test-0001", url = "https://script.google.com/macros/s/deployment-test-0001/exec", user = "owner@example.com", scopes = null } = {}) {
   const sources = files.map((f) => ({ name: f.name, code: f.code ?? readFileSync(f.path, "utf8") }));
   const clock = { now };
   const ss = new FakeSpreadsheet("sheet-test-0001");
@@ -28,6 +28,8 @@ export function createGas({ files, fetch = () => ({ status: 404, body: "" }), pr
   const fetched = [];
   const ui = { menus: {}, dialogs: [], alerts: [], answers: [] };
   const locks = { waits: 0, held: 0 };
+  /** Scopes the deployer granted; null = every scope asked for. B: AuthorizationInfo.getAuthorizedScopes(). */
+  const auth = { scopes };
 
   class FakeDate extends Date {
     constructor(...args) {
@@ -166,6 +168,7 @@ export function createGas({ files, fetch = () => ({ status: 404, body: "" }), pr
     SpreadsheetApp: {
       getActiveSpreadsheet: () => ss,
       getActive: () => ss,
+      ProtectionType: { SHEET: "SHEET", RANGE: "RANGE" },
       openById: (id) => {
         if (id !== ss.getId()) throw new Error("Requested entity was not found.");
         return ss;
@@ -215,7 +218,11 @@ export function createGas({ files, fetch = () => ({ status: 404, body: "" }), pr
       getService: () => ({ getUrl: () => url, isEnabled: () => true }),
       AuthMode: { NONE: "NONE", LIMITED: "LIMITED", FULL: "FULL" },
       AuthorizationStatus: { REQUIRED: "REQUIRED", NOT_REQUIRED: "NOT_REQUIRED" },
-      getAuthorizationInfo: () => ({ getAuthorizationStatus: () => "NOT_REQUIRED", getAuthorizationUrl: () => null }),
+      getAuthorizationInfo: () => ({
+        getAuthorizationStatus: () => (auth.scopes === null ? "NOT_REQUIRED" : "REQUIRED"),
+        getAuthorizationUrl: () => null,
+        getAuthorizedScopes: () => auth.scopes ?? vm.runInContext("typeof SHK_BUILD !== 'undefined' && SHK_BUILD.scopes || BASE_SCOPES", ctx),
+      }),
       getProjectTriggers: () => [],
     },
     Session: {
@@ -271,6 +278,7 @@ export function createGas({ files, fetch = () => ({ status: 404, body: "" }), pr
     ui,
     locks,
     clock,
+    auth,
     tick: (ms) => void (clock.now += ms),
     /** Calls a global function in a new execution (a menu item, a trigger, setup()). */
     run: (name, ...args) => fresh()[name](...args),
