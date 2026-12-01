@@ -1,6 +1,10 @@
 // setup_status, setup_wizard and doctor (SPEC 12.4, 17 items 13–15): what is set up, create an event folder, connect
 // the GitHub App, pick the mode, choose where the roster lives, check the org.
+import path from "node:path";
 import { z } from "zod";
+import { exportDev } from "@simple-hackathon/core";
+import { homeDir } from "../config/load.js";
+import { UserError } from "../lib/util.js";
 import { setupStatus } from "../setup/status.js";
 import { writeSettings } from "../setup/settings.js";
 import { startGithubWizard } from "../setup/wizard.js";
@@ -26,10 +30,32 @@ export function registerSetup(r: Registry) {
 
   r.op(
     "mode_set",
-    { description: "guided, or developer (adds JSON Patch and file paths).", input: { mode: z.enum(["guided", "developer"]) }, annotations: LOCAL_WRITE },
+    {
+      description: "guided, or developer (adds JSON Patch and file paths). export_to copies the work folder into a new git-ready folder (MODE-2).",
+      input: { mode: z.enum(["guided", "developer"]), export_to: z.string().min(1).optional().describe("Absolute path of a new or empty folder, developer only.") },
+      annotations: LOCAL_WRITE,
+    },
     async (a) => {
+      if (a.export_to && a.mode !== "developer") throw new UserError("export_to only goes with mode developer.");
+      if (a.export_to && !path.isAbsolute(a.export_to)) throw new UserError("export_to must be an absolute path.");
       writeSettings({ mode: a.mode });
-      return { mode: a.mode, ...(process.env.HACKATHON_OPS_MODE ? { note: `HACKATHON_OPS_MODE=${process.env.HACKATHON_OPS_MODE} is set and wins over config.json.` } : {}) };
+      const note = process.env.HACKATHON_OPS_MODE ? { note: `HACKATHON_OPS_MODE=${process.env.HACKATHON_OPS_MODE} is set and wins over config.json.` } : {};
+      if (!a.export_to) return { mode: a.mode, ...note };
+      let out;
+      try {
+        out = exportDev(homeDir(), a.export_to);
+      } catch (e) {
+        throw new UserError(`The work folder was not exported: ${(e as Error).message}`);
+      }
+      return {
+        mode: a.mode,
+        exported_to: a.export_to,
+        tracked: out.tracked,
+        ignored_by_git: out.ignored.length,
+        not_copied: out.skipped,
+        next: `Set HACKATHON_OPS_HOME to ${a.export_to} in the MCP client config and restart the server; that folder is the source from then on. Its .gitignore keeps binding.json, secrets, applied/, state.db and participant files out of git. The old folder stays as it was.`,
+        ...note,
+      };
     },
   );
 

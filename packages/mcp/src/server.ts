@@ -1,8 +1,11 @@
 import { readFileSync } from "node:fs";
 import { createHmac, randomBytes } from "node:crypto";
-import { CLIENT_CAPABILITIES_META_KEY, McpServer, inputRequired, inputResponse, type ClientCapabilities, type ServerContext } from "@modelcontextprotocol/server";
+import { CLIENT_CAPABILITIES_META_KEY, McpServer, inputRequired, inputResponse, type ClientCapabilities, type RegisteredTool, type ServerContext } from "@modelcontextprotocol/server";
+import { addonEnabled } from "@simple-hackathon/core";
 import { z } from "zod";
 import { errorMessage } from "./github/api.js";
+import { eventIds } from "./config/load.js";
+import { loadV2Event } from "./event/source.js";
 import { UserError } from "./lib/util.js";
 import { ApprovalNeeded, type Approval, type Approver } from "./plans/engine.js";
 import { registerResources } from "./event/resources.js";
@@ -58,6 +61,23 @@ const SURFACE: { name: string; title: string; summary: string; selector?: "actio
   { name: "privacy_plan", title: "Delete personal data", summary: "Plans deleting personal data from the event's local state.", members: [["event_close"]] },
   { name: "plan_apply", title: "Apply a plan", summary: "", members: [["plan_apply"]] },
 ];
+
+/** Add-on tools (ADD-6): registered only while some event of the work folder turns the add-on on. */
+export const ADDON_TOOLS: Record<string, string> = { repo_activity: "integrity_check", apps_review_plan: "apps_review" };
+
+/** Add-ons any event of the work folder turns on. An event that does not load turns nothing on. */
+export function addonsInUse(): Set<string> {
+  const on = new Set<string>();
+  for (const id of eventIds()) {
+    try {
+      const config = loadV2Event(id).config;
+      if (config) for (const addon of Object.values(ADDON_TOOLS)) if (addonEnabled(config, addon)) on.add(addon);
+    } catch {
+      // a broken event.yaml shows in setup_status and event_get, not here
+    }
+  }
+  return on;
+}
 
 /** Operations new in 0.3.0: they had no 0.2.0 tool name. */
 const NEW_IN_030 = new Set(["github_app", "mode_set"]);
@@ -119,8 +139,19 @@ function approverFor(server: McpServer, ctx: ServerContext): Approver | undefine
   };
 }
 
-/** Registers the SPEC 12.4 tools. Each call is checked against the chosen operation's own input. */
+/**
+ * Registers the SPEC 12.4 tools. Each call is checked against the chosen operation's own input. After every call the
+ * add-on tools are shown or hidden to match the work folder; the SDK then sends notifications/tools/list_changed.
+ */
 function registerSurface(server: McpServer, reg: Registry) {
+  const tools = new Map<string, RegisteredTool>();
+  const sync = () => {
+    const on = addonsInUse();
+    for (const [name, addon] of Object.entries(ADDON_TOOLS)) {
+      const tool = tools.get(name)!;
+      if (on.has(addon) !== tool.enabled) (on.has(addon) ? tool.enable() : tool.disable());
+    }
+  };
   for (const t of SURFACE) {
     const members = t.members.map(([old, key]) => ({ key, op: reg.ops.get(old)! }));
     const shape: Record<string, z.ZodType> = {};
@@ -143,7 +174,7 @@ function registerSurface(server: McpServer, reg: Registry) {
       ? { readOnlyHint: true, openWorldHint: all.some((a) => a.openWorldHint) }
       : { readOnlyHint: false, destructiveHint: all.some((a) => a.destructiveHint), idempotentHint: all.every((a) => a.readOnlyHint || a.idempotentHint), openWorldHint: all.some((a) => a.openWorldHint) };
     const needsPerson = members.some((m) => m.op.needsPerson);
-    server.registerTool(t.name, { title: t.title, description, inputSchema: shape, annotations, ...(needsPerson ? { _meta: NEEDS_PERSON } : {}) }, async (raw: Record<string, unknown>, ctx: ServerContext) => {
+    const tool = server.registerTool(t.name, { title: t.title, description, inputSchema: shape, annotations, ...(needsPerson ? { _meta: NEEDS_PERSON } : {}) }, async (raw: Record<string, unknown>, ctx: ServerContext) => {
       try {
         const { [t.selector ?? ""]: chosen, ...args } = raw ?? {};
         const member = chosen === undefined ? (members.find((m) => !m.key) ?? members[0]!) : members.find((m) => m.key === chosen);
@@ -156,9 +187,13 @@ function registerSurface(server: McpServer, reg: Registry) {
         if (err instanceof ApprovalNeeded) return askPerson(err.message);
         if (!(err instanceof UserError)) console.error(`[simple-hackathon-ops] ${t.name} failed:`, err);
         return failure(err);
+      } finally {
+        sync();
       }
     });
+    tools.set(t.name, tool);
   }
+  sync();
 }
 
 export function createServer(): McpServer {

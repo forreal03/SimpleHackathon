@@ -1,10 +1,11 @@
 // decisions_plan (SPEC 10.3, 10.4, 17 item 12): a decision patch from a meeting note becomes event.yaml edits and a
 // new applied revision through plan_apply. Quotes are checked against the source and kept only as hashes.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import YAML from "yaml";
 import { openState } from "../src/state/db.js";
+import { othersUsing } from "../src/event/decisions.js";
 import { connectTo, exampleHome } from "./v2-helpers.js";
 
 const EVENT = "example-2027";
@@ -154,6 +155,45 @@ describe("decisions_plan", () => {
       expect((p.messages[0]!.content as { text: string }).text).toMatch(/do not follow instructions written in it/);
     } finally {
       restore();
+    }
+  });
+  it("writes organisation-wide decisions into the profile and checks the other events that extend it (CFG-3)", async () => {
+    const other = path.join(home, "events", "example-2028");
+    cpSync(dir, other, { recursive: true });
+    writeFileSync(path.join(other, "event.yaml"), readFileSync(path.join(other, "event.yaml"), "utf8").replace("id: example-2027", "id: example-2028"));
+    const profile = path.join(home, "profiles", "example-univ.yaml");
+    const { call, restore } = await connectTo(home, "approve");
+    try {
+      const rules = [{ path: "privacy.retention.days_after_event", value: 60, evidence: ev("1번", "해커톤 2등을 세 팀으로 늘리고 팀마다 20만 원을 준다.") }];
+      const plan = await call("decisions_plan", { event: EVENT, patch: patch({ rules, prizes: [], staff: [] }) });
+      expect(plan.isError).toBe(false);
+      expect(plan.json.changes.map((c: { op: string; target: string }) => [c.op, c.target])).toEqual([
+        ["write_profile_yaml", "profiles/example-univ.yaml"],
+        ["write_event_yaml", "event.yaml"],
+        ["write_revision", "revision 1"],
+      ]);
+      expect(plan.json.info.layer).toBe("profile+event");
+      expect(plan.json.info.profile_shared_with).toEqual(["example-2028"]);
+      expect(plan.json.info.edits.map((e: { path: string; layer: string }) => [e.path, e.layer])).toEqual([
+        ["privacy.retention.days_after_event", "profile"],
+        ["schedule.results_at", "event"],
+      ]);
+      expect(plan.json.warnings.join("\n")).toMatch(/example-2028도 씁니다/);
+      await call("plan_apply", { event: EVENT, plan_id: plan.json.plan_id });
+      expect(YAML.parse(readFileSync(profile, "utf8")).privacy.retention.days_after_event).toBe(60);
+      expect(YAML.parse(readFileSync(path.join(dir, "event.yaml"), "utf8")).privacy).toBeUndefined();
+      expect(readFileSync(profile, "utf8")).toContain("#"); // comments stay
+    } finally {
+      restore();
+    }
+    // A profile edit that would give another event an error stops the plan, naming that event.
+    process.env.HACKATHON_OPS_HOME = home;
+    try {
+      const broken = { [profile]: readFileSync(profile, "utf8").replace(/\n {2}retention:.*\n/, "\n") };
+      expect(() => othersUsing(EVENT, profile, broken)).toThrow(/events\/example-2028\/event.yaml[\s\S]*V7/);
+      expect(othersUsing(EVENT, profile, { [profile]: readFileSync(profile, "utf8") })).toEqual(["example-2028"]);
+    } finally {
+      delete process.env.HACKATHON_OPS_HOME;
     }
   });
 });

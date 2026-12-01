@@ -49,6 +49,26 @@ describe("modes, setup_status and the GitHub wizard", () => {
     }
   });
 
+  it("exports the work folder into a git-ready folder when switching to developer mode (MODE-2)", async () => {
+    const repo = mkdtempSync(path.join(tmpdir(), "hackathon-ops-repo-"));
+    const { call, restore } = await connectTo(home);
+    try {
+      writeFileSync(path.join(home, "secrets.env"), "GITHUB_APP_PRIVATE_KEY=fake\n", { mode: 0o600 });
+      expect((await call("setup_wizard", { action: "mode", mode: "guided", export_to: repo })).text).toMatch(/only goes with mode developer/);
+      expect((await call("setup_wizard", { action: "mode", mode: "developer", export_to: "relative/dir" })).text).toMatch(/absolute path/);
+      const done = await call("setup_wizard", { action: "mode", mode: "developer", export_to: repo });
+      expect(done.json).toMatchObject({ mode: "developer", exported_to: repo, not_copied: ["secrets.env"] });
+      expect(done.json.tracked).toContain("events/example-2027/event.yaml");
+      expect(existsSync(path.join(repo, "secrets.env"))).toBe(false);
+      expect(JSON.parse(readFileSync(path.join(repo, "config.json"), "utf8"))).toEqual({ mode: "developer" });
+      expect(readFileSync(path.join(repo, ".gitignore"), "utf8")).toMatch(/binding\.json/);
+      expect((await call("setup_wizard", { action: "mode", mode: "developer", export_to: repo })).text).toMatch(/not exported: .*비어 있지 않습니다/);
+    } finally {
+      restore();
+      rmSync(repo, { recursive: true, force: true });
+    }
+  });
+
   it("shows the JSON Patch and file only in developer mode (MODE-3)", async () => {
     const { call, restore } = await connectTo(home);
     try {
