@@ -9,13 +9,13 @@ import { setRosterSource } from "../ops/rostersource.js";
 import { ctxFor, eventArg, LOCAL_READ, LOCAL_WRITE, READ, type Registry } from "./common.js";
 
 export function registerSetup(r: Registry) {
-  r.op("setup_status", { description: "What is set up and what is missing (mode, GitHub App, events), without values or network.", input: {}, annotations: LOCAL_READ }, async () => setupStatus());
+  r.op("setup_status", { description: "What is set up and what is missing (mode, GitHub App, events). Start here.", input: {}, annotations: LOCAL_READ }, async () => setupStatus());
 
   r.op(
     "github_app",
     {
-      description: "Opens a local page (one-time link, 15 minutes) that creates the org's GitHub App or connects an existing one. The key never passes through the chat.",
-      input: { org: z.string().regex(/^[A-Za-z0-9-]{1,39}$/).describe("GitHub organization for the event.") },
+      description: "Local one-time page that creates or connects the org's GitHub App; the key never enters the chat.",
+      input: { org: z.string().regex(/^[A-Za-z0-9-]{1,39}$/) },
       annotations: LOCAL_WRITE,
     },
     async (a) => ({
@@ -26,7 +26,7 @@ export function registerSetup(r: Registry) {
 
   r.op(
     "mode_set",
-    { description: "Sets guided (plain plan summaries) or developer mode (adds JSON Patch and file locations) in config.json.", input: { mode: z.enum(["guided", "developer"]) }, annotations: LOCAL_WRITE },
+    { description: "guided, or developer (adds JSON Patch and file paths).", input: { mode: z.enum(["guided", "developer"]) }, annotations: LOCAL_WRITE },
     async (a) => {
       writeSettings({ mode: a.mode });
       return { mode: a.mode, ...(process.env.HACKATHON_OPS_MODE ? { note: `HACKATHON_OPS_MODE=${process.env.HACKATHON_OPS_MODE} is set and wins over config.json.` } : {}) };
@@ -36,13 +36,13 @@ export function registerSetup(r: Registry) {
   r.op(
     "event_init",
     {
-      description: "Creates events/<event_id>/event.yaml from the example, or checks the existing one.",
+      description: "Creates events/<event_id>/event.yaml from the example.",
       input: {
         event_id: eventArg,
-        org: z.string().min(1).describe("GitHub organization created for this event."),
-        roster_source: z.enum(["local", "google_sheets"]).optional().describe("Participant list: CSV files on this computer, or a Google Sheet (read-only)."),
-        spreadsheet: z.string().optional().describe("Google Sheet link, for google_sheets."),
-        overwrite: z.boolean().optional().describe("Replace an existing event.yaml with the example."),
+        org: z.string().min(1).describe("The event's GitHub org."),
+        roster_source: z.enum(["local", "google_sheets"]).optional(),
+        spreadsheet: z.string().optional().describe("Sheet link, for google_sheets."),
+        overwrite: z.boolean().optional(),
       },
       annotations: LOCAL_WRITE,
     },
@@ -53,7 +53,7 @@ export function registerSetup(r: Registry) {
     "roster_source_set",
     {
       description: "Roster in local CSV files or a Google Sheet.",
-      input: { event: eventArg, source: z.enum(["local", "google_sheets"]), spreadsheet: z.string().optional().describe("Google Sheet link, for google_sheets.") },
+      input: { event: eventArg, source: z.enum(["local", "google_sheets"]), spreadsheet: z.string().optional().describe("Sheet link, for google_sheets.") },
       annotations: LOCAL_WRITE,
     },
     async (a) => {
@@ -64,23 +64,6 @@ export function registerSetup(r: Registry) {
     },
   );
 
-  r.op(
-    "org_check",
-    {
-      description: "Org permissions, 2FA, GitHub App permissions, roster access, templates.",
-      input: { event: eventArg },
-      annotations: READ,
-    },
-    async (a) => orgCheck(await ctxFor(a.event)),
-  );
-
-  r.op(
-    "roster_sources",
-    {
-      description: "Roster sheet tabs, columns, gaps, and whom to share it with.",
-      input: { event: eventArg },
-      annotations: READ,
-    },
-    async (a) => rosterSources(await ctxFor(a.event, false)),
-  );
+  r.read("org_check", "Org settings, 2FA, App permissions, roster access, templates.", READ, orgCheck);
+  r.read("roster_sources", "Roster tabs and columns, gaps, whom to share with.", READ, rosterSources, false);
 }

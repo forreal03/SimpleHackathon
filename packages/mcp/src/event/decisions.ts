@@ -2,7 +2,7 @@
 // that writes event.yaml and the applied revision. Teams and staff are checked and shown but wait for the event
 // sheet (M3). The plan and the audit log keep the source file's name, its kind, each locator and a hash of each
 // quote, never the document or the quotes themselves.
-import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import {
   applyDecisions,
@@ -18,7 +18,7 @@ import {
   type ResolvedConfig,
 } from "@simple-hackathon/core";
 import { homeDir } from "../config/load.js";
-import { maskEmail, sha256, untrusted, UserError } from "../lib/util.js";
+import { maskEmail, sha256, untrusted, UserError, writeAtomic } from "../lib/util.js";
 import { unknownOp, type Change, type PlanKind } from "../plans/engine.js";
 import { V010_NOTE } from "./get.js";
 import { eventPlan, notShippedTurnedOn, readApplied, type EventCtx } from "./plan.js";
@@ -83,12 +83,6 @@ export function decisionsInput(dir: string, patch: DecisionPatch, cfg: ResolvedC
     unresolved: patch.unresolved.map((u) => ({ topic: untrusted(u.topic, 200), ...(u.note ? { note: untrusted(u.note, 500) } : {}) })),
     ...(patch.skipped ? { skipped: { count: patch.skipped.count, examples: patch.skipped.examples.map((e) => untrusted(e, 100)) } } : {}),
   };
-}
-
-/** event.yaml through a temp file and rename, so a reader never sees half a file. */
-function writeText(file: string, text: string) {
-  writeFileSync(`${file}.tmp`, text);
-  renameSync(`${file}.tmp`, file);
 }
 
 type Op = "write_event_yaml" | "write_revision";
@@ -168,7 +162,7 @@ export const decisionsPlan: PlanKind<DecisionsInput, Op, EventCtx> = {
         if (sha256(text) !== base_sha) throw new UserError("event.yaml changed while the plan was being applied. Nothing was written; make a new plan.");
         const next = editYaml(text, edits);
         if (sha256(next) !== target_sha) throw new UserError("The edits did not give the planned event.yaml. Nothing was written; make a new plan.");
-        writeText(file, next);
+        writeAtomic(file, next);
         scratch.set("event.yaml", true);
         return `wrote ${edits.length} decision(s) into event.yaml`;
       }

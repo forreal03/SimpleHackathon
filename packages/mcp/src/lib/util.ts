@@ -1,4 +1,6 @@
 import { createHash, createSign, randomBytes, randomInt } from "node:crypto";
+import { renameSync, writeFileSync } from "node:fs";
+import { canonical } from "@simple-hackathon/core";
 
 export const sleep = (ms: number) =>
   ms > 0 ? new Promise<void>((resolve) => setTimeout(resolve, ms)) : Promise.resolve();
@@ -34,10 +36,6 @@ export function normLogin(value: unknown): string | null {
   return LOGIN_RE.test(s) ? s : null;
 }
 
-export function isValidLogin(login: string): boolean {
-  return LOGIN_RE.test(login);
-}
-
 /** "Team 1" / "1" / "01" -> "01" with pad 2. Non-numeric values are kept as-is (trimmed). */
 export function normTeamNo(value: unknown, pad: number): string {
   const s = String(value ?? "").trim();
@@ -64,18 +62,9 @@ export function patternToRegExp(pattern: string): RegExp {
   return new RegExp(`^${body}$`, "i");
 }
 
-/** JSON.stringify with sorted keys, so equal objects hash equally. */
-export function stableStringify(value: unknown): string {
-  if (value === null || typeof value !== "object") return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
-  const entries = Object.entries(value as Record<string, unknown>)
-    .filter(([, v]) => v !== undefined)
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableStringify(v)}`).join(",")}}`;
-}
-
+/** sha256 of core's canonical JSON (sorted keys, undefined left out), so equal objects hash equally. */
 export function sha256(value: unknown): string {
-  return createHash("sha256").update(stableStringify(value)).digest("hex");
+  return createHash("sha256").update(canonical(value)).digest("hex");
 }
 
 /** A JWT signed with RS256 (GitHub App auth, Google service accounts). */
@@ -83,6 +72,12 @@ export function signJwt(claims: Record<string, unknown>, pem: string): string {
   const part = (v: unknown) => Buffer.from(JSON.stringify(v)).toString("base64url");
   const unsigned = `${part({ alg: "RS256", typ: "JWT" })}.${part(claims)}`;
   return `${unsigned}.${createSign("RSA-SHA256").update(unsigned).sign(pem, "base64url")}`;
+}
+
+/** Writes through a temp file and rename, so a reader never sees half a file. */
+export function writeAtomic(file: string, text: string, mode?: number) {
+  writeFileSync(`${file}.tmp`, text, mode === undefined ? undefined : { mode });
+  renameSync(`${file}.tmp`, file);
 }
 
 export function newId(prefix: string): string {

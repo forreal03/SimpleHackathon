@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appCredentials } from "../setup/settings.js";
 import { UserError, signJwt, sleep } from "../lib/util.js";
-import { isStatus, type AppInfo, type CommitInfo, type GhApi, type Installation, type Invitation, type OrgInfo, type OrgSettingsPatch, type Principal, type ActivityEvent, type RepoInfo, type RepoPermission, type TeamInfo } from "./api.js";
+import { isStatus, type AppInfo, type CommitInfo, type Installation, type Invitation, type OrgInfo, type OrgSettingsPatch, type Principal, type ActivityEvent, type RepoInfo, type RepoPermission, type TeamInfo } from "./api.js";
 
 const API = "https://api.github.com";
 const WRITE_GAP_MS = 1000;
@@ -205,6 +205,10 @@ export function normalizeRole(role: string | null | undefined): string | null {
   return r === "read" ? "pull" : r === "write" ? "push" : r;
 }
 
+/** The named fields of GitHub's JSON, nothing else (a missing one is `missing`). */
+const pick = (d: Json, keys: readonly string[], missing?: null): Json => Object.fromEntries(keys.map((k) => [k, d[k] ?? missing]));
+const ORG_SETTINGS = ["default_repository_permission", "members_can_create_repositories", "members_can_create_public_repositories", "two_factor_requirement_enabled", "members_can_fork_private_repositories"];
+
 const repoInfo = (d: Json): RepoInfo => ({
   name: d.name,
   full_name: d.full_name,
@@ -215,7 +219,7 @@ const repoInfo = (d: Json): RepoInfo => ({
   default_branch: d.default_branch ?? "main",
 });
 
-export class FetchGh implements GhApi {
+export class FetchGh {
   constructor(
     private readonly http: GhHttp,
     readonly org: string,
@@ -243,33 +247,34 @@ export class FetchGh implements GhApi {
       throw err;
     }
   }
+  /** The first `max` items of a repo list; an empty or missing repo (404, 409) has none. */
+  private async upTo(path: string, query: Query, max: number): Promise<Json[]> {
+    try {
+      return await this.http.list(path, query, undefined, max);
+    } catch (err) {
+      if (!isStatus(err, 404, 409)) throw err;
+      return [];
+    }
+  }
   private logins(path: string, query: Query = {}) {
     return this.http.list(path, query).then((users) => users.map((u) => String(u.login)));
   }
 
   async getOrg(): Promise<OrgInfo> {
     const d = await this.get(this.o);
-    const pick = (k: string) => d[k] ?? null;
-    return {
-      id: d.id,
-      login: d.login,
-      default_repository_permission: pick("default_repository_permission"),
-      members_can_create_repositories: pick("members_can_create_repositories"),
-      members_can_create_public_repositories: pick("members_can_create_public_repositories"),
-      two_factor_requirement_enabled: pick("two_factor_requirement_enabled"),
-      members_can_fork_private_repositories: pick("members_can_fork_private_repositories"),
-      plan: d.plan?.name ?? null,
-    };
+    return { id: d.id, login: d.login, ...pick(d, ORG_SETTINGS, null), plan: d.plan?.name ?? null };
   }
   async updateOrg(patch: OrgSettingsPatch) {
     await this.send("PATCH", this.o, patch);
   }
+  /** Logins without 2FA (owner-only filter on GitHub). */
   listMembersWithout2fa() {
     return this.logins(`${this.o}/members`, { filter: "2fa_disabled" });
   }
   listOutsideCollaboratorsWithout2fa() {
     return this.logins(`${this.o}/outside_collaborators`, { filter: "2fa_disabled" });
   }
+  /** Permissions granted to this server's own GitHub App installation (null in token mode). */
   async ownInstallationPermissions() {
     return this.installPerms;
   }
@@ -303,6 +308,7 @@ export class FetchGh implements GhApi {
       return existing;
     }
   }
+  /** Adds, or changes the role of an existing member (PUT is idempotent). */
   async addTeamMember(slug: string, login: string, role: "member" | "maintainer" = "member") {
     await this.send("PUT", `${this.o}/teams/${enc(slug)}/memberships/${enc(login)}`, { role });
   }
@@ -328,17 +334,10 @@ export class FetchGh implements GhApi {
   async updateRepoInvitation(repo: string, id: number, permission: "read" | "triage" | "write" | "maintain" | "admin") {
     await this.send("PATCH", `${this.r(repo)}/invitations/${id}`, { permissions: permission });
   }
+  /** Server-side push/merge/force-push log (cannot be faked like commit dates). */
   async listRepoActivity(repo: string, max: number): Promise<ActivityEvent[]> {
-    const out: ActivityEvent[] = [];
-    try {
-      for await (const a of this.http.pages(`${this.r(repo)}/activity`)) {
-        if (out.length >= max) break;
-        out.push({ type: a.activity_type, timestamp: a.timestamp, actor: a.actor?.login ?? null, ref: a.ref });
-      }
-    } catch (err) {
-      if (!isStatus(err, 404, 409)) throw err;
-    }
-    return out;
+    const items = await this.upTo(`${this.r(repo)}/activity`, {}, max);
+    return items.map((a) => ({ type: a.activity_type, timestamp: a.timestamp, actor: a.actor?.login ?? null, ref: a.ref }));
   }
   getRepo(name: string) {
     return this.nullOn404(async () => repoInfo(await this.get(this.r(name))));
@@ -357,6 +356,7 @@ export class FetchGh implements GhApi {
   async updateRepo(name: string, patch: { archived?: boolean; visibility?: "public" | "private" }) {
     await this.send("PATCH", this.r(name), patch);
   }
+  /** Team's role on the repo, or null when the team has no access. */
   getTeamRepoPermission(slug: string, repo: string) {
     return this.nullOn404(async () => {
       const d = await this.get(`${this.o}/teams/${enc(slug)}/repos/${enc(this.org)}/${enc(repo)}`, { accept: "application/vnd.github.v3.repository+json" });
@@ -368,7 +368,8 @@ export class FetchGh implements GhApi {
   async setTeamRepoPermission(slug: string, repo: string, permission: RepoPermission) {
     await this.send("PUT", `${this.o}/teams/${enc(slug)}/repos/${enc(this.org)}/${enc(repo)}`, { permission });
   }
-  async getUserRepoPermission(repo: string, login: string) {
+  /** User's role on the repo ("none" when no access), or null when the user does not exist. */
+  async getUserRepoPermission(repo: string, login: string): Promise<string | null> {
     const d = await this.nullOn404(() => this.get(`${this.r(repo)}/collaborators/${enc(login)}/permission`));
     return d && normalizeRole(d.role_name ?? d.permission);
   }
@@ -387,7 +388,7 @@ export class FetchGh implements GhApi {
   async deleteRepoInvitation(repo: string, id: number) {
     await this.send("DELETE", `${this.r(repo)}/invitations/${id}`);
   }
-  async listRulesets(repo: string) {
+  async listRulesets(repo: string): Promise<{ id: number; name: string }[]> {
     return ((await this.get(`${this.r(repo)}/rulesets`, { query: { per_page: 100 } })) as Json[]).map((r) => ({ id: r.id, name: r.name }));
   }
   async createRuleset(repo: string, body: Record<string, unknown>) {
@@ -406,17 +407,10 @@ export class FetchGh implements GhApi {
   async createRef(repo: string, ref: string, sha: string) {
     await this.send("POST", `${this.r(repo)}/git/refs`, { ref: `refs/${ref}`, sha });
   }
+  /** Branch names, up to max; truncated when the repo has more. */
   async listBranches(repo: string, max: number) {
-    const names: string[] = [];
-    try {
-      for await (const b of this.http.pages(`${this.r(repo)}/branches`)) {
-        if (names.length >= max) return { names, truncated: true };
-        names.push(b.name);
-      }
-    } catch (err) {
-      if (!isStatus(err, 404, 409)) throw err;
-    }
-    return { names, truncated: false };
+    const names = (await this.upTo(`${this.r(repo)}/branches`, {}, max + 1)).map((b) => String(b.name));
+    return { names: names.slice(0, max), truncated: names.length > max };
   }
   async getTree(repo: string, ref: string) {
     const d = await this.nullOn404(() => this.get(`${this.r(repo)}/git/trees/${enc(ref)}`, { query: { recursive: "1" } }), [409]);
@@ -430,36 +424,18 @@ export class FetchGh implements GhApi {
     });
   }
   async listCommits(repo: string, ref: string, max: number): Promise<CommitInfo[]> {
-    const out: CommitInfo[] = [];
-    try {
-      for await (const c of this.http.pages(`${this.r(repo)}/commits`, { sha: ref })) {
-        if (out.length >= max) break;
-        out.push({
-          sha: c.sha,
-          date: c.commit.author?.date ?? c.commit.committer?.date ?? "",
-          author_login: c.author?.login ?? null,
-          author_key: c.author?.login ?? emailKey(c.commit.author?.email ?? c.sha),
-          parents: c.parents.length,
-        });
-      }
-    } catch (err) {
-      if (!isStatus(err, 404, 409)) throw err;
-    }
-    return out;
+    return (await this.upTo(`${this.r(repo)}/commits`, { sha: ref }, max)).map((c) => ({
+      sha: c.sha,
+      date: c.commit.author?.date ?? c.commit.committer?.date ?? "",
+      author_login: c.author?.login ?? null,
+      author_key: c.author?.login ?? emailKey(c.commit.author?.email ?? c.sha),
+      parents: c.parents.length,
+    }));
   }
 
   async listInstallations(): Promise<Installation[]> {
-    return (await this.http.list(`${this.o}/installations`, {}, "installations")).map((i) => ({
-      id: i.id,
-      app_slug: i.app_slug,
-      app_id: i.app_id,
-      repository_selection: i.repository_selection,
-      permissions: i.permissions,
-      events: i.events,
-      created_at: i.created_at,
-      updated_at: i.updated_at,
-      suspended_at: i.suspended_at ?? null,
-    }));
+    const keys = ["id", "app_slug", "app_id", "repository_selection", "permissions", "events", "created_at", "updated_at"];
+    return (await this.http.list(`${this.o}/installations`, {}, "installations")).map((i) => ({ ...pick(i, keys), suspended_at: i.suspended_at ?? null }));
   }
   getApp(slug: string): Promise<AppInfo | null> {
     return this.nullOn404(async () => {

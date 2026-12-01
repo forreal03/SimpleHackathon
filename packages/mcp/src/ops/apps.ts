@@ -1,5 +1,5 @@
 import type { Installation } from "../github/api.js";
-import { evaluateApp, expandedPermissions, TIER_ORDER, type Tier } from "../apps/policy.js";
+import { evaluateApp, expandedPermissions, isSelf, TIER_ORDER, type Tier } from "../apps/policy.js";
 import { parseInstallRequestEmail, verifyInstallRequest, type RawEmail } from "../apps/mail.js";
 import { loadRoster, display, type Roster } from "../roster/roster.js";
 import { untrusted, UserError } from "../lib/util.js";
@@ -7,8 +7,6 @@ import type { Ctx } from "../plans/engine.js";
 
 const settingsUrl = (ctx: Ctx) => `https://github.com/organizations/${ctx.ev.cfg.github.org}/settings/installations`;
 
-/** This server's own GitHub App needs every repo, so it is exempt from the app policy. */
-const isSelf = (i: Installation) => !!process.env.GITHUB_APP_ID && String(i.app_id) === process.env.GITHUB_APP_ID;
 
 async function tryRoster(ctx: Ctx): Promise<Roster | null> {
   try {
@@ -163,14 +161,7 @@ export async function ingestRequests(ctx: Ctx, emails: RawEmail[]) {
       continue;
     }
     accepted.push(parsed.request);
-    ctx.db.upsertRequest({
-      request_id: parsed.request.request_id,
-      app_slug: parsed.request.app_slug,
-      app_name: parsed.request.app_name,
-      requester: parsed.request.requester,
-      review_url: parsed.request.review_url,
-      received_at: parsed.request.received_at,
-    });
+    ctx.db.upsertRequest(parsed.request);
   }
 
   const installations = await ctx.gh.listInstallations();

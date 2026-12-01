@@ -209,8 +209,15 @@ describe("the server's tools", () => {
     expect(instructions.length).toBeLessThanOrEqual(4096);
     const { tools } = await client.listTools();
     expect(tools.length).toBeLessThanOrEqual(20);
-    // MCP-7: the descriptions a client loads up front stay within 4,096 characters together.
-    expect(tools.reduce((n, t) => n + (t.description ?? "").length, 0)).toBeLessThanOrEqual(4096);
+    // MCP-7: what a client loads up front to pick a tool, the tool descriptions and every argument description in
+    // the input schemas, stays within 4,096 characters together and 800 per tool (details: hackathon://guide/tools).
+    const argText = (schema: unknown): number => {
+      if (!schema || typeof schema !== "object") return 0;
+      return Object.entries(schema).reduce((n, [k, v]) => n + (k === "description" && typeof v === "string" ? v.length : argText(v)), 0);
+    };
+    const loaded = tools.map((t) => ({ name: t.name, chars: (t.description ?? "").length + argText(t.inputSchema) }));
+    expect(loaded.reduce((n, t) => n + t.chars, 0)).toBeLessThanOrEqual(4096);
+    for (const t of loaded) expect(t.chars, t.name).toBeLessThanOrEqual(800);
     for (const { tool } of Object.values(OLD_TOOL_NAMES)) expect(tools.map((t) => t.name)).toContain(tool);
   });
 });

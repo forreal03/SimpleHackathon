@@ -19,11 +19,20 @@ describe("resources", () => {
     return JSON.parse((res.contents[0] as { text: string }).text);
   };
 
-  it("lists the three fixed resources and one current config per event", async () => {
+  it("lists the four fixed resources and one current config per event", async () => {
     const { resources } = await conn.client.listResources();
-    expect(resources.map((r) => r.uri).sort()).toEqual(["hackathon://config/current/example-2027", "hackathon://formula/reference", "hackathon://schema/decision-patch", "hackathon://schema/event"]);
+    expect(resources.map((r) => r.uri).sort()).toEqual(["hackathon://config/current/example-2027", "hackathon://formula/reference", "hackathon://guide/tools", "hackathon://schema/decision-patch", "hackathon://schema/event"]);
     const { resourceTemplates } = await conn.client.listResourceTemplates();
     expect(resourceTemplates.map((t) => t.uriTemplate)).toEqual(["hackathon://config/current/{event}"]);
+  });
+
+  it("serves the tool guide with a section for every tool (MCP-7 keeps the descriptions short)", async () => {
+    const res = await conn.client.readResource({ uri: "hackathon://guide/tools" });
+    const guide = (res.contents[0] as { text: string; mimeType?: string });
+    expect(guide.mimeType).toBe("text/markdown");
+    const { tools } = await conn.client.listTools();
+    for (const t of tools) expect(guide.text, t.name).toContain(`## ${t.name}\n`);
+    expect(conn.client.getInstructions()).toContain("hackathon://guide/tools");
   });
 
   it("serves the layer JSON Schema and the formula reference", async () => {

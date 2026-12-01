@@ -2,6 +2,7 @@ import type { Principal, RepoPermission } from "../github/api.js";
 import type { SnapshotRow } from "../state/db.js";
 import { deadlineOf, discoverRepos } from "../repos/discover.js";
 import { untrusted, UserError } from "../lib/util.js";
+import { isSelf, LOCK_BYPASS, writesAfterLock } from "../apps/policy.js";
 import { type Change, type Ctx, type PlanKind, unknownOp } from "./engine.js";
 import { rank, sortChanges } from "./common.js";
 
@@ -123,11 +124,9 @@ export const freezePlan: PlanKind<FreezeInput, FreezeOp> = {
       }
       if (!input.archive) {
         try {
-          const selfId = process.env.GITHUB_APP_ID;
           const writers = (await gh.listInstallations())
-            .filter((i) => !(selfId && String(i.app_id) === selfId))
-            .filter((i) => ["contents", "administration", "workflows"].some((k) => i.permissions[k] === "write" || i.permissions[k] === "admin"))
-            .map((i) => `${i.app_slug} (${Object.entries(i.permissions).filter(([k, v]) => ["contents", "administration", "workflows"].includes(k) && v !== "read").map(([k, v]) => `${k}:${v}`).join(", ")})`);
+            .filter((i) => !isSelf(i) && writesAfterLock(i.permissions).length > 0)
+            .map((i) => `${i.app_slug} (${Object.entries(i.permissions).filter(([k, v]) => LOCK_BYPASS.includes(k) && v !== "read").map(([k, v]) => `${k}:${v}`).join(", ")})`);
           if (writers.length) {
             warnings.push(
               `Installed apps can still write after this lock: ${writers.join("; ")}. Only archiving (archive=true) stops them; ` +

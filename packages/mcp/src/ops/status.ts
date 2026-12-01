@@ -5,8 +5,10 @@ import { mapLimit, rank } from "../plans/common.js";
 import { deadlineOf, discoverRepos, teamNameRegex, trackOfTeam } from "../repos/discover.js";
 import { submissionTag } from "../plans/freeze.js";
 import { listApps } from "./apps.js";
+import { writesAfterLock } from "../apps/policy.js";
 import { errorMessage } from "../github/api.js";
-import { maskEmail, normTeamNo, untrusted } from "../lib/util.js";
+import { fill, maskEmail, normTeamNo, untrusted } from "../lib/util.js";
+import { STATUS_TEXT } from "../text.js";
 import { renderStatusHtml } from "./status-html.js";
 
 export type IssueKind =
@@ -58,30 +60,6 @@ export interface NextStep {
   apps?: string[];
 }
 
-export interface TeamStatus {
-  team_no: string;
-  track: string | null;
-  deadline: string | null;
-  team: string | null;
-  members: string[];
-  maintainers: string[];
-  repo: string | null;
-  repo_url: string | null;
-  visibility: string | null;
-  archived: boolean;
-  /** The team's permission on its repo (pull once frozen). */
-  team_permission: string | null;
-  /** Direct repo permission of each maintainer (the leader's own access). */
-  leader_access: { login: string; permission: string }[];
-  /** True when every team and direct collaborator (org owners aside) is down to read, or the repo is archived. */
-  locked: boolean;
-  last_push_at: string | null;
-  submission_tag: boolean;
-  /** Issue kinds on this team; empty means nothing to look at. */
-  issues: IssueKind[];
-}
-
-const WRITE_KEYS = ["contents", "administration", "workflows"];
 const SOON_MS = 3 * 3600_000;
 
 /**
@@ -115,12 +93,16 @@ export async function statusReport(ctx: Ctx, input: { html?: boolean } = {}) {
   const teamNos = [...new Set([...teamByNo.keys(), ...repoByNo.keys()])].sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
 
   const issues: StatusIssue[] = [];
-  const add = (i: Omit<StatusIssue, "logins" | "repo"> & Partial<Pick<StatusIssue, "logins" | "repo">>) => issues.push({ logins: [], repo: null, ...i });
+  // The words are STATUS_TEXT in text.ts; the key order of an issue stays logins, repo, kind, team_no, ..., message, why, fix.
+  const add = (kind: IssueKind, at: Pick<StatusIssue, "team_no"> & Partial<Pick<StatusIssue, "repo" | "logins" | "permission" | "teams">>, vars: Record<string, string | number>) => {
+    const text = STATUS_TEXT[kind]!;
+    issues.push({ logins: [], repo: null, kind, ...at, message: fill(text.message, vars), why: fill(text.why, vars), fix: fill(text.fix, vars) });
+  };
   const tag = submissionTag(ctx);
   const leaderPerm = cfg.repo.leader_permission;
   const wantMaintainer = cfg.github.leader_team_role === "maintainer";
 
-  const rows: TeamStatus[] = await mapLimit(teamNos, 4, async (teamNo) => {
+  const rows = await mapLimit(teamNos, 4, async (teamNo) => {
     const team = teamByNo.get(teamNo) ?? null;
     const found = repoByNo.get(teamNo) ?? null;
     const track = found?.track ?? trackOfTeam(cfg, teamNo);
@@ -153,79 +135,19 @@ export async function statusReport(ctx: Ctx, input: { html?: boolean } = {}) {
     const label = team ? untrusted(team.name, 60) : `team ${teamNo}`;
     const repoName = found?.name ?? null;
     const before = issues.length;
-    if (!team) {
-      add({
-        kind: "repo_without_team",
-        team_no: teamNo,
-        repo: repoName,
-        message: `${repoName} has no GitHub Team named like "${cfg.github.team_name}".`,
-        why: "Nobody gets team access to this repo, so its members cannot push.",
-        fix: "Check the team name on GitHub, or run teams_plan to create it, then repos_plan.",
-      });
-    }
-    if (!found) {
-      add({
-        kind: "team_without_repo",
-        team_no: teamNo,
-        message: `${label} has no repo named like "${cfg.repo.name_pattern}".`,
-        why: "The team has nowhere to push, and freeze/visibility cannot find its work.",
-        fix: "Run repos_plan to create it, or rename the repo to match repo.name_pattern.",
-      });
-    }
-    if (team && members.length === 0) {
-      add({
-        kind: "empty_team",
-        team_no: teamNo,
-        repo: repoName,
-        message: `${label} has no members.`,
-        why: "Nobody can work on the repo yet.",
-        fix: "Check pending invitations (people join the team once they accept), or run teams_plan.",
-      });
-    }
-    if (team && members.length > 0 && wantMaintainer && maintainers.length === 0) {
-      add({
-        kind: "no_maintainer",
-        team_no: teamNo,
-        repo: repoName,
-        message: `${label} has no maintainer: no leader is set on GitHub.`,
-        why: "The leader cannot manage the team or the repo settings. Common when the leader joined through an email invitation: GitHub does not say which account accepted it.",
-        fix: `Find the leader's username, add it to the sheet and run teams_plan and repos_plan; or make them team maintainer and give them ${leaderPerm} on ${repoName ?? "the repo"}.`,
-      });
-    }
+    const v = { label, repo: repoName ?? "", repo_or: repoName ?? "the repo", leader_perm: leaderPerm, team_perm: teamPermission ?? "access" };
+    if (!team) add("repo_without_team", { team_no: teamNo, repo: repoName }, { ...v, team_name: cfg.github.team_name });
+    if (!found) add("team_without_repo", { team_no: teamNo }, { ...v, name_pattern: cfg.repo.name_pattern });
+    if (team && members.length === 0) add("empty_team", { team_no: teamNo, repo: repoName }, v);
+    if (team && members.length > 0 && wantMaintainer && maintainers.length === 0) add("no_maintainer", { team_no: teamNo, repo: repoName }, v);
     if (maintainers.length > 1) {
-      add({
-        kind: "several_maintainers",
-        team_no: teamNo,
-        repo: repoName,
-        logins: maintainers,
-        message: `${label} has ${maintainers.length} maintainers: ${maintainers.map((m) => "@" + m).join(", ")}.`,
-        why: "Everyone who is maintainer can add or remove team members, not only the leader.",
-        fix: "Keep the leader as maintainer and make the others regular members (teams_plan follows the sheet).",
-      });
+      add("several_maintainers", { team_no: teamNo, repo: repoName, logins: maintainers }, { ...v, count: maintainers.length, at_list: maintainers.map((m) => "@" + m).join(", ") });
     }
-    if (found && team && !teamPermission) {
-      add({
-        kind: "team_lacks_repo_access",
-        team_no: teamNo,
-        repo: repoName,
-        message: `${label} has no access to ${found.name}.`,
-        why: "Team members cannot push to their own repo.",
-        fix: "Run repos_plan to give the team its permission.",
-      });
-    }
+    if (found && team && !teamPermission) add("team_lacks_repo_access", { team_no: teamNo, repo: repoName }, v);
     if (found && !locked) {
       for (const l of leaderAccess) {
         if (rank(l.permission) < rank(leaderPerm)) {
-          add({
-            kind: "leader_without_repo_access",
-            team_no: teamNo,
-            repo: repoName,
-            logins: [l.login],
-            permission: l.permission,
-            message: `Maintainer @${l.login} of ${label} has ${l.permission} on ${found.name} directly, not ${leaderPerm} like other leaders.`,
-            why: `Without ${leaderPerm} the leader only has the team's ${teamPermission ?? "access"} and cannot change repo settings like other leaders.`,
-            fix: `Give @${l.login} ${leaderPerm} on ${found.name} (repos_plan does it when they are the leader in the sheet), or make them a regular member if they are not the leader.`,
-          });
+          add("leader_without_repo_access", { team_no: teamNo, repo: repoName, logins: [l.login], permission: l.permission }, { ...v, login: l.login, perm: l.permission });
         }
       }
     }
@@ -241,11 +163,14 @@ export async function statusReport(ctx: Ctx, input: { html?: boolean } = {}) {
       repo_url: found?.repo.html_url ?? null,
       visibility: found?.repo.visibility ?? null,
       archived: found?.repo.archived ?? false,
+      // The team's permission on its repo (pull once frozen), and each maintainer's own direct permission.
       team_permission: teamPermission,
       leader_access: leaderAccess,
+      // Every team and direct collaborator (org owners aside) is down to read, or the repo is archived.
       locked,
       last_push_at: lastPush,
       submission_tag: tagged,
+      // Issue kinds on this team; empty means nothing to look at.
       issues: [...new Set(issues.slice(before).map((i) => i.kind))],
     };
   });
@@ -255,15 +180,7 @@ export async function statusReport(ctx: Ctx, input: { html?: boolean } = {}) {
   for (const r of rows) for (const m of r.members) teamsOf.set(m.toLowerCase(), [...(teamsOf.get(m.toLowerCase()) ?? []), r.team_no]);
   for (const [login, nos] of teamsOf) {
     if (nos.length < 2) continue;
-    add({
-      kind: "in_several_teams",
-      team_no: null,
-      logins: [login],
-      teams: nos,
-      message: `@${login} is on teams ${nos.join(", ")}.`,
-      why: "They can read and push to every one of those repos.",
-      fix: "Move them to one team with teams_plan action move_member and fix the sheet.",
-    });
+    add("in_several_teams", { team_no: null, logins: [login], teams: nos }, { login, teams: nos.join(", ") });
     for (const r of rows) if (nos.includes(r.team_no) && !r.issues.includes("in_several_teams")) r.issues.push("in_several_teams");
   }
 
@@ -277,7 +194,7 @@ export async function statusReport(ctx: Ctx, input: { html?: boolean } = {}) {
   const undecided = [...new Set(requests.map((r) => r.app_slug))].filter((slug) => !db.decision(slug));
   const writingApps = (apps ?? [])
     .filter((a): a is Extract<typeof a, { permissions: Record<string, string> }> => "permissions" in a && !a.suspended)
-    .filter((a) => WRITE_KEYS.some((k) => a.permissions[k] === "write" || a.permissions[k] === "admin"))
+    .filter((a) => writesAfterLock(a.permissions).length > 0)
     .map((a) => a.app_slug);
 
   const reviewers = db.reviewers().filter((r) => r.active);
