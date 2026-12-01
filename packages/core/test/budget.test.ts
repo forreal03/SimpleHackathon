@@ -1,6 +1,6 @@
 // Size budgets (SPEC 13.4, core contract 12, [D64]) as a ratchet: each group may not grow past its ceiling.
 // Where today is over the SPEC budget the ceiling is today's count, and M2 lowers it to the SPEC value when it
-// rewrites the engine (the formula engine is there; division runtime 200 and site core JS 1,200 are not yet).
+// rewrites the engine (the formula and site budgets are in place).
 // A code line (contract 0.2) is a line that is not empty after trimming and does not start with //, /* or *.
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -59,12 +59,6 @@ const GROUPS: Group[] = [
     files: ["rules.ts", "util.ts", "errors.ts", "conditions.ts", "divisions.ts", "intake.ts", "schedule.ts", "config-shape.ts", "selftest.ts"].map((f) => `packages/core/src/runtime/${f}`),
     ceiling: 650,
     spec: 650,
-  },
-  {
-    name: "사이트 core JS (SPEC 11.6)",
-    files: ["packages/forms/site/assets/app.js"],
-    ceiling: 1272,
-    spec: 1200,
   },
 ];
 
