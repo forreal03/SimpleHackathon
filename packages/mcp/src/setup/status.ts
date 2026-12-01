@@ -5,7 +5,15 @@ import path from "node:path";
 import { eventIds, homeDir } from "../config/load.js";
 import { loadV2Event } from "../event/source.js";
 import { errorMessage } from "../github/api.js";
-import { appCredentials, modeOf, readSettings } from "./settings.js";
+import { appCredentials, modeOf, readSettings, safeSettings } from "./settings.js";
+import { operatorKey, readBinding } from "../google/binding.js";
+
+/** The event's backend binding without values (SPEC 9.2): where it is, and whether this operator holds a key. */
+function backendOf(id: string, op: string) {
+  const b = readBinding(id);
+  if (!b) return null;
+  return { provisioning_mode: b.provisioning_mode ?? null, web_app_url: !!b.web_app_url, script_id: !!b.script_id, operator_key: operatorKey(id, op)?.from ?? null };
+}
 
 function pemOk(pem: string): boolean {
   try {
@@ -15,7 +23,7 @@ function pemOk(pem: string): boolean {
   }
 }
 
-export function setupStatus() {
+export function setupStatus(op: string) {
   const home = homeDir();
   const next: string[] = [];
   let settings: { file: "present" | "absent" | "invalid"; error?: string; operator?: boolean } = { file: existsSync(path.join(home, "config.json")) ? "present" : "absent" };
@@ -42,13 +50,18 @@ export function setupStatus() {
     try {
       const ev = loadV2Event(id);
       const count = (s: string) => ev.diagnostics.filter((x) => x.severity === s).length;
-      return { id, format: ev.format, errors: count("error"), warnings: count("warning"), github_ops: ev.config?.addons.github_ops?.enabled === true };
+      return { id, format: ev.format, errors: count("error"), warnings: count("warning"), github_ops: ev.config?.addons.github_ops?.enabled === true, backend: backendOf(id, op) };
     } catch (e) {
       return { id, error: errorMessage(e) };
     }
   });
   if (events.length === 0) next.push("Create an event: setup_wizard (action init) with event_id and org.");
   for (const e of events) if ("errors" in e && e.errors && e.errors > 0) next.push(`Fix the ${e.errors} error(s) in events/${e.id}/event.yaml (event_get lists them).`);
+  for (const e of events) {
+    if (!("backend" in e) || !e.backend) continue;
+    if (!e.backend.web_app_url) next.push(`Event ${e.id}: the backend has no web app address yet; finish backend_plan (action create) with plan_apply.`);
+    else if (!e.backend.operator_key) next.push(`Event ${e.id}: run the sheet menu SimpleHackathon › 연결, then setup_wizard action google with event ${e.id} to enter the connection code.`);
+  }
 
   const google = process.env.GOOGLE_APPLICATION_CREDENTIALS;
   return {
@@ -62,6 +75,7 @@ export function setupStatus() {
       token,
       auth: app ? "app" : token ? "token" : null,
     },
+    google: { participant_client_id: !!safeSettings().google?.client_id, next: "google_preflight shows the Google steps; events without backend have backend null." },
     google_roster_credentials: google ? { from: "GOOGLE_APPLICATION_CREDENTIALS", file_exists: existsSync(google) } : null,
     events,
     warnings,

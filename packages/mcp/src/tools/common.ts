@@ -14,9 +14,28 @@ import { safeSettings } from "../setup/settings.js";
 
 export type Annotations = { readOnlyHint: boolean; destructiveHint?: boolean; idempotentHint?: boolean; openWorldHint: boolean };
 
-/** What a call gets besides its arguments: the person's approval prompt, when the client can show one. */
+/** Thrown by an Opener that has no answer yet: the tool returns a URL-mode elicitation and is called again. */
+export class OpenNeeded extends Error {
+  constructor(
+    readonly url: string,
+    readonly prompt: string,
+  ) {
+    super(prompt);
+    this.name = "OpenNeeded";
+  }
+}
+
+/** Opens a local page through the client (URL-mode elicitation, SPEC 9.4); present only when the client supports it. */
+export interface Opener {
+  /** This call carries the answer to an earlier prompt: show the page that is already open, not a new one. */
+  answering: boolean;
+  open(url: string, message: string): Promise<"accepted" | "declined" | "cancelled">;
+}
+
+/** What a call gets besides its arguments: the person's approval prompt and the page opener, when the client has them. */
 export interface CallCtx {
   approver?: Approver;
+  opener?: Opener;
 }
 
 /** One operation, by its 0.2.0 tool name. server.ts groups them into the SPEC 12.4 tools. */

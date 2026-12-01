@@ -1,4 +1,4 @@
-// The tool surface every e2e start must show (SPEC 12.4, MCP-9): 12 tools, or 14 when an event turns on the
+// The tool surface every e2e start must show (SPEC 12.4, MCP-9): 13 tools, or 15 when an event turns on the
 // add-ons integrity_check and apps_review (ADD-6), with the input schemas of tools.expected.json, only plan_apply asking for a person, and the 0.2.0 -> 0.3.0 name table in the instructions.
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -34,7 +34,7 @@ export const ADDON_TOOLS = ["repo_activity", "apps_review_plan"];
 export async function expectSurface(client: Client, addons = false) {
   expect(client.getServerVersion()?.version).toBe(VERSION);
   const surface = await surfaceOf(client);
-  expect(surface).toHaveLength(addons ? 14 : 12);
+  expect(surface).toHaveLength(addons ? 15 : 13);
   const expected = JSON.parse(readFileSync(EXPECTED_FILE, "utf8")) as { name: string }[];
   expect(surface).toEqual(addons ? expected : expected.filter((t) => !ADDON_TOOLS.includes(t.name)));
   expect(surface.filter((t) => t._meta?.["anthropic/requiresUserInteraction"] === true).map((t) => t.name)).toEqual(["plan_apply"]);

@@ -230,7 +230,7 @@ describe("add-on tools (ADD-6)", () => {
       const changed: number[] = [];
       client.setNotificationHandler("notifications/tools/list_changed", async () => void changed.push(Date.now()));
       const names = async () => (await client.listTools()).tools.map((t) => t.name);
-      expect(await names()).toHaveLength(12);
+      expect(await names()).toHaveLength(13);
       expect(await names()).not.toContain("repo_activity");
       await expect(client.callTool({ name: "repo_activity", arguments: { event: "example-2027" } })).rejects.toThrow(/disabled/);
 
@@ -240,7 +240,7 @@ describe("add-on tools (ADD-6)", () => {
       await call("setup_status", {});
       await vi.waitFor(() => expect(changed.length).toBeGreaterThan(0));
       expect(await names()).toEqual(expect.arrayContaining(["repo_activity", "apps_review_plan"]));
-      expect(await names()).toHaveLength(14);
+      expect(await names()).toHaveLength(15);
 
       const heard = changed.length;
       await call("setup_status", {});
@@ -248,7 +248,7 @@ describe("add-on tools (ADD-6)", () => {
       writeFileSync(file, before);
       await call("setup_status", {});
       await vi.waitFor(() => expect(changed.length).toBeGreaterThan(heard));
-      expect(await names()).toHaveLength(12);
+      expect(await names()).toHaveLength(13);
     } finally {
       restore();
       rmSync(home, { recursive: true, force: true });

@@ -1,0 +1,65 @@
+// The Google side for unit tests: the built backend in the Apps Script harness behind the fake web app, with fetch to
+// script.google.com and script.googleusercontent.com sent there (like test/e2e/preload.mjs does for the bundle), and
+// the fake clasp as a ClaspRunner. Test-only; the server has no setting that moves these addresses.
+import { mkdirSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { vi } from "vitest";
+import { ClaspError, classify, excerptOf, type ClaspRunner } from "../src/google/clasp.js";
+// @ts-expect-error: plain .mjs test helpers without type declarations
+import { backend, codeFromDialog } from "../../backend/test/helpers.mjs";
+// @ts-expect-error: plain .mjs test helper without type declarations
+import { startFakeWebapp } from "../../backend/test/fake-webapp.mjs";
+// @ts-expect-error: plain .mjs test helper without type declarations
+import { readState, run, writeState } from "./fake-clasp.mjs";
+
+export const DEPLOYMENT = "AKfycb-test-deployment-0001";
+export const WEB_APP = `https://script.google.com/macros/s/${DEPLOYMENT}/exec`;
+
+/** A Gas-like object; `files` swaps the code it runs (what the fake clasp pushed). */
+export interface Gas {
+  get(params: object): unknown;
+  postText(body: string, type: string): unknown;
+  run(fn: string): unknown;
+  post(body: object): { json: Record<string, unknown> };
+  ui: { dialogs: { html: string }[] };
+}
+
+/** Starts the fake web app over `gas` (any deployment id) and routes Google's hosts to it until close(). */
+export async function fakeWebApp(gas: Gas = backend()) {
+  const web = await startFakeWebapp(gas, { deployment: null, echo: "https://script.googleusercontent.com" });
+  const real = globalThis.fetch;
+  vi.stubGlobal("fetch", (input: string | URL | Request, init?: RequestInit) => {
+    const u = new URL(input instanceof Request ? input.url : String(input));
+    if (u.hostname === "script.google.com" || u.hostname === "script.googleusercontent.com") return real(`${web.base}${u.pathname}${u.search}`, init);
+    return real(input, init);
+  });
+  return {
+    gas,
+    web: web as { base: string; setState(s: "ok" | "unauthorized" | "login"): void; requests: { method: string; path: string; body: string }[] },
+    /** Runs the sheet menu 연결 and returns the code its dialog shows. */
+    menuCode: () => {
+      gas.run("menuConnect");
+      return codeFromDialog(gas) as string;
+    },
+    close: async () => {
+      vi.unstubAllGlobals();
+      await web.close();
+    },
+  };
+}
+
+/** A fake clasp in a temp folder, as a ClaspRunner (what runClasp does through npx), and its state. */
+export function fakeClasp(fail: string | null = null) {
+  const home = mkdtempSync(path.join(tmpdir(), "fake-clasp-"));
+  mkdirSync(home, { recursive: true });
+  writeState(home, { ...readState(home), fail });
+  const calls: string[][] = [];
+  const runner: ClaspRunner = async (args, { cwd }) => {
+    calls.push(args);
+    const out = run(args, { home, cwd }) as { code: number; stdout: string; stderr: string };
+    if (out.code !== 0) throw new ClaspError(classify(out.stderr), excerptOf(out.stderr));
+    return out.stdout;
+  };
+  return { home, runner, calls, state: () => readState(home), setFail: (f: string | null) => writeState(home, { ...readState(home), fail: f }) };
+}

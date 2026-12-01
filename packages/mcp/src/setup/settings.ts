@@ -13,6 +13,8 @@ const SettingsSchema = z.looseObject({
   mode: z.enum(["guided", "developer"]).optional(),
   operator: z.string().max(80).optional(),
   github: z.looseObject({ app_id: z.string().regex(/^\d+$/).optional(), slug: z.string().optional(), client_id: z.string().optional() }).optional(),
+  /** The participant sign-in OAuth client id (public, SPEC 9.2); events copy it into site.google_client_id. */
+  google: z.looseObject({ client_id: z.string().optional() }).optional(),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 export type Mode = "guided" | "developer";
@@ -64,48 +66,65 @@ export const KEY_NAME = "GITHUB_APP_PRIVATE_KEY";
 const secretsFile = () => path.join(homeDir(), "secrets.env");
 const run = (cmd: string, args: string[], input?: string) => execFileSync(cmd, args, { encoding: "utf8", timeout: 10_000, stdio: ["pipe", "pipe", "ignore"], ...(input !== undefined ? { input } : {}) });
 
-/** The keychain account names the work folder (hashed: no spaces), so two work folders keep two keys. */
-const account = () => `${KEY_NAME}-${createHash("sha256").update(homeDir()).digest("hex").slice(0, 12)}`;
+/**
+ * The keychain account for a secret: its name and the work folder (hashed: no spaces), so two work folders keep two
+ * keys. Names are letters, digits, `_`, `.` and `-` (an operator key's name holds the event and the operator id).
+ */
+const account = (name: string) => `${name}-${createHash("sha256").update(homeDir()).digest("hex").slice(0, 12)}`;
+const checkName = (name: string) => {
+  if (!/^[A-Za-z0-9_.-]{1,120}$/.test(name)) throw new Error(`bad secret name ${name}`);
+  return name;
+};
 
-function keychainGet(): string | null {
+function keychainGet(name: string): string | null {
   try {
-    if (process.platform === "darwin") return run("security", ["find-generic-password", "-s", SERVICE, "-a", account(), "-w"]).trimEnd() || null;
-    if (process.platform === "linux") return run("secret-tool", ["lookup", "service", SERVICE, "account", account()]).trimEnd() || null;
+    if (process.platform === "darwin") return run("security", ["find-generic-password", "-s", SERVICE, "-a", account(name), "-w"]).trimEnd() || null;
+    if (process.platform === "linux") return run("secret-tool", ["lookup", "service", SERVICE, "account", account(name)]).trimEnd() || null;
   } catch {
     return null;
   }
   return null;
 }
 
-function keychainSet(value: string): boolean {
+function keychainSet(name: string, value: string): boolean {
   if (process.env.HACKATHON_OPS_NO_KEYCHAIN === "1") return false;
   const stored = Buffer.from(value).toString("base64"); // one line, so `security -w` gives it back as written
   try {
-    // `security -i` reads the command from stdin, so the key never shows in the process list.
-    if (process.platform === "darwin") run("security", ["-i"], `add-generic-password -U -s ${SERVICE} -a ${account()} -w ${stored}\n`);
-    else if (process.platform === "linux") run("secret-tool", ["store", "--label", SERVICE, "service", SERVICE, "account", account()], stored);
+    // `security -i` reads the command from stdin, so the secret never shows in the process list.
+    if (process.platform === "darwin") run("security", ["-i"], `add-generic-password -U -s ${SERVICE} -a ${account(name)} -w ${stored}\n`);
+    else if (process.platform === "linux") run("secret-tool", ["store", "--label", SERVICE, "service", SERVICE, "account", account(name)], stored);
     else return false;
-    return keychainGet() === stored;
+    return keychainGet(name) === stored;
   } catch {
     return false;
   }
 }
 
-function fileGet(): string | null {
+function fileGet(name: string): string | null {
   if (!existsSync(secretsFile())) return null;
-  const line = readFileSync(secretsFile(), "utf8").split("\n").find((l) => l.startsWith(`${KEY_NAME}=`));
-  return line ? line.slice(KEY_NAME.length + 1).trim() || null : null;
+  const line = readFileSync(secretsFile(), "utf8").split("\n").find((l) => l.startsWith(`${name}=`));
+  return line ? line.slice(name.length + 1).trim() || null : null;
 }
 
-/** Stores the App's private key: keychain first, else secrets.env with mode 0600. Says where, never what. */
-export function storePrivateKey(pem: string): "keychain" | "secrets.env" {
-  if (keychainSet(pem)) return "keychain";
+/** Stores a secret: keychain first, else secrets.env with mode 0600. Says where, never what. */
+export function storeSecret(name: string, value: string): "keychain" | "secrets.env" {
+  if (keychainSet(checkName(name), value)) return "keychain";
   const file = secretsFile();
-  const keep = existsSync(file) ? readFileSync(file, "utf8").split("\n").filter((l) => l && !l.startsWith(`${KEY_NAME}=`)) : [];
-  writeAtomic(file, [...keep, `${KEY_NAME}=${Buffer.from(pem).toString("base64")}`, ""].join("\n"), 0o600);
+  const keep = existsSync(file) ? readFileSync(file, "utf8").split("\n").filter((l) => l && !l.startsWith(`${name}=`)) : [];
+  writeAtomic(file, [...keep, `${name}=${Buffer.from(value).toString("base64")}`, ""].join("\n"), 0o600);
   chmodSync(file, 0o600);
   return "secrets.env";
 }
+
+/** A stored secret and where it came from: keychain, then secrets.env. */
+export function readSecret(name: string): { value: string; from: "keychain" | "secrets.env" } | null {
+  const kc = keychainGet(checkName(name));
+  if (kc) return { value: Buffer.from(kc, "base64").toString("utf8"), from: "keychain" };
+  const f = fileGet(name);
+  return f ? { value: Buffer.from(f, "base64").toString("utf8"), from: "secrets.env" } : null;
+}
+
+export const storePrivateKey = (pem: string) => storeSecret(KEY_NAME, pem);
 
 /** The App id and private key with where each came from: environment > keychain > secrets.env (SPEC 9.3). */
 export function appCredentials(): { appId: string | null; idFrom: string | null; key: string | null; keyFrom: string | null } {
@@ -118,8 +137,6 @@ export function appCredentials(): { appId: string | null; idFrom: string | null;
     const p = process.env.GITHUB_APP_PRIVATE_KEY_PATH;
     return { appId, idFrom, key: existsSync(p) ? readFileSync(p, "utf8") : null, keyFrom: "env (file)" };
   }
-  const kc = keychainGet();
-  if (kc) return { appId, idFrom, key: Buffer.from(kc, "base64").toString("utf8"), keyFrom: "keychain" };
-  const f = fileGet();
-  return f ? { appId, idFrom, key: Buffer.from(f, "base64").toString("utf8"), keyFrom: "secrets.env" } : { appId, idFrom, key: null, keyFrom: null };
+  const stored = readSecret(KEY_NAME);
+  return stored ? { appId, idFrom, key: stored.value, keyFrom: stored.from } : { appId, idFrom, key: null, keyFrom: null };
 }

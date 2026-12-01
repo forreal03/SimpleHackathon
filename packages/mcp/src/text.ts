@@ -5,9 +5,9 @@
 /** Server instructions (MCP-7: at most 4,096 characters, checked in test/approval.test.ts). */
 export const INSTRUCTIONS = `hackathon-ops manages one GitHub organization per hackathon event, and the v2 event config.
 
-Every tool takes "event" (the folder name under events/), except setup_status and setup_wizard (init: event_id,
-github: org, mode: mode). Start with setup_status; it says what is missing. Secrets (the App's private key) are
-only entered on the local page setup_wizard action github opens, never in the chat.
+Every tool takes "event" (the folder under events/), except setup_status and setup_wizard (init: event_id,
+github: org, mode: mode). Start with setup_status. Secrets (the App's key, backend operator keys) are only
+entered on the local pages setup_wizard opens, never in the chat. Google: google_preflight first.
 Tools with "action" or "section" do one of several jobs; omit it for the default. What each action and
 argument does, with examples: resource hackathon://guide/tools.
 
@@ -17,7 +17,7 @@ event_get shows its v2 conversion (CLI: simple-hackathon migrate).
 
 Typical order: setup_status -> setup_wizard(github) -> setup_wizard -> doctor -> repos_plan(org_settings) -> setup_wizard(roster_source) -> doctor(roster)
 -> teams_plan(roster_sync) until no errors -> participants_plan -> teams_plan -> repos_plan
--> repos_plan(reviewer_set per mentor/judge, then reviewers mode sync) -> apps_review_plan during the event
+-> repos_plan(reviewer_set, then reviewers mode sync) -> apps_review_plan during the event
 -> event_get(schedule) / event_plan(schedule) -> status any time
 -> at a deadline: repos_plan(freeze) -> repo_activity -> repos_plan(visibility)
 -> after judging: repos_plan(freeze, archive), repos_plan(reviewers mode revoke_all), privacy_plan.
@@ -70,6 +70,10 @@ What is set up and what is missing, without values or network. Start here.
   roster_source: local CSV files or google_sheets (spreadsheet = the sheet's link). overwrite replaces event.yaml.
 - github: a local one-time page (15 minutes) that creates or connects the org's GitHub App. The private key goes to
   the OS keychain (or a 0600 secrets.env), never through the chat.
+- google (event): a local one-time page for the participant sign-in OAuth client id (a public value saved in
+  config.json; also put it into site.google_client_id) and the sheet menu's 10-minute connection code, which it
+  exchanges for this operator's backend key (keychain, per event and operator). A Tier 0 backend also gives its
+  web app address there. Clients with URL-mode elicitation open the page themselves (opened: accepted).
 - mode: guided or developer (adds JSON Patch, values, file locations); HACKATHON_OPS_MODE wins. With developer,
   export_to (an absolute path to a new or empty folder) copies the work folder there for git: only profiles/,
   policies/ and events/<id>/event.yaml (and assets/) are tracked; secrets.env is not copied. Then point
@@ -86,6 +90,12 @@ What is set up and what is missing, without values or network. Start here.
 - teams: GitHub teams and pending invitations; team_no filters by name.
 - github: registered mentors and judges.
 - audit: the local audit log, newest first; tool keeps 0.2.0 operation names (e.g. "teams:apply").
+
+## google_preflight
+- event optional. Checks Node, npx, clasp login (without downloading clasp), the Apps Script API and Workspace
+  policy, recommends Tier 1 (clasp) or 0 (template or paste-in), and lists the steps only a person can do with
+  how often, why, links and done (true, false or null = cannot tell). Blocked by policy: admin_request is a
+  letter for the Workspace admin.
 
 ## event_get
 - default: the checked v2 config with weights, full marks, formulas, divisions, timeline, add-ons (0.1.0 files are

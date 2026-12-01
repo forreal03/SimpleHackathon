@@ -8,12 +8,25 @@ import { UserError } from "../lib/util.js";
 import { setupStatus } from "../setup/status.js";
 import { writeSettings } from "../setup/settings.js";
 import { startGithubWizard } from "../setup/wizard.js";
+import { currentPage, type LocalPage } from "../setup/page.js";
+import { startGoogleWizard } from "../google/wizard.js";
+import { googlePreflight } from "../google/preflight.js";
 import { eventInit, orgCheck, rosterSources } from "../ops/read.js";
 import { setRosterSource } from "../ops/rostersource.js";
-import { ctxFor, eventArg, LOCAL_READ, LOCAL_WRITE, READ, type Registry } from "./common.js";
+import { ctxFor, eventArg, LOCAL_READ, LOCAL_WRITE, operator, READ, type CallCtx, type Registry } from "./common.js";
+
+/**
+ * A wizard page, opened through the client when it supports URL-mode elicitation (SPEC 9.4) and given as a link in
+ * any case. A call that answers the client's prompt shows the page already open instead of starting a new one.
+ */
+async function wizardPage(call: CallCtx, key: string, start: () => Promise<LocalPage>, message: string) {
+  const page = (call.opener?.answering ? currentPage(key) : null) ?? (await start());
+  const opened = call.opener ? await call.opener.open(page.url, message) : "link";
+  return { ...page, opened };
+}
 
 export function registerSetup(r: Registry) {
-  r.op("setup_status", { description: "What is set up and what is missing (mode, GitHub App, events). Start here.", input: {}, annotations: LOCAL_READ }, async () => setupStatus());
+  r.op("setup_status", { description: "What is set up and what is missing (mode, GitHub App, events). Start here.", input: {}, annotations: LOCAL_READ }, async () => setupStatus(operator()));
 
   r.op(
     "github_app",
@@ -22,10 +35,33 @@ export function registerSetup(r: Registry) {
       input: { org: z.string().regex(/^[A-Za-z0-9-]{1,39}$/) },
       annotations: LOCAL_WRITE,
     },
-    async (a) => ({
-      ...(await startGithubWizard(a.org)),
-      next: "Give the operator this link to open in their browser. When they are done, run setup_status, install the App on the org if they have not, then doctor.",
+    async (a, call) => ({
+      ...(await wizardPage(call, `github:${a.org}`, () => startGithubWizard(a.org), `${a.org}의 GitHub App을 만들거나 연결하는 이 컴퓨터의 설정 페이지를 엽니다.`)),
+      next: "Unless opened is accepted, give the operator this link to open in their browser. When they are done, run setup_status, install the App on the org if they have not, then doctor.",
     }),
+  );
+
+  r.op(
+    "google_wizard",
+    {
+      description: "Local one-time page: participant sign-in client id, clasp login, and the sheet's connection code; the operator key never enters the chat.",
+      input: { event: eventArg },
+      annotations: LOCAL_WRITE,
+    },
+    async (a, call) => ({
+      ...(await wizardPage(call, `google:${a.event}`, () => startGoogleWizard(a.event, operator()), `${a.event} 대회의 Google 연결(로그인 클라이언트 ID, 연결 코드)을 하는 이 컴퓨터의 설정 페이지를 엽니다.`)),
+      next: "Unless opened is accepted, give the operator this link. When they are done, run setup_status, then doctor section backend.",
+    }),
+  );
+
+  r.op(
+    "google_preflight",
+    {
+      description: "Which Google Tier fits this PC and account (Node, npx, clasp login, API toggle, Workspace policy), and the steps only a person can do.",
+      input: { event: eventArg.optional() },
+      annotations: LOCAL_READ,
+    },
+    async (a) => googlePreflight(a.event),
   );
 
   r.op(

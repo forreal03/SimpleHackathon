@@ -9,7 +9,7 @@ import { loadV2Event } from "./event/source.js";
 import { UserError } from "./lib/util.js";
 import { ApprovalNeeded, type Approval, type Approver } from "./plans/engine.js";
 import { registerResources } from "./event/resources.js";
-import { Registry } from "./tools/common.js";
+import { OpenNeeded, Registry, type Opener } from "./tools/common.js";
 import { INSTRUCTIONS } from "./text.js";
 import { registerSetup } from "./tools/setup.js";
 import { registerStatus } from "./tools/status.js";
@@ -38,13 +38,14 @@ const SURFACE: { name: string; title: string; summary: string; selector?: "actio
   {
     name: "setup_wizard",
     title: "Set up",
-    summary: "Event folder, GitHub App, mode, roster place.",
+    summary: "Event folder, GitHub App, Google connection, mode, roster place.",
     selector: "action",
-    members: [["event_init", "init"], ["github_app", "github"], ["mode_set", "mode"], ["roster_source_set", "roster_source"]],
+    members: [["event_init", "init"], ["github_app", "github"], ["google_wizard", "google"], ["mode_set", "mode"], ["roster_source_set", "roster_source"]],
   },
   { name: "doctor", title: "Check the setup", summary: "Checks the org and App, or the roster sheet.", selector: "section", members: [["org_check"], ["roster_sources", "roster"]] },
   { name: "status", title: "Event status", summary: "Where the event stands, or one section.", selector: "section", members: [["status_report"], ["teams_list", "teams"], ["reviewers_list", "github"], ["audit_query", "audit"]] },
   { name: "event_get", title: "Show the event config", summary: "The v2 config, or the GitHub schedule.", selector: "section", members: [["event_get"], ["schedule_get", "schedule"]] },
+  { name: "google_preflight", title: "Check Google setup", summary: "", members: [["google_preflight"]] },
   { name: "event_plan", title: "Plan a config change", summary: "Plans a config revision, or sets the GitHub schedule.", selector: "action", members: [["event_plan"], ["schedule_set", "schedule"]] },
   { name: "decisions_plan", title: "Plan decisions from a document", summary: "", members: [["decisions_plan"]] },
   { name: "participants_plan", title: "Check participants", summary: "Checks participants' GitHub usernames.", members: [["github_handles_check"]] },
@@ -79,12 +80,12 @@ export function addonsInUse(): Set<string> {
   return on;
 }
 
-/** Operations new in 0.3.0: they had no 0.2.0 tool name. */
-const NEW_IN_030 = new Set(["github_app", "mode_set"]);
+/** Operations new since 0.3.0: they had no 0.2.0 tool name. */
+const NEW_OPS = new Set(["github_app", "mode_set", "google_wizard"]);
 
 /** 0.2.0 tool name → the tool and selector that replace it (SPEC 12.4). Apply tools all became plan_apply. */
 export const OLD_TOOL_NAMES: Record<string, { tool: string; action?: string; section?: string }> = Object.fromEntries([
-  ...SURFACE.flatMap((t) => t.members.filter(([old]) => old !== t.name && !NEW_IN_030.has(old)).map(([old, key]) => [old, { tool: t.name, ...(key && t.selector ? { [t.selector]: key } : {}) }])),
+  ...SURFACE.flatMap((t) => t.members.filter(([old]) => old !== t.name && !NEW_OPS.has(old)).map(([old, key]) => [old, { tool: t.name, ...(key && t.selector ? { [t.selector]: key } : {}) }])),
   ...["org_settings_apply", "teams_apply", "repos_apply", "repos_visibility_apply", "reviewers_apply"].map((old) => [old, { tool: "plan_apply" }]),
 ]);
 
@@ -139,6 +140,29 @@ function approverFor(server: McpServer, ctx: ServerContext): Approver | undefine
   };
 }
 
+/** Whether the client can open a URL for the person (URL-mode elicitation), declared like canElicit. */
+function canOpenUrl(server: McpServer, ctx: ServerContext): boolean {
+  const declared = (ctx.mcpReq.envelope as Record<string, ClientCapabilities | undefined> | undefined)?.[CLIENT_CAPABILITIES_META_KEY] ?? server.server.getClientCapabilities();
+  return !!(declared?.elicitation as { url?: object } | undefined)?.url;
+}
+
+/**
+ * Opens a wizard page through the client (SPEC 9.4). Like the approver, the first call throws OpenNeeded (it becomes
+ * input_required with a URL-mode elicitation) and the call that comes back with the answer reads it, only for that URL.
+ */
+function openerFor(server: McpServer, ctx: ServerContext): Opener | undefined {
+  if (!canOpenUrl(server, ctx)) return undefined;
+  const answer = inputResponse(ctx.mcpReq.inputResponses, "open");
+  return {
+    answering: answer.kind === "elicit",
+    async open(url: string, message: string) {
+      const state = (ctx.mcpReq as { requestState?: () => unknown }).requestState?.();
+      if (answer.kind !== "elicit" || state !== promptMac(url)) throw new OpenNeeded(url, message);
+      return answer.action === "accept" ? "accepted" : answer.action === "decline" ? "declined" : "cancelled";
+    },
+  };
+}
+
 /**
  * Registers the SPEC 12.4 tools. Each call is checked against the chosen operation's own input. After every call the
  * add-on tools are shown or hidden to match the work folder; the SDK then sends notifications/tools/list_changed.
@@ -182,9 +206,11 @@ function registerSurface(server: McpServer, reg: Registry) {
         const stray = Object.keys(args).filter((f) => !Object.hasOwn(member.op.input, f) && args[f] !== undefined);
         if (stray.length) throw new UserError(`${stray.join(", ")} ${stray.length > 1 ? "do" : "does"} not apply to ${member.key ? `${t.selector} ${member.key}` : `${t.name} without ${t.selector}`}.`);
         const approver = approverFor(server, ctx);
-        return text(await member.op.run(z.object(member.op.input).parse(args), approver ? { approver } : {}));
+        const opener = openerFor(server, ctx);
+        return text(await member.op.run(z.object(member.op.input).parse(args), { ...(approver ? { approver } : {}), ...(opener ? { opener } : {}) }));
       } catch (err) {
         if (err instanceof ApprovalNeeded) return askPerson(err.message);
+        if (err instanceof OpenNeeded) return inputRequired({ inputRequests: { open: inputRequired.elicitUrl({ message: err.prompt, url: err.url }) }, requestState: promptMac(err.url) });
         if (!(err instanceof UserError)) console.error(`[simple-hackathon-ops] ${t.name} failed:`, err);
         return failure(err);
       } finally {
