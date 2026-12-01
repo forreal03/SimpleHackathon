@@ -24,6 +24,7 @@ M3(신청 시트 백엔드, 구글 자동 설치, 사이트)를 만드는 중입
 - `event.json`의 `intake.identity`에 `hosted_domains: []`가 생겨 `config_hash`가 바뀝니다. 그래서 0.3.0에서 반영한 대회에 `event_plan`을 부르면 설정을 고치지 않았어도 이 한 칸의 차이가 계획에 나옵니다.
 - add-on 도구 `repo_activity`(`integrity_check`)와 `apps_review_plan`(`apps_review`)은 작업 폴더의 어느 대회든 그 add-on을 켰을 때만 등록합니다(ADD-6). 기본 도구는 12개이고 켜거나 끄면 서버가 `notifications/tools/list_changed`를 보냅니다. 알림을 무시하는 클라이언트에서는 add-on을 켠 뒤 서버를 다시 띄웁니다.
 - `decisions_plan`이 조직 공통 설정(개인정보 고지, 연락처, 로그인 도메인, 시간대)을 대회가 상속하는 작업 폴더의 profile에 씁니다(CFG-3). 그 profile을 쓰는 다른 대회를 함께 검사하고 하나라도 오류가 늘면 계획을 만들지 않습니다. 계획의 `info.layer`와 편집마다의 `layer`가 어느 파일에 쓰는지 알려 줍니다.
+- npm 패키지에 범용 백엔드 파일이 함께 들어갑니다. `dist/backend/`(`Core.gs`, `Rules.gs`, `Build.gs`, `appsscript.json`)와 그 sha256 목록 `dist/SHA256SUMS`이고 아직 MCP 도구가 쓰지는 않습니다(H 단계에서 `backend_plan`이 씁니다).
 - 개발자 모드로 바꿀 때 `setup_wizard` action `mode`의 `export_to`나 CLI `simple-hackathon export --dev <폴더>`로 작업 폴더를 git 저장소용 폴더에 내보냅니다(MODE-2). `.gitignore`가 설정 원본만 추적하게 하고 `secrets.env`는 복사하지 않습니다.
 
 ## 0.3.0 (2026-12-01)

@@ -1,5 +1,7 @@
 // The rules bundle's own functions (design doc 7.10, 8.3, 11.2, 0.2): isoToMs, trackWindows, recruitState,
 // validateApplication, readConfigShape and buildConfigTab. rules-bundle.test.ts runs the same calls in the bundles.
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildConfigTab } from "../src/build/event-json.js";
 import { checkConfig } from "../src/config/check.js";
@@ -165,6 +167,13 @@ describe("_config: buildConfigTab and readConfigShape", () => {
       expect(tab.config).not.toHaveProperty("roster");
     });
   }
+
+  it("matches the tab the backend tests load (SHK_UPDATE_FIXTURES=1 rewrites it)", () => {
+    const file = path.resolve(import.meta.dirname, "../../backend/test/fixtures/company.config-tab.json");
+    const text = `${JSON.stringify(buildConfigTab(buildExample("company").config, { revision: 1 }), null, 2)}\n`;
+    if (process.env.SHK_UPDATE_FIXTURES === "1" || !existsSync(file)) writeFileSync(file, text);
+    expect(readFileSync(file, "utf8")).toBe(text);
+  });
 
   it("refuses a tab of the wrong shape with E_CONFIG", () => {
     const tab = JSON.parse(JSON.stringify(buildConfigTab(buildExample("company").config, { revision: 1 })));

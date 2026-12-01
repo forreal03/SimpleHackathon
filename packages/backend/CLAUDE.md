@@ -11,3 +11,35 @@ Google 계정 없이 돕니다(M3 계획서 4절). `node --test`로 `test/*.test
 - `test/fake-webapp.mjs`: 하니스를 웹 앱 주소처럼 HTTP로 감쌉니다. 실제처럼 302로 결과 주소에 보내고 승인 전 페이지와 로그인 이동을 흉내 냅니다(PROV-4).
 
 가짜는 시험에서만 씁니다. 백엔드와 MCP의 출판물에는 Google 주소를 바꾸는 설정이 없습니다.
+
+## 코드와 빌드
+
+- `src/Core.gs`: 대회별 코드가 없는 백엔드입니다(BE-1). LEAN-4에 따라 1,000코드줄 이하이고 `test/operator.test.mjs`가 셉니다. Apps Script V8에서 돌지만 내장 함수는 ES2019까지만 씁니다.
+- `src/manifest.mjs`: `appsscript.json` 생성기입니다(PROV-3, ADD-5). 웹 앱은 `USER_DEPLOYING` + `ANYONE_ANONYMOUS`이고 권한은 기본 셋에 켠 add-on의 권한만 더합니다.
+- `scripts/build.mjs`: `dist/`에 `Core.gs`, `Rules.gs`(core rules 번들, 전역 `SHK`), `Build.gs`(킷 버전, 두 파일의 sha256, 권한), `appsscript.json`, `SHA256SUMS`를 씁니다. MCP의 `scripts/bundle.mjs`가 같은 함수로 tarball의 `dist/backend/`와 `dist/SHA256SUMS`를 만듭니다(소유자 결정 6). 시험은 빌드 결과를 메모리에서 만들어 씁니다.
+
+## 요청 형식
+
+모든 응답은 JSON입니다. 실패는 `{ ok: false, error, message }`이고 `error`는 바뀌지 않는 코드, `message`는 한국어 안내입니다.
+
+- `GET`(익명): health입니다(BE-7, BE-8). `{ ok, kit, backend, modules, schema, script_id, config_revision, missing_scopes, secrets: { operator_keys }, setup, sha256: { "Core.gs", "Rules.gs" }, self_test, config_error }`이고 값이나 이메일은 담지 않습니다.
+- `POST { action: "connect", code }`: 시트 메뉴 "연결"·"운영자 추가"가 보여 준 10분짜리 일회용 코드(12자, 대시와 대소문자 무시)를 운영자 키로 바꿉니다. 응답 `{ ok, operator, key, script_id, sheet_id, kit }`의 key는 이때 한 번만 나옵니다. 틀린 코드가 10분에 20번이면 그 10분 동안 `too_many`입니다.
+- `POST { action: "op", operator, ts, nonce, body, sig }`: 운영자 요청입니다(BE-5). `body`는 `{ type, ... }`를 JSON 문자열로 넣고 `sig`는 `HMAC-SHA256(key, operator + "\n" + ts + "\n" + nonce + "\n" + body)`의 base64url(패딩 없음)입니다. `ts`는 밀리초이고 백엔드 시각과 5분 넘게 다르면 `clock`, nonce(16\~64자 `[A-Za-z0-9_-]`)를 다시 쓰면 `replay`입니다. type은 `config_get`, `config_put { tab }`, `log_get { limit }`입니다. Node 쪽 서명 예시는 `test/helpers.mjs`의 `signed()`입니다.
+- 참가자 요청 `{ action: "me" | "apply" | "update" | "cancel", id_token, nonce, payload }`은 M3 E 단계에서 더합니다.
+
+## 시트
+
+`setup()`(메뉴 "연결"이 부름)이 탭 `Setup`, `participants`, `teams`, `staff`, `_config`, `_results`, `_log`를 만들고 머리글을 씁니다. `_config`·`_results`·`_log`·`Setup`은 소유자만 고칠 수 있게, 데이터 탭은 경고만 하게 보호합니다(BE-13). 두 번 불러도 같습니다.
+
+`_config`는 `["revision", n]`, `["config_hash", h]`, `["public_hash", h]`, `["chunks", k]`, 그리고 `["chunk", 글 40,000자 이하, n]` k줄입니다. 조각을 먼저 쓰고 revision 줄을 마지막에 바꾸며 읽을 때 조각의 revision이 다르면 쓰는 중으로 보고 거절합니다. 읽은 설정은 revision을 키로 캐시에 6시간 두고 `config_put`이 바로 비웁니다(BE-2). 모양은 `SHK.readConfigShape`가 봅니다.
+
+## M3 B 단계가 실제 Apps Script로 확인할 가정
+
+코드에는 `B:`로 표시했습니다.
+
+- 셀 서식 `"@"`를 먼저 걸고 `setValues`로 쓴 `=`, `+`, `-`, `@`로 시작하는 글이 수식이 되지 않는지(BE-11). 하니스는 그렇게 흉내 냅니다.
+- 익명 웹 앱 실행에서 `ScriptApp.getAuthorizationInfo(FULL).getAuthorizedScopes()`가 배포자의 승인 범위를 돌려주는지. 없으면 승인 상태만으로 `["unknown"]`을 냅니다.
+- 메뉴에서 부른 `ScriptApp.getService().getUrl()`이 배포 주소(`/exec`)를 돌려주는지.
+- `Utilities.computeHmacSha256Signature(문자열, 문자열)`이 둘을 UTF-8로 읽는지(Node `createHmac`과 같은 값).
+- `CacheService`의 값 100 KB, 키 250자, 6시간 한도와 `LockService.tryLock`의 동작.
+- 시트 보호에서 `removeEditors(getEditors())` 뒤 소유자만 남는지.

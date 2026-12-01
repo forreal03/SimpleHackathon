@@ -211,7 +211,7 @@ describe("백엔드·사이트·심사 흐름의 규칙(M3·M4)", () => {
   it.todo("시트에 평문 심사 토큰이 없다(M4)");
   it.todo("대상 팀을 바꾼 표를 세지 않는다(popular_vote, M5)");
   it.todo("=HYPERLINK(...)와 <script> 입력이 글자 그대로 남는다(M3)");
-  it.todo("배포된 백엔드 코드의 sha256이 키트 릴리스와 같다(M3)");
+  // "배포된 백엔드 코드의 sha256이 키트 릴리스와 같다": packages/backend/test/invariants.test.mjs (M3).
   it.todo("심사 단계가 열린 뒤 루브릭·가중치·식을 사유 없이 바꿀 수 없다(M4)");
   it.todo("공개 시각 전 결과 요청은 시각 안내만 받는다(M4)");
 });
