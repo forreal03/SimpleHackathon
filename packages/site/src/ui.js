@@ -36,9 +36,12 @@ export function dateLabel(ctx, date) {
   const at = new Date(date);
   if (!Number.isFinite(+at)) return "";
   const options = { dateStyle: "medium", timeStyle: "short" };
-  const local = at.toLocaleString(ctx.lang, options);
+  const viewer = new Intl.DateTimeFormat(ctx.lang, options);
+  const local = viewer.format(at);
   const timeZone = ctx.event.event.timezone || "UTC";
-  return ctx.t("time.both", { local, event: at.toLocaleString(ctx.lang, { ...options, timeZone }) + " " + timeZone });
+  const event = new Intl.DateTimeFormat(ctx.lang, { ...options, timeZone });
+  if (viewer.resolvedOptions().timeZone === event.resolvedOptions().timeZone) return local;
+  return ctx.t("time.both", { local, event: event.format(at) + " " + timeZone });
 }
 
 export function recruitText(ctx, now = Date.now()) {
