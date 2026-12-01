@@ -166,7 +166,7 @@ describe("법이 금지한 것을 받지 않는다", () => {
     const found = ids({ intake: { fields: [{ key: "성함", type: "text", roster: "name" }, { key: "주민번호", type: "text" }] } }, "V21");
     expect(found.map((d) => d.path)).toEqual(["intake.fields[1]"]);
   });
-  it.todo("\"만 14세 이상\" 확인(age_14_plus) 없이 낸 신청을 서버가 거절한다(M3, 신청 백엔드)");
+  // "\"만 14세 이상\" 확인(age_14_plus) 없이 낸 신청을 서버가 거절한다": packages/backend/test/invariants.test.mjs (M3).
 });
 
 describe("점수는 결정적 코드가 계산하고 사람이 확정한다", () => {
@@ -206,11 +206,12 @@ describe("부문 판정 이유에 남의 값이 없다", () => {
 
 describe("백엔드·사이트·심사 흐름의 규칙(M3·M4)", () => {
   it.todo("마감 1초 뒤 제출을 서버가 거절한다(M3·M4)");
-  it.todo("명단 밖 계정과 남의 팀 조회에 아무것도 담기지 않는다(M3·M4)");
-  it.todo("위조·만료된 Google 토큰을 거절한다(M3)");
+  // 신청 조회는 packages/backend/test/invariants.test.mjs(M3)가 확인합니다. 팀 조회는 팀 화면이 생기는 M4에 그 시험에 더합니다.
+  it.todo("명단 밖 계정과 남의 팀 조회에 아무것도 담기지 않는다(팀 조회, M4)");
+  // "위조·만료된 Google 토큰을 거절한다": packages/backend/test/invariants.test.mjs (M3).
   it.todo("시트에 평문 심사 토큰이 없다(M4)");
   it.todo("대상 팀을 바꾼 표를 세지 않는다(popular_vote, M5)");
-  it.todo("=HYPERLINK(...)와 <script> 입력이 글자 그대로 남는다(M3)");
+  // "=HYPERLINK(...)와 <script> 입력이 글자 그대로 남는다": packages/backend/test/invariants.test.mjs (M3).
   // "배포된 백엔드 코드의 sha256이 키트 릴리스와 같다": packages/backend/test/invariants.test.mjs (M3).
   it.todo("심사 단계가 열린 뒤 루브릭·가중치·식을 사유 없이 바꿀 수 없다(M4)");
   it.todo("공개 시각 전 결과 요청은 시각 안내만 받는다(M4)");
