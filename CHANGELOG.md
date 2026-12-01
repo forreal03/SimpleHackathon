@@ -32,6 +32,9 @@ M3(신청 시트 백엔드, 구글 자동 설치, 사이트)를 만드는 중입
 - `setup_wizard`에 action `google`(인자 `event`)이 생겼습니다. 내 PC의 일회용 페이지에서 참가자 로그인 클라이언트 ID를 저장하고 시트 메뉴 "SimpleHackathon › 연결"이 보여 준 연결 코드를 넣으면 그 대회의 운영자 키가 키체인(또는 권한 0600 `secrets.env`)에 저장됩니다. 키는 대화와 도구 결과에 나오지 않습니다. 대회 폴더의 `binding.json`에는 웹 앱 주소, 스크립트 ID, 시트 ID, 운영자 id처럼 비밀이 아닌 값만 적습니다. `setup_status`는 대회마다 백엔드 바인딩과 운영자 키가 있는지 알려 줍니다.
 - 새 계획 도구 `backend_plan`이 대회의 Google 백엔드를 만들고 올리고 되돌립니다. action `create`는 clasp로 대회 시트와 거기 묶인 Apps Script를 만들고 키트의 백엔드 코드를 넣은 뒤 버전을 만들어 웹 앱으로 배포하고 로그인 없이 health를 확인합니다(Tier 1). `tier: 0`이면 템플릿 복사 안내를 주는데 키트의 템플릿 시트가 아직 없어 지금은 빈 시트에 코드를 붙여 넣는 방법을 안내합니다. `upgrade`·`addons`는 같은 배포 ID를 새 버전으로 옮겨 웹 앱 주소를 지키고 권한이 늘면 다시 승인해야 한다고 경고합니다. `rollback`은 기록된 이전 버전으로 되돌립니다. 적용은 `plan_apply`가 하고 단계마다 `binding.json`에 적으므로 중간에 멈추면 같은 계획으로 이어 합니다. 이 키트 버전에 없는 add-on(예: `popular_vote`)을 켠 대회는 백엔드를 만들지 않습니다. 기본 도구는 14개가 됩니다.
 - `doctor`에 section `backend`가 생겼습니다. 백엔드의 health, 배포된 코드가 이 키트와 같은지(sha256), 빠진 권한, 다시 승인하라는 요구, 이 운영자의 키가 아직 통하는지를 알려 줍니다.
+- 백엔드에 묶인 대회에서 `event_plan`과 `decisions_plan`의 반영은 대회 시트의 `_config`와 참가자 사이트의 `event.json`을 같은 revision으로 씁니다(CFG-6). 사이트 커밋이 실패하면 시트를 이전 revision으로 되돌리고 같은 계획으로 다시 적용하라고 알립니다. 운영자가 여럿이면 시트의 revision이 기준이라 다른 PC에서 반영한 뒤에도 계획이 맞게 나옵니다. 백엔드가 없는 대회는 지금처럼 대회 폴더의 `applied/`에만 씁니다.
+- `doctor`에 section `drift`가 생겼습니다. 설정 원본, 시트의 `_config`, 사이트의 `event.json`이 같은 revision인지 보고 어긋나면 고치는 방법을 알려 줍니다.
+- GitHub App이 사이트 저장소의 Pages를 켜도록 권한 `pages: write`를 더했습니다. 이미 만든 App은 GitHub의 App 설정에서 이 권한을 더하고 org가 새 권한을 승인해야 하며 `doctor`가 빠진 권한을 알려 줍니다.
 - 클라이언트가 URL 모드 elicitation을 지원하면 `setup_wizard`의 페이지(GitHub, Google)를 클라이언트가 직접 엽니다. 결과의 `opened`가 `accepted`가 아니면 지금처럼 링크를 전합니다.
 - 개발자 모드로 바꿀 때 `setup_wizard` action `mode`의 `export_to`나 CLI `simple-hackathon export --dev <폴더>`로 작업 폴더를 git 저장소용 폴더에 내보냅니다(MODE-2). `.gitignore`가 설정 원본만 추적하게 하고 `secrets.env`는 복사하지 않습니다.
 
