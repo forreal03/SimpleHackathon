@@ -158,8 +158,9 @@ export class StateDb {
   }
 
   queryAudit(f: { since?: string; tool?: string; limit: number }): AuditRow[] {
-    const sql = "SELECT * FROM audit WHERE (?1 IS NULL OR ts >= ?1) AND (?2 IS NULL OR tool = ?2) ORDER BY id DESC LIMIT ?3";
-    return this.db.prepare(sql).all(f.since ?? null, f.tool ?? null, f.limit).map((r) => decode<AuditRow>(r, ["detail"]));
+    // Plain "?" each time: node:sqlite in Node 22.13 fails to bind a numbered "?1" used twice.
+    const sql = "SELECT * FROM audit WHERE (? IS NULL OR ts >= ?) AND (? IS NULL OR tool = ?) ORDER BY id DESC LIMIT ?";
+    return this.db.prepare(sql).all(f.since || null, f.since || null, f.tool || null, f.tool || null, f.limit).map((r) => decode<AuditRow>(r, ["detail"]));
   }
 
   // ---- app decisions
@@ -194,7 +195,7 @@ export class StateDb {
   }
 
   requests(slug?: string): AppRequestRow[] {
-    return this.db.prepare("SELECT * FROM app_requests WHERE ?1 IS NULL OR app_slug = ?1 ORDER BY received_at DESC").all(slug ?? null).map((r) => decode<AppRequestRow>(r));
+    return this.db.prepare("SELECT * FROM app_requests WHERE ? IS NULL OR app_slug = ? ORDER BY received_at DESC").all(slug || null, slug || null).map((r) => decode<AppRequestRow>(r));
   }
 
   // ---- repo flags (e.g. rulesets unsupported on the org's plan)
@@ -218,8 +219,8 @@ export class StateDb {
   }
 
   snapshots(repo?: string): SnapshotRow[] {
-    const sql = "SELECT repo, kind, principal, permission FROM freeze_snapshot WHERE ?1 IS NULL OR repo = ?1 ORDER BY repo, kind, principal";
-    return this.db.prepare(sql).all(repo ?? null).map((r) => decode<SnapshotRow>(r));
+    const sql = "SELECT repo, kind, principal, permission FROM freeze_snapshot WHERE ? IS NULL OR repo = ? ORDER BY repo, kind, principal";
+    return this.db.prepare(sql).all(repo || null, repo || null).map((r) => decode<SnapshotRow>(r));
   }
 
   deleteSnapshot(repo: string, kind: string, principal: string) {
