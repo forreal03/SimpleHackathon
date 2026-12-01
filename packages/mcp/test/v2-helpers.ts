@@ -1,5 +1,5 @@
 // Helpers for the tools on the v2 config: a home folder with the reference example, and an MCP client on the server.
-import { cpSync, mkdtempSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -48,4 +48,11 @@ export async function connectTo(home: string, elicitation: "approve" | "decline"
     else process.env.HACKATHON_OPS_HOME = previous;
   };
   return { client, call, prompts, restore };
+}
+
+/** The reference example turns on popular_vote, which this kit does not ship yet (D99): tests that deploy turn it off. */
+export function withoutVotes(home: string) {
+  const f = path.join(home, "events", "example-2027", "event.yaml");
+  writeFileSync(f, readFileSync(f, "utf8").replace(/  popular_vote: .*\n/, "").replace(/  formula: .*\n/, '  formula: "judge"\n'));
+  return home;
 }

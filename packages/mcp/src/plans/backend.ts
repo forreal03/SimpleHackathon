@@ -28,7 +28,7 @@ export type BackendCtx = EventCtx & { clasp?: ClaspRunner; code?: (addons: strin
 const APPLY_BUDGET_MS = 200_000;
 
 /** Add-ons the event turns on: refused when this kit does not ship them (D99), else the ones adding scopes. */
-function addonsOf(event: string): string[] {
+export function addonsOf(event: string): string[] {
   const config = loadV2Event(event).config;
   if (!config) throw new UserError(`events/${event}/event.yaml does not load as a v2 config; fix it first (event_get lists the errors).`);
   const on = Object.entries(config.addons ?? {}).filter(([, v]) => (v as { enabled?: boolean })?.enabled === true).map(([id]) => id);

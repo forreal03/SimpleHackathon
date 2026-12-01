@@ -11,7 +11,8 @@ import { loadV2Event } from "../event/source.js";
 import { DecisionPatchSchema } from "@simple-hackathon/core";
 import { UserError } from "../lib/util.js";
 import { modeOf } from "../setup/settings.js";
-import { ctxFor, eventArg, eventCtxFor, idArg, LOCAL_READ, LOCAL_WRITE, type Registry } from "./common.js";
+import { driftCheck } from "../event/drift.js";
+import { ctxFor, eventArg, eventCtxFor, idArg, LOCAL_READ, LOCAL_WRITE, operator, READ, type Registry } from "./common.js";
 
 const reason = z.string().min(1).max(200);
 const sampleArg = z
@@ -116,6 +117,12 @@ export function registerEvent(r: Registry) {
     },
   );
   r.kinds.set("decisions", { kind: decisionsPlan as never, online: false });
+
+  r.op(
+    "drift_check",
+    { description: "Revision and hash of event.yaml, the sheet's _config and the site's event.json.", input: { event: eventArg }, annotations: READ },
+    async (a) => driftCheck(a.event, operator()),
+  );
 
   r.read("schedule_get", "Start, preparation, deadlines.", LOCAL_READ, (ctx) => describeSchedule(ctx.ev.cfg), false);
 

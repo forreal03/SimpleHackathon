@@ -184,9 +184,40 @@ export class FakeGh implements GhApi {
     this.hit("createRepoFromTemplate");
     this.addRepo(name);
   }
-  async createRepo(name: string) {
+  async createRepo(name: string, isPrivate = true) {
     this.hit("createRepo");
-    this.addRepo(name);
+    this.addRepo(name, { private: isPrivate, visibility: isPrivate ? "private" : "public" });
+  }
+  /** Files per repo as the git data API would leave them (the participant site); text only. */
+  files = new Map<string, Map<string, string>>();
+  pages = new Map<string, string>();
+  async getText(repo: string, file: string) {
+    this.repo(repo);
+    return this.files.get(repo)?.get(file) ?? null;
+  }
+  async commitFiles(repo: string, branch: string, files: { path: string; content: string }[], message: string) {
+    this.hit("commitFiles");
+    const r = this.repo(repo);
+    const tree = this.files.get(repo) ?? new Map<string, string>();
+    for (const f of files) tree.set(f.path, f.content);
+    this.files.set(repo, tree);
+    const sha = `sha-${repo}-${r.commits.length + 2}`;
+    r.refs.set(`heads/${branch}`, sha);
+    r.commits.unshift({ sha, date: new Date().toISOString(), author_login: "app", author_key: "app", parents: 1 });
+    this.calls.push(`commit:${message}`);
+    return sha;
+  }
+  async getPages(repo: string) {
+    this.repo(repo);
+    const url = this.pages.get(repo);
+    return url ? { url } : null;
+  }
+  async enablePages(repo: string) {
+    this.hit("enablePages");
+    this.repo(repo);
+    const url = `https://${this.org}.github.io/${repo}/`;
+    this.pages.set(repo, url);
+    return { url };
   }
   async updateRepo(name: string, patch: { archived?: boolean; visibility?: "public" | "private" }) {
     this.hit("updateRepo");

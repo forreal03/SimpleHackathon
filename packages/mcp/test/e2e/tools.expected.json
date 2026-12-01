@@ -86,7 +86,8 @@
           "type": "string",
           "enum": [
             "roster",
-            "backend"
+            "backend",
+            "drift"
           ]
         }
       },

@@ -86,6 +86,9 @@ What is set up and what is missing, without values or network. Start here.
 - backend (event): the Google backend's anonymous health (kit, revision, missing scopes, setup), the deployed
   code's sha256 against this kit's release values (BE-8), whether this operator's key still signs requests, and
   approvals that are missing or asked again (about every 7 days, U7). problems and next say what to do.
+- drift (event): the applied config's revision and hash in event.yaml, the sheet's _config and the site's
+  event.json (SPEC 5.3). For an event bound to a backend the sheet's _config is the applied revision; a site behind
+  it is fixed by event_plan + plan_apply, which writes the site at the sheet's revision.
 
 ## status
 - default: teams, leaders, repo access, locks, pushes, phases, apps, reviewers, plans, next steps. html: true also
@@ -117,7 +120,9 @@ What is set up and what is missing, without values or network. Start here.
 - schedule: start, preparation and deadlines per track.
 
 ## event_plan
-- default: event.yaml as a new revision with its diff against applied/. sample (ids only, never emails) runs a
+- default: event.yaml as a new revision with its diff against the applied revision: the sheet's _config when the
+  event has a backend (plan_apply then writes _config and the site's event.json at that revision and puts the sheet
+  back if the site commit fails, CFG-6), else applied/ in the event folder. sample (ids only, never emails) runs a
   scoring trial: teams (id, track, division, submitted, opt_ins), scores (judge, team, stage, leaf -> score; gates
   1/0; null = not entered), votes per team, decisions (exclude, tie_order, manual_award, vacate, each with a reason).
 - schedule: times as "2026-11-14 10:00" in the event zone or ISO; null removes. prep_enabled allows commits from

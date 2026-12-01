@@ -23,7 +23,7 @@ import { eventIds, homeDir } from "../config/load.js";
 import { maskEmail, sha256, untrusted, UserError, writeAtomic } from "../lib/util.js";
 import { unknownOp, type Change, type PlanKind } from "../plans/engine.js";
 import { V010_NOTE } from "./get.js";
-import { eventPlan, notShippedTurnedOn, readApplied, type EventCtx } from "./plan.js";
+import { appliedOf, eventPlan, notShippedTurnedOn, type EventCtx } from "./plan.js";
 import { configErrors, loadV2Event } from "./source.js";
 
 const QUOTE_FILES = new Set([".md", ".txt", ".csv", ".json", ".yaml", ".yml", ".html"]);
@@ -176,13 +176,13 @@ export const decisionsPlan: PlanKind<DecisionsInput, Op, EventCtx> = {
           params: { base_sha: sha256(text), target_sha: sha256(eventText), edits: toEvent.map((e: DecisionEdit) => ({ path: e.path, value: e.value })) },
         });
       }
-      const applied = readApplied(ev.dir);
-      if (diffConfigs(applied?.config ?? null, next).length > 0) {
+      const { bound, applied, comparable } = await appliedOf(ctx, ev.id);
+      if (diffConfigs(applied?.config ?? null, comparable(next)).length > 0) {
         const rev = (applied?.revision ?? 0) + 1;
         changes.push({
           op: "write_revision",
           target: `revision ${rev}`,
-          summary: `바뀐 설정을 revision ${rev}(으)로 반영본(applied/)에 씁니다.`,
+          summary: `바뀐 설정을 revision ${rev}(으)로 ${bound ? "대회 시트의 _config와 사이트의 event.json, " : ""}반영본(applied/)에 씁니다.`,
           params: { base: { revision: applied?.revision ?? 0 }, target: { revision: rev, config_hash: hashOf(next), public_hash: buildEventJson(next).config_hash } },
         });
       }
