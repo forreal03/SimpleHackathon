@@ -395,7 +395,7 @@ var OPERATOR_HANDLERS = {
     return { ok: true, revision: c ? c.revision : null, config_hash: c ? c.config_hash : null, public_hash: c ? c.public_hash : null, tab: c };
   },
   config_put: function (body, operator) {
-    return putConfig_(body.tab, operator);
+    return putConfig_(body.tab, operator, body.expect);
   },
   log_get: function (body) {
     var sheet = sheet_(TAB.log);
@@ -412,7 +412,9 @@ var OPERATOR_HANDLERS = {
 // ["chunk", text, n]. Chunks are written first and the revision row last, so a reader that sees a revision whose
 // chunks do not all carry it is reading a write in progress and refuses that read.
 
-function putConfig_(tab, operator) {
+// expect: the revision the sheet must hold now (compare and set). With it the write may go back a revision, which
+// is how MCP undoes a revision whose site commit failed (CFG-6); without it revisions only go up.
+function putConfig_(tab, operator, expect) {
   var shaped = SHK.readConfigShape(tab);
   var text = JSON.stringify(shaped);
   var chunks = [];
@@ -426,7 +428,7 @@ function putConfig_(tab, operator) {
     var revision = head.length && head[0][0] === "revision" ? Number(head[0][1]) : 0;
     var hash = head.length && head[1][0] === "config_hash" ? String(head[1][1]) : null;
     if (revision === shaped.revision && hash === shaped.config_hash) return { ok: true, revision: revision, unchanged: true };
-    if (shaped.revision <= revision) fail_("stale_revision", SHK_TEXT.stale_revision + revision + SHK_TEXT.stale_revision_hint);
+    if (expect !== undefined ? Number(expect) !== revision : shaped.revision <= revision) fail_("stale_revision", SHK_TEXT.stale_revision + revision + SHK_TEXT.stale_revision_hint);
     var rows = [["config_hash", shaped.config_hash, ""], ["public_hash", shaped.public_hash, ""], ["chunks", String(chunks.length), ""]].concat(
       chunks.map(function (c) { return ["chunk", c, String(shaped.revision)]; }),
     );
