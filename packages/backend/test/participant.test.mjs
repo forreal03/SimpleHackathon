@@ -106,3 +106,35 @@ describe("applications (BE-9, APP-4, APP-7)", () => {
     assert.equal(ask("apply", kim, { answers: ANSWERS, accepted: ACCEPTED }, "short").error, "bad_request");
   });
 });
+
+describe("the roster through operator requests (BE-3, APP-5)", () => {
+  it("reads the tabs, sets selection status that an update keeps, and replaces teams and staff only on the hash it read", () => {
+    const { gas, token, ask } = event();
+    const op = connectOwner(gas);
+    const req = (body) => gas.post(signed(op, body, { ts: gas.clock.now })).json;
+    ask("apply", token("kim@example.com", "sub-kim"), { answers: ANSWERS, accepted: ACCEPTED });
+    ask("apply", token("lee@example.com", "sub-lee"), { answers: { ...ANSWERS, 성함: "이예시" }, accepted: ACCEPTED });
+    const first = req({ type: "roster_get" });
+    assert.deepEqual(first.participants.map((p) => [p.email, p.status, p.answers.성함]), [["kim@example.com", "applied", "김예시"], ["lee@example.com", "applied", "이예시"]]);
+    assert.equal(JSON.stringify(first).includes("sub-kim"), false, "no account ids or nonces");
+
+    assert.equal(req({ type: "status_put", changes: [{ email: "kim@example.com", from: "applied", to: "accepted" }] }).changed, 1);
+    assert.equal(req({ type: "status_put", changes: [{ email: "kim@example.com", from: "applied", to: "rejected" }] }).error, "stale_roster");
+    assert.equal(req({ type: "status_put", changes: [{ email: "lee@example.com", from: "applied", to: "cancelled" }] }).error, "bad_request");
+    const kim = token("kim@example.com", "sub-kim");
+    assert.equal(ask("update", kim, { answers: { ...ANSWERS, 부서: "플랫폼팀" }, accepted: ACCEPTED }).application.status, "accepted", "an update keeps the selection");
+    assert.equal(ask("me", kim).application.status, "accepted");
+
+    const team = { team: "01", track: "main", name: "1팀", members: [{ email: "kim@example.com", role: "leader" }] };
+    assert.equal(req({ type: "teams_put", teams: [team], expect: "stale" }).error, "stale_roster");
+    assert.equal(req({ type: "teams_put", teams: [team, { ...team, team: "02" }], expect: first.teams_hash }).error, "bad_request", "one person, one team");
+    assert.equal(req({ type: "teams_put", teams: [team], expect: first.teams_hash }).teams, 1);
+    assert.equal(req({ type: "staff_put", staff: [{ email: "op@example.com", role: "operator" }], expect: first.staff_hash }).error, "bad_request", "no operators this way");
+    assert.equal(req({ type: "staff_put", staff: [{ email: "Judge@example.com", role: "judge", tracks: ["main"] }], expect: first.staff_hash }).staff, 1);
+    const after = req({ type: "roster_get" });
+    assert.deepEqual(after.teams, [{ team: "01", track: "main", name: "1팀", members: [{ email: "kim@example.com", role: "leader" }] }]);
+    assert.deepEqual(after.staff, [{ email: "judge@example.com", role: "judge", tracks: ["main"] }]);
+    assert.equal(req({ type: "teams_put", teams: [], expect: after.teams_hash }).teams, 0);
+    assert.equal(gas.sheets.get("teams").getLastRow(), 1, "the old rows are cleared");
+  });
+});
