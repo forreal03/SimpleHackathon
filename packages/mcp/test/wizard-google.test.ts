@@ -13,7 +13,7 @@ import { fakeWebApp, WEB_APP } from "./google-fakes.js";
 import { connectTo, exampleHome } from "./v2-helpers.js";
 
 const EVENT = "example-2027";
-const CLIENT_ID = "123456789012-abcdefghijklmnopqrstuvwxyz012345.apps.googleusercontent.com";
+const CLIENT_ID = "123456-example0123.apps.googleusercontent.com";
 const get = (url: string, headers: Record<string, string> = {}) =>
   new Promise<{ status: number; body: string }>((resolve, reject) => {
     request(url, { headers }, (res) => {

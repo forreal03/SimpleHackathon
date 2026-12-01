@@ -23,6 +23,7 @@ const TEMPLATES = ['config/**', 'examples/**'];
 const TESTS = ['packages/*/test/**'];
 
 const EMAIL = /[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)/g;
+const SCOPED_PACKAGE_VERSION = /@[a-z][a-z0-9-]*\/[a-z][a-z0-9-]*@\d+\.\d+\.\d+(?![.\d\w-])/g;
 /** example.com and friends, *.example and example.<anything>, the reserved *.test, *.invalid and *.localhost. */
 const FAKE_DOMAIN = /^(?:[a-z0-9-]+\.)*example(?:\.[a-z.]+)?$|^(?:[a-z0-9-]+\.)*(?:test|invalid|localhost)$/i;
 /** Service senders the code matches on. */
@@ -43,7 +44,7 @@ function scan(files, shapes) {
     if (buf.subarray(0, 8000).includes(0)) continue; // binary
     buf.toString('utf8').split('\n').forEach((line, i) => {
       if (line.includes('brand-scan: allow')) return;
-      for (const m of line.matchAll(EMAIL)) {
+      for (const m of line.replace(SCOPED_PACKAGE_VERSION, '').matchAll(EMAIL)) {
         if (!FAKE_DOMAIN.test(m[1]) && !SERVICE_EMAIL.has(m[0].toLowerCase())) hits.push(`${file}:${i + 1} example 도메인이 아닌 이메일`);
       }
       for (const [kind, re] of shapes) if (re.test(line)) hits.push(`${file}:${i + 1} ${kind}`);

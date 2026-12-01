@@ -12,6 +12,8 @@ on:
       - 'packages/core/scripts/build-runtime.mjs'
       - 'packages/mcp/package.json'
       - 'package-lock.json'
+      - 'scripts/brand-scan.mjs'
+      - 'scripts/runtime-lint.mjs'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
