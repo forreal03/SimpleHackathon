@@ -6,8 +6,8 @@ import { z } from "zod";
 import type { ResolvedConfig } from "./schema.js";
 
 const Evidence = z.strictObject({
-  locator: z.string().min(1).max(200).describe('Where, e.g. "3. 팀 편성 > 표 1".'),
-  quote: z.string().min(1).max(1000).describe("Exact words, copied unchanged."),
+  locator: z.string().min(1).max(200).describe('e.g. "3. 팀 편성 > 표 1"'),
+  quote: z.string().min(1).max(1000).describe("Verbatim."),
 });
 const Person = z.union([
   z.strictObject({ email: z.string().email().max(254), role: z.enum(["leader", "member"]).optional() }),

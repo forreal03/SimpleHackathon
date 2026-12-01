@@ -13,7 +13,11 @@ const byId = (id: string) => scores.find((s) => s.id === id)!;
 
 describe("reference case: config", () => {
   it("resolves preset → profile → event and checks without problems", () => {
-    expect(diagnostics).toEqual([{ id: "V3", severity: "info", path: "scoring.criteria", message: "심사 총점의 만점(max_total)은 100점입니다." }]);
+    expect(diagnostics).toEqual([
+      { id: "V3", severity: "info", path: "scoring.criteria", message: "심사 총점의 만점(max_total)은 100점입니다." },
+      // The example keeps the 0.3.0 roster section on purpose (examples/README.md): 0.4.0 warns until 0.5.0 removes it.
+      expect.objectContaining({ id: "ROSTER_DEPRECATED", severity: "warning", path: "roster" }),
+    ]);
     expect(config.scoring.criteria.map((c) => [c.key, c.max, c.weight])).toEqual([
       ["idea", 25, undefined],
       ["done", 25, undefined],

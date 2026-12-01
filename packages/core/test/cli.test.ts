@@ -25,7 +25,8 @@ describe("simple-hackathon CLI on the examples", () => {
   for (const name of ["reference", "company"] as ExampleName[]) {
     it(`check exits 0 for ${name}`, async () => {
       expect(await runCli(["check", EXAMPLES[name]])).toBe(0);
-      expect(lines).toEqual([expect.stringMatching(/^INFO {2}V3 +scoring\.criteria: /), "검사 결과: 오류 0개, 경고 0개, 정보 1개"]);
+      const roster = name === "reference" ? [expect.stringMatching(/^WARN +ROSTER_DEPRECATED +roster: /)] : [];
+      expect(lines).toEqual([expect.stringMatching(/^INFO {2}V3 +scoring\.criteria: /), ...roster, `검사 결과: 오류 0개, 경고 ${roster.length}개, 정보 1개`]);
     });
 
     it(`build writes event.json for ${name}`, async () => {
