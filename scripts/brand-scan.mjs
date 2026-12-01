@@ -17,7 +17,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ls = (...patterns) => execFileSync('git', ['ls-files', '-z', '--', ...patterns], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean);
 
 /** Shipped runtime code: what runs in an event or is served to participants. */
-const RUNTIME = ['packages/*/src/**', 'packages/forms/site/**', 'packages/forms/apps-script/**'];
+const RUNTIME = ['packages/*/src/**', 'packages/site/i18n/**', 'packages/site/assets/**', 'packages/forms/site/**', 'packages/forms/apps-script/**'];
 /** Copied into an event's work folder or read as a template. Examples may name the reference case. */
 const TEMPLATES = ['config/**', 'examples/**'];
 /** Test data and fixtures: fake people get reserved names too (example.com, *.example, *.test), not real domains. */

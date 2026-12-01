@@ -1,0 +1,14 @@
+{
+  "name": "@simple-hackathon/site",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The participant site of the SimpleHackathon kit: shell pages, app.js, theme and string tables, drawn from the event's event.json. Not published on its own: the MCP package ships it.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}
