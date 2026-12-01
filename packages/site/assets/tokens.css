@@ -1,0 +1,41 @@
+/*
+ * Theme tokens (SPEC 11.5, SITE-11): the only place colours, type and spacing are defined. theme.css and the
+ * pages use these variables and nothing else. Grey scale with light and dark modes; the primary button is black
+ * (white in dark mode); red and blue are for meaning only (warnings, links). An event sets the accent colour
+ * (site.accent), which the shell writes as --accent. No logo, name or school mark of the event the design came from.
+ */
+:root {
+  --font: "Gothic A1", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font-system: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --bg: #ffffff;
+  --bg-2: #f5f5f5;
+  --fg: #151515;
+  --dim: #5f5f5f;
+  --line: rgba(0, 0, 0, 0.13);
+  --primary: #111111;
+  --on-primary: #ffffff;
+  --accent: #111111;
+  --link: #00387f;
+  --danger: #ba000c;
+  --radius: 10px;
+  --gut: clamp(20px, 5vw, 76px);
+  --maxw: 1100px;
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #191919;
+    --bg-2: #222222;
+    --fg: #e8e8e8;
+    --dim: #a9a9a9;
+    --line: rgba(255, 255, 255, 0.16);
+    --primary: #ffffff;
+    --on-primary: #151515;
+    --accent: #ffffff;
+    --link: #6aa3f0;
+    --danger: #f47780;
+  }
+}
+:root[data-font="system"] {
+  --font: var(--font-system);
+}
