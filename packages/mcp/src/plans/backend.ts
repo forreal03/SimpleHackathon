@@ -2,7 +2,7 @@
 // Apps Script backend. The plan is worked out from events/<id>/binding.json, which each step updates as it finishes,
 // so an apply that stopped (an error, or the 240-second tool call limit, MCP-4) continues where it was: plan_apply
 // recomputes and the remaining steps are exactly what is left.
-import { addonShipped } from "@simple-hackathon/core";
+import { addonNotShippedMessage, addonShipped } from "@simple-hackathon/core";
 import { VERSION } from "../server.js";
 import { loadV2Event } from "../event/source.js";
 import type { EventCtx } from "../event/plan.js";
@@ -33,7 +33,10 @@ function addonsOf(event: string): string[] {
   if (!config) throw new UserError(`events/${event}/event.yaml does not load as a v2 config; fix it first (event_get lists the errors).`);
   const on = Object.entries(config.addons ?? {}).filter(([, v]) => (v as { enabled?: boolean })?.enabled === true).map(([id]) => id);
   const missing = on.filter((id) => !addonShipped(id, VERSION));
-  if (missing.length) throw new UserError(`This kit version (${VERSION}) does not have the add-on(s) ${missing.join(", ")}, so the backend is not deployed with them. Turn them off in event.yaml or wait for a kit version that has them (D99).`);
+  if (missing.length) {
+    const votes = missing.includes("popular_vote") ? ' popular_vote also feeds votes and avg_votes to scoring.formula, so take those terms out too (for example formula: "judge").' : "";
+    throw new UserError(`This kit version (${VERSION}) does not have the add-on(s) ${missing.join(", ")} (${missing.map(addonNotShippedMessage).join(" ")}), so the backend is not deployed with them (D99). To deploy now, set addons.<id>.enabled: false in events/${event}/event.yaml (event_plan can do it with approval).${votes} Or wait for a kit version that has them.`);
+  }
   return scopedAddons(on);
 }
 

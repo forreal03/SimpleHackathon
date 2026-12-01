@@ -133,6 +133,7 @@ describe("backend_plan create (Tier 1)", () => {
     const yaml = path.join(home, "events", EVENT, "event.yaml");
     writeFileSync(yaml, readFileSync(yaml, "utf8").replace("  github_ops: { enabled: true }\n", "  github_ops: { enabled: true }\n  popular_vote: { enabled: true }\n"));
     await expect(plan("upgrade")).rejects.toThrow(/does not have the add-on\(s\) popular_vote[\s\S]*D99/);
+    await expect(plan("upgrade")).rejects.toThrow(/addons\.<id>\.enabled: false in events\/example-2027\/event\.yaml[\s\S]*formula: "judge"/);
     expect(() => tier0Guide(EVENT)).toThrow(/D99/);
 
     const dist = mkdtempSync(path.join(tmpdir(), "kit-dist-"));
