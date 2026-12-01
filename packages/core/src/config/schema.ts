@@ -348,6 +348,7 @@ const TeamRuleSchema = z.union([
 
 const DivisionSchema = z.strictObject({
   name: z.string().min(1),
+  explain: z.string().optional(),
   when: CondSchema.default({}),
   team_rule: TeamRuleSchema.default("all_members"),
 });
@@ -436,6 +437,29 @@ export const ResolvedConfigSchema = z
       .strictObject({
         title: z.string().optional(),
         tagline: z.string().optional(),
+        about: z.string().optional(),
+        rules: z.string().optional(),
+        code_of_conduct: z.string().optional(),
+        faq: z.array(z.strictObject({ q: z.string().min(1), a: z.string().min(1) })).optional(),
+        policy_links: z.strictObject({
+          terms: z.url({ protocol: /^https?$/ }).optional(),
+          privacy: z.url({ protocol: /^https?$/ }).optional(),
+          code_of_conduct: z.url({ protocol: /^https?$/ }).optional(),
+        }).optional(),
+        theme: z.strictObject({
+          font: z.enum(["system", "web"]).optional(),
+          accent: z.string().regex(/^#(?:[0-9a-f]{3}){1,2}$/i).optional(),
+          logo: z.string().optional(),
+          hero: z.string().optional(),
+        }).optional(),
+        languages: z.array(z.enum(["ko", "en"])).min(1).optional(),
+        sections: z.array(z.strictObject({
+          id: z.enum(["hero", "now", "about", "tracks", "schedule", "prizes", "judging", "faq", "sponsors", "contact"]),
+          visible: z.boolean().default(true),
+          coming_soon: z.boolean().default(false),
+        })).optional(),
+        sponsors: z.array(z.strictObject({ name: z.string(), url: z.url({ protocol: /^https?$/ }).optional() })).optional(),
+        strings: z.record(z.string(), z.union([z.string(), z.strictObject({ ko: z.string().optional(), en: z.string().optional() })])).optional(),
         /** An image: a path relative to the file that sets it, https://, or data:image/… (V22 measures it). */
         logo: z
           .string()

@@ -35,7 +35,7 @@ export interface LoadResult {
 }
 
 /** Config keys that hold a site image (design doc 10.3 IMAGE_KEYS, as far as this config shape has them). */
-export const IMAGE_KEYS = ["site.logo"] as const;
+export const IMAGE_KEYS = ["site.logo", "site.theme.logo", "site.theme.hero"] as const;
 
 /** An image value and the layer file that wrote it; a relative path is resolved against that file's folder. */
 export interface AssetRef {
@@ -78,9 +78,16 @@ export function loadConfig(file: string, options: LoadOptions = {}): LoadResult 
   const assets = new Map<string, AssetRef>();
   for (const layer of read.layers) {
     const site = isRecord(layer.data) ? layer.data.site : undefined;
-    if (isRecord(site) && Object.hasOwn(site, "logo")) {
-      if (typeof site.logo === "string") assets.set("site.logo", { key: "site.logo", value: site.logo, file: layer.file });
-      else assets.delete("site.logo");
+    if (isRecord(site)) {
+      const theme = isRecord(site.theme) ? site.theme : {};
+      for (const key of IMAGE_KEYS) {
+        const holder = key.startsWith("site.theme.") ? theme : site;
+        const prop = key.slice(key.lastIndexOf(".") + 1);
+        if (!Object.hasOwn(holder, prop)) continue;
+        const value = holder[prop];
+        if (typeof value === "string") assets.set(key, { key, value, file: layer.file });
+        else assets.delete(key);
+      }
     }
     // A preset, bundled or written locally with kind: preset, may set add-on options but not switch one on:
     // that is the organizer's choice (SPEC 7.6 #12, ADD-2, 15.1).

@@ -39,7 +39,7 @@ export interface EventJson {
   site: Resolved<"site">;
   schedule: Resolved<"schedule">;
   tracks: Resolved<"tracks">;
-  divisions: Record<string, DivisionDef>;
+  divisions: Record<string, DivisionDef & { explain?: string }>;
   intake: Resolved<"intake">;
   /** The last (or only) stage, with the final formula, tie_break and rank groups. */
   scoring: ScoringConfig;
@@ -70,7 +70,7 @@ export function buildEventJson(resolved: ResolvedConfig): EventJson {
     site: resolved.site,
     schedule: resolved.schedule,
     tracks: resolved.tracks,
-    divisions: Object.fromEntries(Object.entries(resolved.divisions).map(([id, d]) => [id, { name: d.name, when: d.when, team_rule: teamRule(resolved, d.team_rule) }])),
+    divisions: Object.fromEntries(Object.entries(resolved.divisions).map(([id, d]) => [id, { name: d.name, ...(d.explain ? { explain: d.explain } : {}), when: d.when, team_rule: teamRule(resolved, d.team_rule) }])),
     intake: resolved.intake,
     scoring: buildScoringConfig(resolved),
     ...(resolved.scoring.stages ? { stages: buildStages(resolved) } : {}),
