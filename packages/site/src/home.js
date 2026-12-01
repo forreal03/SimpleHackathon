@@ -44,7 +44,10 @@ export function renderHome(ctx) {
   ].filter(([at]) => at && at !== "off").sort(([a], [b]) => SHK.isoToMs(a) - SHK.isoToMs(b));
   const next = times.findIndex(([at]) => SHK.isoToMs(at) >= Date.now());
   const prizes = [
-    ...Object.values(tracks).flatMap(track => (track.prizes ?? []).map(p => [track.name, p])),
+    ...Object.values(tracks).flatMap(track => {
+      const groups = Array.isArray(track.prizes) ? [["", track.prizes]] : Object.entries(track.prizes ?? {});
+      return groups.flatMap(([id, entries]) => entries.map(p => [[track.name, divisions[id]?.name].filter(Boolean).join(" · "), p]));
+    }),
     ...(data.prizes ?? []).map(p => [p.name || tracks[p.scope?.track]?.name, p]),
   ];
   const criteria = entries => list(entries.map(c => [c.name, t("home.weight", { n: c.weight }),
@@ -56,7 +59,7 @@ export function renderHome(ctx) {
     hero, now: band,
     about: site.about ? [node("p", { class: "prose" }, site.about)] : [],
     tracks: Object.values(tracks).map(track => node("article", { class: "card" }, node("h3", {}, track.name),
-      track.explain && node("p", {}, track.explain),
+      track.description && node("p", {}, track.description),
       list((track.divisions ?? []).filter(id => divisions[id]).map(id =>
         [divisions[id].name, divisions[id].explain && node("p", { class: "dim" }, divisions[id].explain)])))),
     schedule: times.length ? [node("ol", { class: "timeline" }, times.map(([at, title, place], i) =>
@@ -76,7 +79,7 @@ export function renderHome(ctx) {
   const settings = new Map((site.sections ?? []).map(item => [item.id, item]));
   const order = new Set([...settings.keys(), ...Object.keys(blocks)]);
   return [...order].filter(key => settings.get(key)?.visible !== false).map(key => {
-    if (settings.get(key)?.coming_soon) return section(t("home." + key),
+    if (settings.get(key)?.coming_soon) return section(key === "hero" ? site.title || event.name : t("home." + key),
       [node("p", { class: "dim" }, t("home.coming_soon"))], key);
     return key === "hero" || key === "now" ? blocks[key] : section(t("home." + key), blocks[key], key);
   });
