@@ -43,12 +43,14 @@ const SURFACE: { name: string; title: string; summary: string; selector?: "actio
     selector: "action",
     members: [["event_init", "init"], ["github_app", "github"], ["google_wizard", "google"], ["mode_set", "mode"], ["roster_source_set", "roster_source"]],
   },
-  { name: "doctor", title: "Check the setup", summary: "Checks the org and App, the roster sheet, the Google backend, or config drift.", selector: "section", members: [["org_check"], ["roster_sources", "roster"], ["backend_check", "backend"], ["drift_check", "drift"]] },
+  { name: "doctor", title: "Check the setup", summary: "Org and App, roster sheet, Google backend, or config drift.", selector: "section", members: [["org_check"], ["roster_sources", "roster"], ["backend_check", "backend"], ["drift_check", "drift"]] },
   { name: "status", title: "Event status", summary: "Where the event stands, or one section.", selector: "section", members: [["status_report"], ["teams_list", "teams"], ["reviewers_list", "github"], ["audit_query", "audit"]] },
   { name: "event_get", title: "Show the event config", summary: "The v2 config, or the GitHub schedule.", selector: "section", members: [["event_get"], ["schedule_get", "schedule"]] },
   { name: "google_preflight", title: "Check Google setup", summary: "", members: [["google_preflight"]] },
+  { name: "event_init_plan", title: "Plan a new event", summary: "", members: [["event_init_plan"]] },
   { name: "event_plan", title: "Plan a config change", summary: "Plans a config revision, or sets the GitHub schedule.", selector: "action", members: [["event_plan"], ["schedule_set", "schedule"]] },
   { name: "decisions_plan", title: "Plan decisions from a document", summary: "", members: [["decisions_plan"]] },
+  { name: "notice_plan", title: "Plan notices", summary: "", members: [["notice_plan"]] },
   { name: "participants_plan", title: "Check participants", summary: "Checks participants' GitHub usernames.", members: [["github_handles_check"]] },
   { name: "teams_plan", title: "Plan teams", summary: "GitHub teams from the roster.", selector: "action", members: [["teams_plan"], ["roster_sync", "roster_sync"], ["team_move_member", "move_member"]] },
   {
@@ -83,7 +85,7 @@ export function addonsInUse(): Set<string> {
 }
 
 /** Operations new since 0.3.0: they had no 0.2.0 tool name. */
-const NEW_OPS = new Set(["github_app", "mode_set", "google_wizard", "backend_check", "drift_check"]);
+const NEW_OPS = new Set(["github_app", "mode_set", "google_wizard", "backend_check", "drift_check", "event_init_plan", "notice_plan"]);
 
 /** 0.2.0 tool name → the tool and selector that replace it (SPEC 12.4). Apply tools all became plan_apply. */
 export const OLD_TOOL_NAMES: Record<string, { tool: string; action?: string; section?: string }> = Object.fromEntries([

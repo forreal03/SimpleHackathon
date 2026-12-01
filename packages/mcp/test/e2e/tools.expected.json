@@ -47,7 +47,7 @@
           ]
         },
         "export_to": {
-          "description": "Absolute path of a new or empty folder, developer only.",
+          "description": "New or empty folder, absolute.",
           "type": "string",
           "minLength": 1
         },
@@ -175,6 +175,37 @@
           "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
         }
       },
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    }
+  },
+  {
+    "name": "event_init_plan",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+        },
+        "from_event": {
+          "description": "Past event to copy.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+        },
+        "org": {
+          "description": "Default github.org.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9-]{1,39}$"
+        },
+        "repo": {
+          "description": "Default the event id.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]{1,100}$"
+        }
+      },
+      "required": [
+        "event"
+      ],
       "$schema": "https://json-schema.org/draft/2020-12/schema"
     }
   },
@@ -993,6 +1024,45 @@
       "required": [
         "event",
         "patch"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    }
+  },
+  {
+    "name": "notice_plan",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+        },
+        "action": {
+          "description": "Default post.",
+          "type": "string",
+          "enum": [
+            "post",
+            "edit",
+            "remove",
+            "draft"
+          ]
+        },
+        "id": {
+          "description": "edit, remove.",
+          "type": "string",
+          "maxLength": 40
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "body": {
+          "type": "string",
+          "maxLength": 4000
+        }
+      },
+      "required": [
+        "event"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema"
     }

@@ -31,7 +31,7 @@ export function registerSetup(r: Registry) {
   r.op(
     "github_app",
     {
-      description: "Local one-time page that creates or connects the org's GitHub App; the key never enters the chat.",
+      description: "Local page that creates or connects the org's GitHub App; keys stay out of chat.",
       input: { org: z.string().regex(/^[A-Za-z0-9-]{1,39}$/) },
       annotations: LOCAL_WRITE,
     },
@@ -44,7 +44,7 @@ export function registerSetup(r: Registry) {
   r.op(
     "google_wizard",
     {
-      description: "Local one-time page: sign-in client id and the sheet's connection code; the key never enters the chat.",
+      description: "Local page: sign-in client id, the sheet's connection code; keys stay out of chat.",
       input: { event: eventArg },
       annotations: LOCAL_WRITE,
     },
@@ -67,8 +67,8 @@ export function registerSetup(r: Registry) {
   r.op(
     "mode_set",
     {
-      description: "guided, or developer (adds JSON Patch and file paths). export_to copies the work folder into a new git-ready folder (MODE-2).",
-      input: { mode: z.enum(["guided", "developer"]), export_to: z.string().min(1).optional().describe("Absolute path of a new or empty folder, developer only.") },
+      description: "guided, or developer (JSON Patch, file paths); export_to copies the folder for git.",
+      input: { mode: z.enum(["guided", "developer"]), export_to: z.string().min(1).optional().describe("New or empty folder, absolute.") },
       annotations: LOCAL_WRITE,
     },
     async (a) => {

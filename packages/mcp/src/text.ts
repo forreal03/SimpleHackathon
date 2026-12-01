@@ -129,6 +129,20 @@ What is set up and what is missing, without values or network. Start here.
   prep_from; freeze_enabled off skips late-push checks and blocks going public without a deadline; track limits the
   freeze fields to one track. Turning a deadline off, removing it or moving it earlier becomes a plan.
 
+## event_init_plan
+- Opens an event in one plan (SPEC 8.4 #7): the site repository (org: default github.org; repo: default the event
+  id; public, for Pages) and Pages, the backend (backend_plan create's steps), then the first revision in the sheet's
+  _config and the site's event.json. Midway the operator approves the sheet menu SimpleHackathon › 연결 and enters the
+  code with setup_wizard action google; plan_apply stops there and the same plan (or a new one) continues. Steps
+  already done are left out. from_event copies a past event's event.yaml under the new id first; fix its dates and
+  name, then call event_init_plan again. For a preset start use setup_wizard action init.
+
+## notice_plan
+- action post (default; title, body), edit (id, title, body) or remove (id): one commit of the site's notices.json.
+  Ids are in the plan's result and on the site. No mail (the mail add-on is not in this kit). action draft plans
+  nothing: it drafts notices for the stage changes ahead (recruiting opens, 3 days before it closes, the day before
+  each session and the start, 3 days before the submission deadline, the results) with the time to post each.
+
 ## decisions_plan
 Decisions from a meeting note, plan or budget (prompt import_decisions, resource hackathon://schema/decision-patch),
 each with evidence (locator, exact quote). Rules, schedule, prizes and site text become event.yaml edits and a new

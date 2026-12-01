@@ -1,4 +1,5 @@
 // event_get, event_plan and plan_apply (SPEC 12.1, 12.2): the v2 config, its scoring trial, and the one apply tool.
+import { existsSync } from "node:fs";
 import { z } from "zod";
 import { applyPlan, createPlan } from "../plans/engine.js";
 import { schedulePlan } from "../plans/schedule.js";
@@ -11,8 +12,11 @@ import { loadV2Event } from "../event/source.js";
 import { DecisionPatchSchema } from "@simple-hackathon/core";
 import { UserError } from "../lib/util.js";
 import { modeOf } from "../setup/settings.js";
+import { eventDir } from "../config/load.js";
 import { driftCheck } from "../event/drift.js";
-import { ctxFor, eventArg, eventCtxFor, idArg, LOCAL_READ, LOCAL_WRITE, operator, READ, type Registry } from "./common.js";
+import { initPlan } from "../plans/init.js";
+import { noticeDrafts, noticePlan } from "../plans/notice.js";
+import { ctxFor, eventArg, eventCtxFor, idArg, LOCAL_READ, LOCAL_WRITE, operator, PLAN, READ, type Registry } from "./common.js";
 
 const reason = z.string().min(1).max(200);
 const sampleArg = z
@@ -104,7 +108,7 @@ export function registerEvent(r: Registry) {
     "decisions_plan",
     {
       description:
-        "Plans decisions from a meeting note, plan or budget (prompt import_decisions) as event.yaml edits; teams and staff are only checked.",
+        "Plans decisions from a meeting note, plan or budget (prompt import_decisions) as event.yaml edits.",
       input: { event: eventArg, patch: DecisionPatchSchema },
       annotations: LOCAL_READ,
     },
@@ -119,8 +123,44 @@ export function registerEvent(r: Registry) {
   r.kinds.set("decisions", { kind: decisionsPlan as never, online: false });
 
   r.op(
+    "event_init_plan",
+    {
+      description: "Opens an event: site repo, Pages, backend, first revision; from_event copies a past event.",
+      input: {
+        event: eventArg,
+        from_event: eventArg.optional().describe("Past event to copy."),
+        org: z.string().regex(/^[A-Za-z0-9-]{1,39}$/).optional().describe("Default github.org."),
+        repo: z.string().regex(/^[A-Za-z0-9._-]{1,100}$/).optional().describe("Default the event id."),
+      },
+      annotations: PLAN,
+    },
+    async (a, call) => {
+      const { event, ...input } = a;
+      return createPlan(await eventCtxFor(event, call.approver, !!input.from_event), initPlan, input);
+    },
+  );
+  r.op(
+    "notice_plan",
+    {
+      description: "Posts, edits or takes down a site notice.",
+      input: {
+        event: eventArg,
+        action: z.enum(["post", "edit", "remove", "draft"]).optional().describe("Default post."),
+        id: z.string().max(40).optional().describe("edit, remove."),
+        title: z.string().max(120).optional(),
+        body: z.string().max(4000).optional(),
+      },
+      annotations: PLAN,
+    },
+    async (a, call) => {
+      const { event, action, ...rest } = a;
+      if (action === "draft") return noticeDrafts(event);
+      return createPlan(await eventCtxFor(event, call.approver), noticePlan, { action: action ?? "post", ...rest });
+    },
+  );
+  r.op(
     "drift_check",
-    { description: "Revision and hash of event.yaml, the sheet's _config and the site's event.json.", input: { event: eventArg }, annotations: READ },
+    { description: "Config revision in folder, sheet and site.", input: { event: eventArg }, annotations: READ },
     async (a) => driftCheck(a.event, operator()),
   );
 
@@ -166,12 +206,15 @@ export function registerEvent(r: Registry) {
       needsPerson: true,
     },
     async (a, call) => {
-      const ctx = await eventCtxFor(a.event, call.approver);
+      // An event_init_plan that copies a past event is applied before the new folder has an event.yaml.
+      const ctx = await eventCtxFor(a.event, call.approver, existsSync(eventDir(a.event)));
       const plan = ctx.db.getPlan(a.plan_id);
       if (!plan) throw new UserError(`Unknown plan "${a.plan_id}".`);
       if (plan.kind === "event") return applyPlan(ctx, eventPlan, a.plan_id, a.confirm_code);
       if (plan.kind === "decisions") return applyPlan(ctx, decisionsPlan, a.plan_id, a.confirm_code);
       if (plan.kind === "backend") return applyPlan(ctx, backendPlan, a.plan_id, a.confirm_code);
+      if (plan.kind === "event_init") return applyPlan(ctx, initPlan, a.plan_id, a.confirm_code);
+      if (plan.kind === "notice") return applyPlan(ctx, noticePlan, a.plan_id, a.confirm_code);
       const known = r.kinds.get(plan.kind);
       if (!known) throw new UserError(`Plan ${a.plan_id} has an unknown kind "${plan.kind}".`);
       return applyPlan(await ctxFor(a.event, known.online, call.approver), known.kind, a.plan_id, a.confirm_code);

@@ -10,7 +10,7 @@ import { ADDON_TOOLS, expectSurface } from "./surface.js";
 const ADDONS_ON = "  github_ops: { enabled: true }\n  integrity_check: { enabled: true }\n  apps_review: { enabled: true }\n";
 
 describe("tool surface of dist/index.js", () => {
-  it.each(["2025", "2026"] as const)("lists the 14 tools, their input schemas and the name table (%s protocol)", async (era) => {
+  it.each(["2025", "2026"] as const)("lists the 16 tools, their input schemas and the name table (%s protocol)", async (era) => {
     const server = await startServer({ era });
     try {
       await expectSurface(server.client);
@@ -19,7 +19,7 @@ describe("tool surface of dist/index.js", () => {
     }
   });
 
-  it.each(["2025", "2026"] as const)("lists 16 with the add-ons on and follows the config (%s protocol)", async (era) => {
+  it.each(["2025", "2026"] as const)("lists 18 with the add-ons on and follows the config (%s protocol)", async (era) => {
     const home = exampleHome();
     const file = path.join(home, "events", "example-2027", "event.yaml");
     const before = readFileSync(file, "utf8");
@@ -35,7 +35,7 @@ describe("tool surface of dist/index.js", () => {
       await server.call("setup_status");
       await vi.waitFor(() => expect(changed).toBeGreaterThan(0));
       const names = (await server.client.listTools()).tools.map((t) => t.name);
-      expect(names).toHaveLength(14);
+      expect(names).toHaveLength(16);
       for (const name of ADDON_TOOLS) expect(names).not.toContain(name);
       await sub?.close();
     } finally {
