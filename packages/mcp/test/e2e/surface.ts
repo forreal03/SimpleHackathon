@@ -34,7 +34,7 @@ export const ADDON_TOOLS = ["repo_activity", "apps_review_plan"];
 export async function expectSurface(client: Client, addons = false) {
   expect(client.getServerVersion()?.version).toBe(VERSION);
   const surface = await surfaceOf(client);
-  expect(surface).toHaveLength(addons ? 16 : 14);
+  expect(surface).toHaveLength(addons ? 18 : 16);
   const expected = JSON.parse(readFileSync(EXPECTED_FILE, "utf8")) as { name: string }[];
   expect(surface).toEqual(addons ? expected : expected.filter((t) => !ADDON_TOOLS.includes(t.name)));
   expect(surface.filter((t) => t._meta?.["anthropic/requiresUserInteraction"] === true).map((t) => t.name)).toEqual(["plan_apply"]);

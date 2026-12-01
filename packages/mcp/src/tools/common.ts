@@ -1,5 +1,5 @@
 // What the tool files share: the operation registry, argument schemas, annotations and the per-call contexts.
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
@@ -110,9 +110,10 @@ export async function ctxFor(eventId: string, online = true, approver?: Approver
 }
 
 /** Context for plans on the v2 config alone: no GitHub client. */
-export async function eventCtxFor(eventId: string, approver?: Approver): Promise<EventCtx> {
+export async function eventCtxFor(eventId: string, approver?: Approver, newEvent = false): Promise<EventCtx> {
   const dir = eventDir(eventId);
-  if (!existsSync(path.join(dir, "event.yaml"))) throw new UserError(`No config for event "${eventId}" (looked for events/${eventId}/event.yaml).`);
+  if (newEvent) mkdirSync(dir, { recursive: true }); // event_init_plan copying a past event into a new folder
+  else if (!existsSync(path.join(dir, "event.yaml"))) throw new UserError(`No config for event "${eventId}" (looked for events/${eventId}/event.yaml).`);
   const db = await openState(dir);
   return { ev: { id: eventId, cfg: { write_delay_ms: 0 } }, dir, db, actor: operator(), ...(approver ? { approver } : {}) };
 }

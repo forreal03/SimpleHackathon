@@ -12,7 +12,7 @@ export function registerGoogle(r: Registry) {
   r.op(
     "backend_plan",
     {
-      description: "The event's Apps Script backend: create (tier 1 clasp, tier 0 steps), upgrade, addons, rollback.",
+      description: "Apps Script backend: create (tier 1 clasp, tier 0 steps), upgrade, addons, rollback.",
       input: {
         event: eventArg,
         action: z.enum(["create", "upgrade", "addons", "rollback"]).optional().describe("Default create."),
