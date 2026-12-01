@@ -113,10 +113,13 @@ describe("simple-hackathon export --dev (MODE-2)", () => {
     expect(existsSync(path.join(repo, "secrets.env"))).toBe(false);
     expect(readFileSync(path.join(repo, ".gitignore"), "utf8")).toBe(DEV_GITIGNORE);
     expect(await runCli(["check", path.join(repo, "events/corp-hack-2027/event.yaml")])).toBe(0);
-    // git itself agrees with trackedInDev about the .gitignore.
-    execFileSync("git", ["init", "-q"], { cwd: repo });
-    execFileSync("git", ["add", "-A"], { cwd: repo });
-    const staged = execFileSync("git", ["ls-files"], { cwd: repo, encoding: "utf8" }).trim().split("\n").sort();
+    // git itself agrees with trackedInDev about the .gitignore. A git hook (pre-push runs this test) sets GIT_DIR and
+    // friends for the repository being pushed; without clearing them, these commands would work on that repository.
+    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_")));
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: repo, env, encoding: "utf8" });
+    git("init", "-q");
+    git("add", "-A");
+    const staged = git("ls-files").trim().split("\n").sort();
     expect(staged).toEqual([".gitignore", "events/corp-hack-2027/event.yaml", "profiles/example-corp.yaml"]);
     expect(trackedInDev("events/x/assets/logo.svg")).toBe(true);
     expect(trackedInDev("profiles/assets/roster.csv")).toBe(false);
