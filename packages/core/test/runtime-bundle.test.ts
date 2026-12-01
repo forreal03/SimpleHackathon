@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { buildRuntime } from "../scripts/build-runtime.mjs";
+import { es2019Context } from "../scripts/es2019.mjs";
 import { compileFormula } from "../src/formula/parse.js";
 import { evaluateCondition } from "../src/runtime/conditions.js";
 import { evaluate } from "../src/runtime/formula/evaluate.js";
@@ -24,12 +25,12 @@ const CASES: { source: string; vars: Record<string, number> }[] = [
   { source: "((1000000000 ^ 4) ^ 4) ^ 3 + x * x", vars: { x: 1e200 } },
 ];
 
-describe("runtime bundle (dist/runtime.gs.js)", () => {
+describe("engine bundle (dist/engine.gs.js)", () => {
   let code = "";
   let ctx: vm.Context;
   beforeAll(async () => {
-    code = await buildRuntime({ write: false });
-    ctx = vm.createContext({});
+    code = (await buildRuntime({ write: false }))["engine.gs.js"];
+    ctx = es2019Context();
     vm.runInContext(code, ctx);
   });
 
@@ -40,7 +41,7 @@ describe("runtime bundle (dist/runtime.gs.js)", () => {
   };
 
   it("starts with a banner naming the kit version", () => {
-    expect(code.split("\n")[0]).toBe(`// ${pkg.name} runtime v${pkg.version}. Generated from src/runtime by scripts/build-runtime.mjs; do not edit.`);
+    expect(code.split("\n")[0]).toBe(`// ${pkg.name} engine v${pkg.version}. Generated from src/runtime by scripts/build-runtime.mjs; do not edit.`);
   });
 
   it("keeps Korean messages readable and names modules relative to the package, wherever it is built", () => {
@@ -50,9 +51,9 @@ describe("runtime bundle (dist/runtime.gs.js)", () => {
     expect(code).not.toContain(pkgDir);
   });
 
-  it("defines SHK in a context without Node globals", () => {
+  it("defines SHK_ENGINE in an ES2019 context without Node globals", () => {
     expect(vm.runInContext("[typeof process, typeof require, typeof Buffer, typeof module]", ctx)).toEqual(["undefined", "undefined", "undefined", "undefined"]);
-    const api = vm.runInContext("Object.keys(SHK).sort()", ctx) as string[];
+    const api = vm.runInContext("Object.keys(SHK_ENGINE).sort()", ctx) as string[];
     expect(api).toEqual(
       expect.arrayContaining([
         "assignPrizes",
@@ -90,7 +91,7 @@ describe("runtime bundle (dist/runtime.gs.js)", () => {
     };
     for (const cond of [{ field: "이름", matches: "^김" }, { field: "이름", in: Array.from({ length: 201 }, (_, i) => i) }]) {
       ctx.input = JSON.stringify({ cond, person });
-      const inside = thrown(() => vm.runInContext("SHK.evaluateCondition(JSON.parse(input).cond, JSON.parse(input).person)", ctx));
+      const inside = thrown(() => vm.runInContext("SHK_ENGINE.evaluateCondition(JSON.parse(input).cond, JSON.parse(input).person)", ctx));
       expect(inside).toEqual(thrown(() => evaluateCondition(cond as never, person)));
       expect(inside?.name).toBe("EngineError");
     }
@@ -101,16 +102,16 @@ describe("runtime bundle (dist/runtime.gs.js)", () => {
       const compiled = compileFormula(source, Object.keys(vars));
       expect(compiled.ok, source).toBe(true);
       if (!compiled.ok) continue;
-      expect(inBundle("SHK.evaluate(input.ast, input.vars)", { ast: compiled.ast, vars })).toEqual(evaluate(compiled.ast, vars));
+      expect(inBundle("SHK_ENGINE.evaluate(input.ast, input.vars)", { ast: compiled.ast, vars })).toEqual(evaluate(compiled.ast, vars));
     }
   });
 
   it("rejects tampered ASTs exactly like Node", () => {
     const tampered = [{ k: "c", f: "constructor", a: [] }, { k: "b", o: "%", a: { k: "n", v: 1 }, b: { k: "n", v: 2 } }, { k: "v", n: "votes" }];
     for (const ast of tampered) {
-      expect(inBundle("SHK.validateAst(input.ast, ['judge'])", { ast })).toEqual(validateAst(ast, ["judge"]));
+      expect(inBundle("SHK_ENGINE.validateAst(input.ast, ['judge'])", { ast })).toEqual(validateAst(ast, ["judge"]));
     }
-    expect(() => vm.runInContext("SHK.evaluate({ k: 'x' }, {})", ctx)).toThrow("E_AST_INVALID: 수식 AST가 올바르지 않아 계산하지 않았습니다.");
+    expect(() => vm.runInContext("SHK_ENGINE.evaluate({ k: 'x' }, {})", ctx)).toThrow("E_AST_INVALID: 수식 AST가 올바르지 않아 계산하지 않았습니다.");
   });
 });
 

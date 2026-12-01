@@ -3,7 +3,7 @@
   "kit": {
     "version": "0.1.0"
   },
-  "config_hash": "c17bf41c7807213f",
+  "config_hash": "a76458d7cdb6bbcb",
   "event": {
     "id": "corp-hack-2027",
     "name": "사내 해커톤 2027",
@@ -95,6 +95,7 @@
       "email_domains": [
         "example.com"
       ],
+      "hosted_domains": [],
       "github": {
         "required": false,
         "verify": "format"

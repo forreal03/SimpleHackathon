@@ -54,6 +54,13 @@ const GROUPS: Group[] = [
     spec: 180,
   },
   {
+    // Everything the rules entry (src/runtime/rules.ts) reaches, without the data files. Keep in step with its imports.
+    name: "rules 번들 전체 (core contract 12)",
+    files: ["rules.ts", "util.ts", "errors.ts", "conditions.ts", "divisions.ts", "intake.ts", "schedule.ts", "config-shape.ts", "selftest.ts"].map((f) => `packages/core/src/runtime/${f}`),
+    ceiling: 650,
+    spec: 650,
+  },
+  {
     name: "사이트 core JS (SPEC 11.6)",
     files: ["packages/forms/site/assets/app.js"],
     ceiling: 1272,

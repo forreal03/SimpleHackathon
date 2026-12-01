@@ -528,3 +528,117 @@ export interface DivisionReview {
   review: boolean;
   reasons: ("MEMBERS_CHANGED" | "DIVISION_CHANGED" | "NOT_ELIGIBLE" | "OVERRIDE_NOT_OPEN")[];
 }
+
+// ── Rules bundle: application check, schedule windows, _config shape (design doc 7.10, 8.3, 11.2) ──────────────
+
+/** A question of `intake.fields` as event.json and _config carry it. */
+export interface IntakeField {
+  key: string;
+  label?: string;
+  type: "text" | "tel" | "textarea" | "single" | "multi" | "github" | "number" | "date";
+  required?: boolean;
+  /** Longest answer in code points; defaults per type (FIELD_MAX_LENGTH). */
+  max?: number;
+  format?: FormatPreset;
+  options?: string[];
+  /** multi: choices that may not be picked together with another one. */
+  solo?: string[];
+  section?: string;
+  roster?: "name" | "github_login" | "team_hint";
+}
+
+/** `intake` as event.json and _config carry it. */
+export interface PublicIntake {
+  identity: { email_domains?: string[]; hosted_domains?: string[]; github?: { required?: boolean; verify?: string } };
+  eligibility: EligibilityRule[];
+  fields: IntakeField[];
+  consents: { key: string; text: string; version: string }[];
+}
+
+export interface ApplicationInput {
+  /** What the backend took from the verified ID token; the site passes the signed-in account. */
+  identity: { email: string; hosted_domain: string | null };
+  answers: Record<string, unknown>;
+  /** Consent key → the version the applicant agreed to. */
+  accepted: Record<string, string>;
+  /** Staff's override of the eligibility rules for this person (design doc 7.9). */
+  eligibility_override?: { reason: string } | null;
+}
+
+export type FieldErrorCode = "IDENTITY_DOMAIN" | "IDENTITY_HOSTED_DOMAIN" | "REQUIRED" | "TYPE" | "FORMAT" | "LENGTH" | "OPTION" | "SOLO" | "CONSENT";
+
+/** One problem with one answer; the words come from the string tables (design doc 7.7), never the answer itself. */
+export interface FieldError {
+  key: string;
+  code: FieldErrorCode;
+  params: Record<string, string | number>;
+}
+
+export interface ApplicationCheck {
+  ok: boolean;
+  /** Cleaned answers of the configured questions, in config order. */
+  values: Record<string, Answer>;
+  /** Answers to keys that are not questions: dropped, only counted (PRIV-2). */
+  dropped: number;
+  errors: FieldError[];
+  eligibility: { ok: boolean; overridden: boolean; messages: string[]; failed: number[] };
+}
+
+/** What trackWindows reads: event.json or the config of _config. */
+export interface ScheduleSource {
+  schedule: {
+    recruit?: { open?: string; close?: string };
+    main?: { start?: string; end?: string; submit_deadline?: string; grace_min?: number };
+    score_until?: string;
+    results_at?: string;
+  };
+  tracks: Record<string, { submit_deadline?: string; vote?: { from: string; until: string } }>;
+  addons?: Record<string, { enabled?: boolean } | Record<string, unknown>>;
+}
+
+/** The effective times of one track, or of the event when track is null (design doc 8.3). */
+export interface TrackWindows {
+  recruit: { open: string | null; close: string | null };
+  submit_deadline: string | null;
+  grace_min: number;
+  /** isoToMs(submit_deadline) + grace_min minutes: the last accepted moment. */
+  accept_until_ms: number | null;
+  /** Only with popular_vote on. */
+  vote: { from: string; until: string } | null;
+  score_until: string | null;
+  results_at: string | null;
+}
+
+export type RecruitState = "before" | "open" | "closed";
+
+/**
+ * The sheet's _config tab (design doc 11.2): the event's config at one revision. `config` is the resolved config
+ * without the MCP-only `roster` section; secrets are never in it (V8). public_hash is the config_hash of the
+ * event.json of the same revision.
+ */
+export interface ConfigTab {
+  kind: "config";
+  schema: 2;
+  kit: { version: string };
+  revision: number;
+  config_hash: string;
+  public_hash: string;
+  config: {
+    event: { id: string; timezone?: string; [k: string]: unknown };
+    site: { google_client_id?: string; [k: string]: unknown };
+    intake: PublicIntake;
+    modules: Record<string, boolean>;
+    addons: Record<string, Record<string, unknown>>;
+    [k: string]: unknown;
+  } & ScheduleSource;
+}
+
+/** What selfTest runs: a function of the rules bundle, its arguments as JSON, and the expected result as JSON. */
+export interface SelfTestVector {
+  name: string;
+  fn: "evaluateCondition" | "roundHalfAway" | "isoToMs" | "checkFormat" | "trackWindows" | "validateApplication" | "recruitState";
+  args: unknown[];
+  /** A path into the result to compare ("" for the whole result), and the expected value there. */
+  pick: string;
+  want: unknown;
+}

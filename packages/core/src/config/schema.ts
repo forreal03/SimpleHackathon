@@ -389,6 +389,8 @@ const IntakeSchema = z.strictObject({
       one_per_account: z.boolean().default(true),
       /** Empty: every Google account. */
       email_domains: z.array(z.string()).default([]),
+      /** Empty: no limit. Otherwise the ID token's hd must be one of these (case-insensitive, exact). */
+      hosted_domains: z.array(z.string()).default([]),
       github: z.strictObject({ required: z.boolean().default(false), verify: z.enum(["format", "exists"]).default("format") }).prefault({}),
     })
     .prefault({}),
@@ -443,6 +445,8 @@ export const ResolvedConfigSchema = z
         accent: z.string().regex(/^#(?:[0-9a-fA-F]{3}){1,2}$/, 'accent는 "#3b6ef5"처럼 색 코드로 적습니다.').optional(),
         links: z.array(z.strictObject({ label: z.string().min(1), url: z.string().min(1) })).default([]),
         contact: z.strictObject({ email: z.string().optional(), url: z.string().optional() }).optional(),
+        /** The participant sign-in OAuth client ID (a public value, SPEC 9.2); the backend checks ID tokens' aud against it. */
+        google_client_id: z.string().regex(/^[A-Za-z0-9-]+\.apps\.googleusercontent\.com$/, "google_client_id는 Google Cloud 콘솔의 OAuth 클라이언트 ID(…apps.googleusercontent.com)로 적습니다.").optional(),
       })
       .prefault({}),
     schedule: ScheduleSchema.prefault({}),

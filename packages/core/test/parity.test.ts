@@ -1,8 +1,9 @@
-// dist/runtime.gs.js in an empty vm context (no Node globals) must score, rank, award and assign
+// dist/engine.gs.js in an empty vm context (no Node globals) must score, rank, award and assign
 // divisions exactly like the Node import, on fixtures built from both examples' event.json.
 import vm from "node:vm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { buildRuntime } from "../scripts/build-runtime.mjs";
+import { es2019Context } from "../scripts/es2019.mjs";
 import type { EventJson } from "../src/build/event-json.js";
 import * as runtime from "../src/runtime/index.js";
 import type { DivisionInput, JudgeSheet, TeamMember, TeamRef, TeamVotes } from "../src/runtime/types.js";
@@ -100,11 +101,11 @@ const FIXTURES = [...referenceFixtures(), companyFixture()];
 /** Through JSON, the way values cross into and out of the Apps Script server. */
 const json = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
-describe("runtime parity: dist/runtime.gs.js vs Node", () => {
+describe("runtime parity: dist/engine.gs.js vs Node", () => {
   let ctx: vm.Context;
   beforeAll(async () => {
-    ctx = vm.createContext({});
-    vm.runInContext(await buildRuntime({ write: false }), ctx);
+    ctx = es2019Context();
+    vm.runInContext((await buildRuntime({ write: false }))["engine.gs.js"], ctx);
   });
 
   const inBundle = (expr: string, input: unknown): unknown => {
@@ -127,17 +128,17 @@ describe("runtime parity: dist/runtime.gs.js vs Node", () => {
       const ranked = runtime.rankTeams(scores, fixture.scoring.rankGroups);
       const awards = runtime.assignPrizes(ranked, runtime.prizesByTrack(fixture.tracks));
       expect(awards.some((a) => a.teams.length > 0)).toBe(true);
-      expect(inBundle("SHK.computeTeamScores(input.scoring, input.teams, input.sheets, input.votes)", fixture)).toEqual(json(scores));
-      expect(inBundle("SHK.rankTeams(input.scores, input.rankGroups)", { scores, rankGroups: fixture.scoring.rankGroups })).toEqual(json(ranked));
-      expect(inBundle("SHK.assignPrizes(input.ranked, SHK.prizesByTrack(input.tracks))", { ranked, tracks: fixture.tracks })).toEqual(json(awards));
+      expect(inBundle("SHK_ENGINE.computeTeamScores(input.scoring, input.teams, input.sheets, input.votes)", fixture)).toEqual(json(scores));
+      expect(inBundle("SHK_ENGINE.rankTeams(input.scores, input.rankGroups)", { scores, rankGroups: fixture.scoring.rankGroups })).toEqual(json(ranked));
+      expect(inBundle("SHK_ENGINE.assignPrizes(input.ranked, SHK_ENGINE.prizesByTrack(input.tracks))", { ranked, tracks: fixture.tracks })).toEqual(json(awards));
     });
 
     if (fixture.divisions.length === 0) continue;
     it(`resolves divisions like Node: ${fixture.name}`, () => {
       const expected = fixture.divisions.map((c) => runtime.resolveDivision(c));
-      expect(inBundle("input.map((c) => SHK.resolveDivision(c))", fixture.divisions)).toEqual(json(expected));
+      expect(inBundle("input.map((c) => SHK_ENGINE.resolveDivision(c))", fixture.divisions)).toEqual(json(expected));
       const frozen = fixture.divisions.map((c) => runtime.freezeDivision(c, "team_lock", "2027-03-02T09:00:00+09:00", 3));
-      expect(inBundle("input.map((c) => SHK.freezeDivision(c, 'team_lock', '2027-03-02T09:00:00+09:00', 3))", fixture.divisions)).toEqual(json(frozen));
+      expect(inBundle("input.map((c) => SHK_ENGINE.freezeDivision(c, 'team_lock', '2027-03-02T09:00:00+09:00', 3))", fixture.divisions)).toEqual(json(frozen));
     });
   }
 });

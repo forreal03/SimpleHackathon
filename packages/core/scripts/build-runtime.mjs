@@ -1,41 +1,52 @@
-// Bundles src/runtime into dist/runtime.gs.js: one IIFE that defines the global `SHK`, for the
-// Apps Script server. Run directly (npm run build) or import buildRuntime() (the parity tests do).
+// Builds the runtime bundles of design doc 1.2 from src/runtime:
+//   dist/rules.gs.js   global SHK: the rules the backend and the site decide with (the backend's Rules.gs)
+//   dist/rules.min.js  the same code minified (the site's kit/<version>/rules.js)
+//   dist/engine.gs.js  global SHK_ENGINE: the whole runtime, for the parity tests and other JS hosts
+// rules.gs.js and engine.gs.js are not minified: people read them in the Apps Script editor, and the deployed file
+// has to be byte for byte the release's (sha256, SPEC BE-8). Run directly (npm run build) or import buildRuntime().
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
 const pkgDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-export const RUNTIME_OUT = path.join(pkgDir, "dist", "runtime.gs.js");
+export const BUNDLES = ["rules.gs.js", "rules.min.js", "engine.gs.js"];
 
-/** Builds the bundle and returns its text. With `write: false` nothing is written to disk. */
+/** Builds the three bundles and returns { name: text }. With `write: false` nothing is written to disk. */
 export async function buildRuntime({ write = true } = {}) {
   const pkg = JSON.parse(readFileSync(path.join(pkgDir, "package.json"), "utf8"));
-  const result = await build({
-    // Module path comments are relative to the package wherever the build runs from, and Korean
-    // messages stay readable in the Apps Script editor instead of becoming \u escapes.
-    absWorkingDir: pkgDir,
-    charset: "utf8",
-    entryPoints: [path.join(pkgDir, "src", "runtime", "index.ts")],
-    outfile: RUNTIME_OUT,
-    bundle: true,
-    format: "iife",
-    globalName: "SHK",
-    target: "es2019",
-    platform: "neutral",
-    banner: { js: `// ${pkg.name} runtime v${pkg.version}. Generated from src/runtime by scripts/build-runtime.mjs; do not edit.` },
-    write: false,
-    logLevel: "warning",
-  });
-  const text = result.outputFiles[0].text;
+  const one = async (entry, globalName, label, minify) => {
+    const result = await build({
+      // Module path comments are relative to the package wherever the build runs from, and Korean
+      // messages stay readable in the Apps Script editor instead of becoming \u escapes.
+      absWorkingDir: pkgDir,
+      charset: "utf8",
+      entryPoints: [path.join(pkgDir, "src", "runtime", entry)],
+      bundle: true,
+      format: "iife",
+      globalName,
+      target: "es2019",
+      platform: "neutral",
+      minify,
+      banner: { js: `// ${pkg.name} ${label} v${pkg.version}. Generated from src/runtime by scripts/build-runtime.mjs; do not edit.` },
+      write: false,
+      logLevel: "warning",
+    });
+    return result.outputFiles[0].text;
+  };
+  const out = {
+    "rules.gs.js": await one("rules.ts", "SHK", "rules", false),
+    "rules.min.js": await one("rules.ts", "SHK", "rules", true),
+    "engine.gs.js": await one("index.ts", "SHK_ENGINE", "engine", false),
+  };
   if (write) {
-    mkdirSync(path.dirname(RUNTIME_OUT), { recursive: true });
-    writeFileSync(RUNTIME_OUT, text);
+    mkdirSync(path.join(pkgDir, "dist"), { recursive: true });
+    for (const [name, text] of Object.entries(out)) writeFileSync(path.join(pkgDir, "dist", name), text);
   }
-  return text;
+  return out;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  await buildRuntime();
-  console.log(`built ${path.relative(process.cwd(), RUNTIME_OUT)}`);
+  const out = await buildRuntime();
+  for (const name of Object.keys(out)) console.log(`built dist/${name}`);
 }

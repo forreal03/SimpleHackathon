@@ -93,4 +93,8 @@ export const ENGINE_MESSAGES = {
   INDIVIDUAL_MEMBERS: "개인 트랙(unit: individual)의 판정에는 팀원이 정확히 한 명이어야 합니다.",
   OVERRIDE_REASON: "부문 덮어쓰기에는 1자부터 500자까지의 사유가 있어야 합니다.",
   FORMAT_PRESET: "알 수 없는 형식 프리셋입니다.",
+  ISO: "시각은 YYYY-MM-DDTHH:mm:ss+09:00 꼴로 날짜, 시각, UTC 오프셋(또는 Z)을 붙여 적어야 합니다.",
+  TRACK_UNKNOWN: '모르는 트랙 "{id}"입니다.',
+  APPLICATION_INPUT: "신청 입력의 모양이 올바르지 않습니다. answers와 accepted는 객체이고 질문 수보다 20개 넘게 많은 키를 받지 않습니다.",
+  CONFIG_SHAPE: "_config의 {path} 값이 올바르지 않습니다.",
 } as const;

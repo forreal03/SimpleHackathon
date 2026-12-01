@@ -48,3 +48,30 @@ function shift(x: number, by: number): number {
   const [mantissa, exponent = "0"] = String(x).split("e");
   return Number(`${mantissa}e${Number(exponent) + by}`);
 }
+
+const ISO_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{3}))?)?(?:Z|([+-])(\d{2}):(\d{2}))$/;
+
+/** Days in a month of the proleptic Gregorian calendar, without Date. */
+export function daysInMonth(y: number, m: number): number {
+  if (m === 2) return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 ? 29 : 28;
+  return m === 4 || m === 6 || m === 9 || m === 11 ? 30 : 31;
+}
+
+/**
+ * An Iso time (design doc 0.2: date, time, seconds and milliseconds optional, then Z or ±HH:mm) as UTC epoch
+ * milliseconds, computed with integers (days from civil) instead of Date. A string that breaks the rule is E_INPUT.
+ */
+export function isoToMs(iso: string): number {
+  const m = typeof iso === "string" ? ISO_RE.exec(iso) : null;
+  const n = (i: number): number => (m && m[i] ? Number(m[i]) : 0);
+  const offset = m && m[8] ? (m[8] === "-" ? -1 : 1) * (n(9) * 60 + n(10)) : 0;
+  if (!m || n(2) < 1 || n(2) > 12 || n(3) < 1 || n(3) > daysInMonth(n(1), n(2)) || n(4) > 23 || n(5) > 59 || n(6) > 59 || n(9) > 23 || n(10) > 59) {
+    throw new EngineError("E_INPUT", ["time", ENGINE_MESSAGES.ISO]);
+  }
+  const y = n(1) - (n(2) <= 2 ? 1 : 0);
+  const era = Math.floor(y / 400);
+  const yoe = y - era * 400;
+  const doy = Math.floor((153 * (n(2) + (n(2) > 2 ? -3 : 9)) + 2) / 5) + n(3) - 1;
+  const days = era * 146097 + yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy - 719468;
+  return ((days * 24 + n(4)) * 60 + n(5) - offset) * 60000 + n(6) * 1000 + n(7);
+}
