@@ -42,6 +42,11 @@
             "developer"
           ]
         },
+        "export_to": {
+          "description": "Absolute path of a new or empty folder, developer only.",
+          "type": "string",
+          "minLength": 1
+        },
         "event": {
           "type": "string",
           "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"

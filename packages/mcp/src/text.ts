@@ -29,6 +29,11 @@ not verify a person's approval. Plans expire after 15 minutes and are refused if
 changed. event_plan(schedule) plans only changes that turn a deadline off, remove it or move it earlier.
 decisions_plan takes decisions extracted from a meeting note, plan or budget (prompt import_decisions) and plans
 event.yaml edits plus a new applied revision; show its high-impact items and refused decisions first.
+Organisation-wide values (privacy notice, contact, sign-in domains) go into the profile the event extends, and
+every other event using that profile is checked (info.layer, info.profile_shared_with).
+
+repo_activity and apps_review_plan exist only while an event turns on the add-on integrity_check or apps_review.
+If one does not appear after turning it on, restart the server (the client may ignore tools/list_changed).
 
 0.2.0 names -> 0.3.0: event_init setup_wizard(init); roster_source_set setup_wizard(roster_source);
 org_check doctor; roster_sources doctor(roster); status_report status; teams_list status(teams);
@@ -65,7 +70,10 @@ What is set up and what is missing, without values or network. Start here.
   roster_source: local CSV files or google_sheets (spreadsheet = the sheet's link). overwrite replaces event.yaml.
 - github: a local one-time page (15 minutes) that creates or connects the org's GitHub App. The private key goes to
   the OS keychain (or a 0600 secrets.env), never through the chat.
-- mode: guided or developer (adds JSON Patch, values, file locations); HACKATHON_OPS_MODE wins.
+- mode: guided or developer (adds JSON Patch, values, file locations); HACKATHON_OPS_MODE wins. With developer,
+  export_to (an absolute path to a new or empty folder) copies the work folder there for git: only profiles/,
+  policies/ and events/<id>/event.yaml (and assets/) are tracked; secrets.env is not copied. Then point
+  HACKATHON_OPS_HOME at it (CLI: simple-hackathon export --dev <dir>).
 - roster_source: local (writes empty CSVs with headers) or google_sheets.
 
 ## doctor
@@ -96,6 +104,10 @@ What is set up and what is missing, without values or network. Start here.
 Decisions from a meeting note, plan or budget (prompt import_decisions, resource hackathon://schema/decision-patch),
 each with evidence (locator, exact quote). Rules, schedule, prizes and site text become event.yaml edits and a new
 revision; teams and staff are only checked until M3. budget_total is compared with the prize total.
+Each edit names its layer: what describes the organisation (privacy notice, site contact, sign-in domains, time
+zone) goes into the work folder's profile the event extends, unless event.yaml sets that value itself or there is
+no such profile. A profile edit is checked against every event that extends it; one that would break another
+event stops the plan.
 
 ## participants_plan
 Checks that every roster GitHub username is a real user account.

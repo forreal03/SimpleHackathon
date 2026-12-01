@@ -9,15 +9,17 @@ import {
   buildEventJson,
   checkFile,
   checkRosterDecisions,
+  chooseLayer,
   diffConfigs,
   editYaml,
   hashOf,
   prizeTotal,
   type DecisionEdit,
   type DecisionPatch,
+  type LayerChoice,
   type ResolvedConfig,
 } from "@simple-hackathon/core";
-import { homeDir } from "../config/load.js";
+import { eventIds, homeDir } from "../config/load.js";
 import { maskEmail, sha256, untrusted, UserError, writeAtomic } from "../lib/util.js";
 import { unknownOp, type Change, type PlanKind } from "../plans/engine.js";
 import { V010_NOTE } from "./get.js";
@@ -85,7 +87,39 @@ export function decisionsInput(dir: string, patch: DecisionPatch, cfg: ResolvedC
   };
 }
 
-type Op = "write_event_yaml" | "write_revision";
+/** Whether `file` is inside `root` (both absolute). */
+function inside(root: string, file: string): boolean {
+  const rel = path.relative(path.resolve(root), path.resolve(file));
+  return !!rel && !rel.startsWith("..") && !path.isAbsolute(rel);
+}
+
+/** Why an organisation-wide edit stays in event.yaml, in the result's words. */
+function layerReason(choice: LayerChoice): { layer_note?: string } {
+  if (choice.reason === "no_profile") return { layer_note: "조직 공통 설정이지만 이 대회가 작업 폴더의 profile을 쓰지 않아 event.yaml에 씁니다." };
+  if (choice.reason === "event_sets_it") return { layer_note: "조직 공통 설정이지만 event.yaml이 이 값을 직접 정하고 있어 event.yaml에 씁니다." };
+  return {};
+}
+
+/**
+ * The other events of the work folder that extend `profileFile`. Each is checked with the edited profile; one that
+ * would get more errors than it has now stops the plan (a profile change must not break another event, CFG-3).
+ */
+export function othersUsing(eventId: string, profileFile: string, texts: Record<string, string>): string[] {
+  const out: string[] = [];
+  for (const id of eventIds()) {
+    if (id === eventId) continue;
+    const file = path.join(homeDir(), "events", id, "event.yaml");
+    const before = checkFile(file, { home: homeDir() });
+    if (!before.files.some((f) => f.path === profileFile)) continue;
+    const after = checkFile(file, { home: homeDir(), texts });
+    const errors = (c: typeof before) => c.diagnostics.filter((d) => d.severity === "error").length;
+    if (errors(after) > errors(before)) throw configErrors(after.diagnostics, `events/${id}/event.yaml (it extends the same profile) with this profile change`);
+    out.push(id);
+  }
+  return out;
+}
+
+type Op = "write_profile_yaml" | "write_event_yaml" | "write_revision";
 
 export const decisionsPlan: PlanKind<DecisionsInput, Op, EventCtx> = {
   kind: "decisions",
@@ -108,18 +142,40 @@ export const decisionsPlan: PlanKind<DecisionsInput, Op, EventCtx> = {
 
     let next: ResolvedConfig = ev.config;
     const changes: Change<Op>[] = [];
+    // CFG-3: an organisation-wide edit goes into the work folder's profile the event extends (the nearest one).
+    const profileFile = ev.files.map((f) => f.path).find((f) => inside(path.join(homeDir(), "profiles"), f)) ?? null;
+    const layered = out.edits.map((e) => ({ e, choice: chooseLayer(e.path, text, profileFile !== null) }));
+    const toEvent = layered.filter((x) => x.choice.layer === "event").map((x) => x.e);
+    const toProfile = layered.filter((x) => x.choice.layer === "profile").map((x) => x.e);
+    const profileRel = profileFile ? path.relative(homeDir(), profileFile).split(path.sep).join("/") : null;
+    let sharing: string[] = [];
     if (out.edits.length > 0) {
-      const checked = checkFile(ev.file, { home: homeDir(), entryText: out.text });
+      const eventText = toProfile.length ? editYaml(text, toEvent) : out.text;
+      const profileText = profileFile && toProfile.length ? readFileSync(profileFile, "utf8") : null;
+      const texts = profileFile && profileText !== null ? { [profileFile]: editYaml(profileText, toProfile) } : undefined;
+      const checked = checkFile(ev.file, { home: homeDir(), entryText: eventText, ...(texts ? { texts } : {}) });
       if (!checked.config || checked.diagnostics.some((x) => x.severity === "error")) throw configErrors(checked.diagnostics, "event.yaml with these decisions");
       next = checked.config;
       warnings.push(...notShippedTurnedOn(ev.config, next));
       warnings.push(...checked.diagnostics.filter((x) => x.severity === "warning").map((x) => `[${x.id}] ${x.path}: ${x.message}`));
-      changes.push({
-        op: "write_event_yaml",
-        target: "event.yaml",
-        summary: `${high.length ? `[높은 영향: ${high.join(", ")}] ` : ""}event.yaml에 결정 ${out.edits.length}건을 씁니다(${[...new Set(out.edits.map((e) => e.path.split(".").slice(0, 2).join(".")))].join(", ")}).`,
-        params: { base_sha: sha256(text), target_sha: sha256(out.text), edits: out.edits.map((e: DecisionEdit) => ({ path: e.path, value: e.value })) },
-      });
+      if (texts && profileFile && profileText !== null) {
+        sharing = othersUsing(ev.id, profileFile, texts);
+        changes.push({
+          op: "write_profile_yaml",
+          target: profileRel!,
+          summary: `조직 공통 설정 ${toProfile.length}건을 ${profileRel}에 씁니다(${[...new Set(toProfile.map((e) => e.path))].join(", ")}). 이 profile을 쓰는 다른 대회${sharing.length ? `(${sharing.join(", ")})` : ""}에도 적용됩니다.`,
+          params: { file: profileRel, base_sha: sha256(profileText), target_sha: sha256(texts[profileFile]!), edits: toProfile.map((e) => ({ path: e.path, value: e.value })) },
+        });
+        if (sharing.length) warnings.push(`${profileRel}은(는) 대회 ${sharing.join(", ")}도 씁니다. 그 대회들은 검사를 통과했고 반영본은 각 대회의 event_plan으로 바꿉니다.`);
+      }
+      if (toEvent.length) {
+        changes.push({
+          op: "write_event_yaml",
+          target: "event.yaml",
+          summary: `${high.length ? `[높은 영향: ${high.join(", ")}] ` : ""}event.yaml에 결정 ${toEvent.length}건을 씁니다(${[...new Set(toEvent.map((e) => e.path.split(".").slice(0, 2).join(".")))].join(", ")}).`,
+          params: { base_sha: sha256(text), target_sha: sha256(eventText), edits: toEvent.map((e: DecisionEdit) => ({ path: e.path, value: e.value })) },
+        });
+      }
       const applied = readApplied(ev.dir);
       if (diffConfigs(applied?.config ?? null, next).length > 0) {
         const rev = (applied?.revision ?? 0) + 1;
@@ -141,7 +197,10 @@ export const decisionsPlan: PlanKind<DecisionsInput, Op, EventCtx> = {
       warnings,
       info: {
         source: input.source,
-        edits: out.edits.map((e) => ({ ref: e.ref, path: e.path, value: e.value, quote: input.quotes.by_ref[e.ref] ?? "not_checked" })),
+        layer: toProfile.length && toEvent.length ? "profile+event" : toProfile.length ? "profile" : "event",
+        ...(profileRel ? { profile: profileRel } : {}),
+        ...(sharing.length ? { profile_shared_with: sharing } : {}),
+        edits: layered.map(({ e, choice }) => ({ ref: e.ref, path: e.path, value: e.value, layer: choice.layer, ...layerReason(choice), quote: input.quotes.by_ref[e.ref] ?? "not_checked" })),
         refused: out.refused,
         high_impact: [...high, ...staffHigh],
         quotes: { checked: input.quotes.checked, ...(input.quotes.note ? { note: input.quotes.note } : {}) },
@@ -155,6 +214,17 @@ export const decisionsPlan: PlanKind<DecisionsInput, Op, EventCtx> = {
 
   async execute(ctx, change, scratch) {
     switch (change.op) {
+      case "write_profile_yaml": {
+        const { file: rel, base_sha, target_sha, edits } = change.params as { file: string; base_sha: string; target_sha: string; edits: { path: string; value: unknown }[] };
+        const file = path.resolve(homeDir(), rel);
+        if (!inside(path.join(homeDir(), "profiles"), file)) throw new UserError(`${rel} is not a profile of the work folder.`);
+        const text = readFileSync(file, "utf8");
+        if (sha256(text) !== base_sha) throw new UserError(`${rel} changed while the plan was being applied. Nothing was written; make a new plan.`);
+        const next = editYaml(text, edits);
+        if (sha256(next) !== target_sha) throw new UserError(`The edits did not give the planned ${rel}. Nothing was written; make a new plan.`);
+        writeAtomic(file, next);
+        return `wrote ${edits.length} organisation-wide decision(s) into ${rel}`;
+      }
       case "write_event_yaml": {
         const { base_sha, target_sha, edits } = change.params as { base_sha: string; target_sha: string; edits: { path: string; value: unknown }[] };
         const file = path.join(ctx.dir, "event.yaml");

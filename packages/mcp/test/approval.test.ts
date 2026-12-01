@@ -1,6 +1,6 @@
 // A person approves every apply (SPEC 12.2): through the server's own prompt (MCP elicitation) when the client
 // supports it, otherwise through the confirm code, with the result and the audit log saying it was not verified.
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -8,9 +8,9 @@ import { applyPlan, createPlan, type Approval } from "../src/plans/engine.js";
 import { teamsPlan } from "../src/plans/teams.js";
 import { liftedDeadlines } from "../src/ops/schedule.js";
 import { parseEventYaml } from "../src/config/load.js";
-import { createServer, OLD_TOOL_NAMES } from "../src/server.js";
+import { ADDON_TOOLS, createServer, OLD_TOOL_NAMES } from "../src/server.js";
 import { EVENT_YAML, makeCtx } from "./helpers.js";
-import { connectTo } from "./v2-helpers.js";
+import { connectTo, exampleHome } from "./v2-helpers.js";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 
@@ -218,6 +218,40 @@ describe("the server's tools", () => {
     const loaded = tools.map((t) => ({ name: t.name, chars: (t.description ?? "").length + argText(t.inputSchema) }));
     expect(loaded.reduce((n, t) => n + t.chars, 0)).toBeLessThanOrEqual(4096);
     for (const t of loaded) expect(t.chars, t.name).toBeLessThanOrEqual(800);
-    for (const { tool } of Object.values(OLD_TOOL_NAMES)) expect(tools.map((t) => t.name)).toContain(tool);
+    for (const { tool } of Object.values(OLD_TOOL_NAMES)) if (!Object.hasOwn(ADDON_TOOLS, tool)) expect(tools.map((t) => t.name)).toContain(tool);
+  });
+});
+
+describe("add-on tools (ADD-6)", () => {
+  it("are listed only while an event turns the add-on on, and the client hears when that changes", async () => {
+    const home = exampleHome();
+    const { client, call, restore } = await connectTo(home);
+    try {
+      const changed: number[] = [];
+      client.setNotificationHandler("notifications/tools/list_changed", async () => void changed.push(Date.now()));
+      const names = async () => (await client.listTools()).tools.map((t) => t.name);
+      expect(await names()).toHaveLength(12);
+      expect(await names()).not.toContain("repo_activity");
+      await expect(client.callTool({ name: "repo_activity", arguments: { event: "example-2027" } })).rejects.toThrow(/disabled/);
+
+      const file = path.join(home, "events", "example-2027", "event.yaml");
+      const before = readFileSync(file, "utf8");
+      writeFileSync(file, before.replace("  github_ops: { enabled: true }\n", "  github_ops: { enabled: true }\n  integrity_check: { enabled: true }\n  apps_review: { enabled: true }\n"));
+      await call("setup_status", {});
+      await vi.waitFor(() => expect(changed.length).toBeGreaterThan(0));
+      expect(await names()).toEqual(expect.arrayContaining(["repo_activity", "apps_review_plan"]));
+      expect(await names()).toHaveLength(14);
+
+      const heard = changed.length;
+      await call("setup_status", {});
+      expect(changed.length).toBe(heard); // nothing changed, nothing sent
+      writeFileSync(file, before);
+      await call("setup_status", {});
+      await vi.waitFor(() => expect(changed.length).toBeGreaterThan(heard));
+      expect(await names()).toHaveLength(12);
+    } finally {
+      restore();
+      rmSync(home, { recursive: true, force: true });
+    }
   });
 });

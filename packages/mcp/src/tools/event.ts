@@ -59,7 +59,8 @@ const sampleArg = z
  */
 function forMode<T extends { info?: Record<string, unknown> }>(eventId: string, plan: T) {
   const { mode } = modeOf();
-  const info = { ...plan.info, layer: "event" } as Record<string, unknown>;
+  // CFG-3: decisions_plan says which layer it writes (event, profile or both); a plain event_plan reads event.yaml.
+  const info = { layer: "event", ...plan.info } as Record<string, unknown>;
   if (mode === "developer") return { ...plan, display: mode, info: { ...info, file: `events/${eventId}/event.yaml` } };
   const patch = info.patch as { ops: unknown[]; omitted?: number } | undefined;
   if (patch) info.patch = { count: patch.ops.length + (patch.omitted ?? 0), note: "developer mode shows the JSON Patch" };
