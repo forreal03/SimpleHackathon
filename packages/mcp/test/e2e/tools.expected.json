@@ -35,6 +35,10 @@
         "overwrite": {
           "type": "boolean"
         },
+        "event": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+        },
         "mode": {
           "type": "string",
           "enum": [
@@ -46,10 +50,6 @@
           "description": "Absolute path of a new or empty folder, developer only.",
           "type": "string",
           "minLength": 1
-        },
-        "event": {
-          "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
         },
         "source": {
           "type": "string",
@@ -64,6 +64,7 @@
           "enum": [
             "init",
             "github",
+            "google",
             "mode",
             "roster_source"
           ]
@@ -159,6 +160,19 @@
       "required": [
         "event"
       ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    }
+  },
+  {
+    "name": "google_preflight",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+        }
+      },
       "$schema": "https://json-schema.org/draft/2020-12/schema"
     }
   },

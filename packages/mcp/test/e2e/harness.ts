@@ -31,6 +31,8 @@ export interface ServerOptions {
   era?: "2025" | "2026";
   /** How the client answers the approval prompt; null = a client without elicitation. */
   elicitation?: Answer | (() => Answer) | null;
+  /** A client with URL-mode elicitation (SPEC 9.4) that answers this way; omitted = no URL mode. */
+  urlElicitation?: "accept" | "decline";
   /** 2026 only: the client does not answer input_required itself (callRaw shows it). */
   manualInput?: boolean;
   /** Start something else than `node dist/index.js` (the installed package), without the preload. */
@@ -53,18 +55,24 @@ export async function startServer(opts: ServerOptions = {}) {
   transport.stderr?.on("data", (chunk) => (stderr += chunk));
 
   const prompts: { message: string; requestedSchema: unknown }[] = [];
+  const opened: { message: string; url: string }[] = [];
+  const elicitation = { ...(opts.elicitation ? { form: {} } : {}), ...(opts.urlElicitation ? { url: {} } : {}) };
   const client = new Client(
     { name: "e2e", version: "0.0.0" },
     {
-      capabilities: opts.elicitation ? { elicitation: { form: {} } } : {},
+      capabilities: Object.keys(elicitation).length ? { elicitation } : {},
       ...(opts.era === "2026" ? { versionNegotiation: { mode: { pin: "2026-07-28" as const } } } : {}),
       ...(opts.manualInput ? { inputRequired: { autoFulfill: false } } : {}),
     },
   );
-  if (opts.elicitation) {
-    const pick = opts.elicitation;
+  if (opts.elicitation || opts.urlElicitation) {
+    const pick = opts.elicitation ?? "cancel";
     client.setRequestHandler("elicitation/create", async (req) => {
-      const params = req.params as { message: string; requestedSchema: unknown };
+      const params = req.params as { mode?: string; message: string; requestedSchema: unknown; url?: string };
+      if (params.mode === "url") {
+        opened.push({ message: params.message, url: params.url! });
+        return { action: opts.urlElicitation ?? "cancel" };
+      }
       prompts.push({ message: params.message, requestedSchema: params.requestedSchema });
       const answer = typeof pick === "function" ? pick() : pick;
       if (answer === "accept") return { action: "accept", content: { approve: true } };
@@ -89,7 +97,7 @@ export async function startServer(opts: ServerOptions = {}) {
     await client.close();
     if (!keepHome && !opts.home) rmSync(home, { recursive: true, force: true });
   };
-  return { client, call, home, prompts, stderr: () => stderr, close };
+  return { client, call, home, prompts, opened, stderr: () => stderr, close };
 }
 
 /** A temp work folder holding the reference example (profile example-univ, event example-2027). */

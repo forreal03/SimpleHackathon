@@ -92,7 +92,7 @@ describe("modes, setup_status and the GitHub wizard", () => {
     try {
       const empty = await call("setup_status", {});
       expect(empty.json).toMatchObject({ ready: false, mode: { mode: "guided", from: "default" }, github: { app_id: null, private_key: null, auth: null } });
-      expect(empty.json.events).toEqual([{ id: EVENT, format: "v2", errors: 0, warnings: expect.any(Number), github_ops: true }]);
+      expect(empty.json.events).toEqual([{ id: EVENT, format: "v2", errors: 0, warnings: expect.any(Number), github_ops: true, backend: null }]);
       expect(empty.json.next.join("\n")).toMatch(/setup_wizard action github/);
 
       process.env.GITHUB_TOKEN = "ghp_" + "x".repeat(36);

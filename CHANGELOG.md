@@ -25,6 +25,9 @@ M3(신청 시트 백엔드, 구글 자동 설치, 사이트)를 만드는 중입
 - add-on 도구 `repo_activity`(`integrity_check`)와 `apps_review_plan`(`apps_review`)은 작업 폴더의 어느 대회든 그 add-on을 켰을 때만 등록합니다(ADD-6). 기본 도구는 12개이고 켜거나 끄면 서버가 `notifications/tools/list_changed`를 보냅니다. 알림을 무시하는 클라이언트에서는 add-on을 켠 뒤 서버를 다시 띄웁니다.
 - `decisions_plan`이 조직 공통 설정(개인정보 고지, 연락처, 로그인 도메인, 시간대)을 대회가 상속하는 작업 폴더의 profile에 씁니다(CFG-3). 그 profile을 쓰는 다른 대회를 함께 검사하고 하나라도 오류가 늘면 계획을 만들지 않습니다. 계획의 `info.layer`와 편집마다의 `layer`가 어느 파일에 쓰는지 알려 줍니다.
 - npm 패키지에 범용 백엔드 파일이 함께 들어갑니다. `dist/backend/`(`Core.gs`, `Rules.gs`, `Build.gs`, `appsscript.json`)와 그 sha256 목록 `dist/SHA256SUMS`이고 아직 MCP 도구가 쓰지는 않습니다(H 단계에서 `backend_plan`이 씁니다).
+- 새 읽기 도구 `google_preflight`가 이 PC와 Google 계정으로 어느 Tier를 쓸지 알려 줍니다. Node와 npx, clasp 로그인, Apps Script API, Workspace 정책 차단을 보고 사람이 할 단계를 빈도·이유·바로가기와 함께 돌려주며 정책에 막혔으면 Workspace 관리자에게 보낼 요청서 문안을 줍니다. clasp는 내려받지 않고 이미 받은 것만 봅니다. 기본 도구는 13개가 됩니다.
+- `setup_wizard`에 action `google`(인자 `event`)이 생겼습니다. 내 PC의 일회용 페이지에서 참가자 로그인 클라이언트 ID를 저장하고 시트 메뉴 "SimpleHackathon › 연결"이 보여 준 연결 코드를 넣으면 그 대회의 운영자 키가 키체인(또는 권한 0600 `secrets.env`)에 저장됩니다. 키는 대화와 도구 결과에 나오지 않습니다. 대회 폴더의 `binding.json`에는 웹 앱 주소, 스크립트 ID, 시트 ID, 운영자 id처럼 비밀이 아닌 값만 적습니다. `setup_status`는 대회마다 백엔드 바인딩과 운영자 키가 있는지 알려 줍니다.
+- 클라이언트가 URL 모드 elicitation을 지원하면 `setup_wizard`의 페이지(GitHub, Google)를 클라이언트가 직접 엽니다. 결과의 `opened`가 `accepted`가 아니면 지금처럼 링크를 전합니다.
 - 개발자 모드로 바꿀 때 `setup_wizard` action `mode`의 `export_to`나 CLI `simple-hackathon export --dev <폴더>`로 작업 폴더를 git 저장소용 폴더에 내보냅니다(MODE-2). `.gitignore`가 설정 원본만 추적하게 하고 `secrets.env`는 복사하지 않습니다.
 
 ## 0.3.0 (2026-12-01)

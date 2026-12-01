@@ -11,6 +11,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const FAILURES = {
+  not_downloaded: 'npm error npx canceled due to missing packages and no YES option: ["@google/clasp@3.4.1"]',
   not_logged_in: "Error: No credentials found. Run clasp login.",
   api_disabled: "User has not enabled the Apps Script API. Enable it by visiting https://script.google.com/home/usersettings then retry.",
   policy: "Error: Access blocked: your organization's policy does not allow this app.",
