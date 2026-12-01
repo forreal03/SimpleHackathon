@@ -1,6 +1,7 @@
 #!/bin/sh
 # Push rule from docs/SPEC.md 18.5: typecheck, tests, build and smoke must pass locally before a push,
-# for documentation-only changes too. Turned on by `npm install` (scripts/install-hooks.mjs).
+# for documentation-only changes too. The brand scan (18.3) and the runtime lint (LEAN-7) run first: they
+# take well under a second, and in CI alone they only failed after the push had reached main. Turned on by `npm install` (scripts/install-hooks.mjs).
 if ! command -v npm >/dev/null 2>&1; then
   echo "pre-push: Node.js(npm 포함)가 PATH에 없어 push 전 검사를 하지 못했습니다. 개발에는 22.22.2 이상(24는 24.15 이상)이 필요합니다." >&2
   exit 1
@@ -33,5 +34,5 @@ if [ -n "$(git status --porcelain)" ]; then
   exit 1
 fi
 
-echo "pre-push: typecheck → test → build → smoke (SPEC 18.5)"
-npm run typecheck && npm test && npm run build && npm run smoke
+echo "pre-push: brand scan → runtime lint → typecheck → test → build → smoke (SPEC 18.5)"
+node scripts/brand-scan.mjs && node scripts/runtime-lint.mjs && npm run typecheck && npm test && npm run build && npm run smoke
