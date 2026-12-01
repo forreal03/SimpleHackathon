@@ -10,6 +10,9 @@ npm 패키지 [`simple-hackathon-ops-mcp`](https://www.npmjs.com/package/simple-
 
 설정 영향: 수동 조치
 
+기존 신청 사이트를 운영 중이면 질문과 모집 기간을 대회 설정의 `intake`와 `schedule.recruit`로 옮겨 새 사이트와 범용 백엔드를 배포합니다. 기존 신청 기록은 기존 시트에서 보관합니다.
+
+- 참가자 사이트에서 대회 안내, 규칙, 개인정보 고지와 공지를 볼 수 있습니다. 로그인하면 신청서를 작성하고 모집 기간에 수정하거나 취소할 수 있습니다. 공개 데모는 예제 대회와 브라우저에 저장한 신청 내역을 씁니다.
 `repo_activity`나 `apps_review_plan`을 쓰는 대회는 그 대회의 `event.yaml`에서 add-on `integrity_check`나 `apps_review`를 켭니다(`addons: { integrity_check: { enabled: true } }`). 0.4.0부터 두 도구는 켠 대회가 있을 때만 보입니다. 0.1.0 형식 `event.yaml`은 변환본에서 `integrity_check`가 켜지고 `app_policy`가 있으면 `apps_review`도 켜집니다.
 
 M3에 앞서 코드를 정리했습니다. 이 정리만으로 사용자가 보는 동작은 바뀌지 않습니다. 도구 14개의 이름, 입력 스키마, 출력 모양, `event.json`과 결과는 0.3.0과 같습니다.

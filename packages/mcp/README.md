@@ -2,7 +2,7 @@
 
 [SimpleHackathon-ops](https://github.com/forreal03/SimpleHackathon)의 MCP 서버입니다.
 해커톤을 GitHub에서 운영할 때 반복되는 일을 Claude 같은 MCP 클라이언트에게 말로 시킵니다.
-참가 신청은 같은 저장소의 [신청 폼](../forms)이 받고 이 서버는 그 결과(구글 시트 또는 로컬 CSV)를 읽어 GitHub org를 관리합니다.
+참가 신청은 같은 저장소의 [참가자 사이트](../site)이 받고 이 서버는 그 결과(구글 시트 또는 로컬 CSV)를 읽어 GitHub org를 관리합니다.
 
 - 명단의 팀 배정을 읽어 GitHub Team을 만들고 참가자를 초대·배정합니다. 조장은 팀 maintainer로 둡니다.
 - 팀마다 트랙별 템플릿으로 private repo를 만들고 그 팀에만 쓰기 권한을 줍니다.
@@ -91,7 +91,7 @@ MCP 서버 자체는 org에 등록하지 않습니다. 서버는 운영진 PC에
 | 방식 | 언제 | 준비 |
 | --- | --- | --- |
 | `local` | 명단을 파일로 받았거나 클라우드 설정 없이 쓰고 싶을 때 | `setup_wizard`(action roster_source, source local)가 대회 폴더에 헤더가 들어간 `participants.csv`, `assignment.csv`를 만들어 줍니다. 채우기만 하면 됩니다. |
-| `google_sheets` | [신청 폼](../forms)이 쓰는 시트를 바로 읽을 때 | 아래 Google 인증 |
+| `google_sheets` | [참가자 사이트](../site)이 쓰는 시트를 바로 읽을 때 | 아래 Google 인증 |
 
 `event.yaml`의 `roster.spreadsheet`에 Drive나 브라우저에서 복사한 시트 링크를 그대로 넣습니다.
 `doctor`(section roster)가 그 시트의 탭과 열을 읽어 설정과 무엇이 다른지와 누구에게 공유해야 하는지 알려 줍니다.
@@ -169,7 +169,7 @@ claude mcp add simple-hackathon-ops --scope user \
 
 ### 명단에 필요한 탭(파일)
 
-- **참가자**: 신청서 응답. 이메일 열이 필수입니다. [신청 폼](../forms)을 쓰면 `웹신청` 탭에 `이메일`, `성함`, `GitHub 아이디`가 그대로 들어옵니다.
+- **참가자**: 신청서 응답. 이메일 열이 필수입니다. [참가자 사이트](../site)의 신청을 받는 범용 백엔드는 `participants` 탭에 이메일과 질문 응답을 기록합니다. 기존 명단 가져오기는 이메일 열이 있는 시트나 CSV를 읽습니다.
 - **팀배정 탭**: 한 사람에 한 줄.
 
   ```csv

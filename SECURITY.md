@@ -5,7 +5,7 @@
 | 구성 요소 | 보안 수정을 받는 버전 |
 | --- | --- |
 | MCP 서버 [`simple-hackathon-ops-mcp`](https://www.npmjs.com/package/simple-hackathon-ops-mcp) (npm) | 가장 최근에 출판한 버전. 1.0 전이라 이전 버전에는 따로 수정판을 내지 않고 고친 새 버전을 냅니다. |
-| 신청 폼 [`packages/forms`](packages/forms) (사이트와 Apps Script) | main. npm으로 나가지 않으므로 고친 파일을 받아 각자 다시 배포합니다. |
+| [참가자 사이트](packages/site)와 [범용 백엔드](packages/backend) | MCP 출판물과 함께 갱신합니다. |
 | 그 밖의 코드(`packages/core`, 예제, workflow) | main |
 
 ## 취약점 신고

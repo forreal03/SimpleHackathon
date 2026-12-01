@@ -1,14 +1,14 @@
 # SimpleHackathon-ops
 
-해커톤 운영 오픈소스 키트입니다. 참가 신청 폼으로 신청을 받고 MCP 서버로 GitHub org를 운영합니다.
+해커톤 운영 오픈소스 키트입니다. 참가자 사이트에서 신청을 받고 MCP 서버로 GitHub org를 운영합니다.
 운영진은 Claude에게 말로 시킵니다. GitHub을 바꾸는 일은 항상 "계획 → 확인 → 적용" 순서로만 일어납니다.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-22.13%2B-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](packages/mcp)
 [![MCP](https://img.shields.io/badge/Model%20Context%20Protocol-server-7c5cff)](https://modelcontextprotocol.io)
-[![Google Apps Script](https://img.shields.io/badge/Google%20Apps%20Script-backend-4285F4?logo=google&logoColor=white)](packages/forms/apps-script)
-[![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-form-222222?logo=github&logoColor=white)](packages/forms/site)
+[![Google Apps Script](https://img.shields.io/badge/Google%20Apps%20Script-backend-4285F4?logo=google&logoColor=white)](packages/backend)
+[![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-form-222222?logo=github&logoColor=white)](https://forreal03.github.io/SimpleHackathon/)
 [![npm](https://img.shields.io/badge/npm-simple--hackathon--ops--mcp-CB3837?logo=npm&logoColor=white)](https://www.npmjs.com/package/simple-hackathon-ops-mcp)
 
 ![SimpleHackathon-ops architecture and stack](docs/images/architecture.svg)
@@ -19,18 +19,17 @@
 
 | 폴더 | 무엇 | 스택 |
 | --- | --- | --- |
-| [`packages/forms`](packages/forms) | 참가 신청 페이지. ENDPoinT 사이트의 신청 화면을 디자인 그대로 옮겼습니다. GitHub 아이디까지 받고 서버가 기간·입력을 검사해 구글 시트에 씁니다. [공개 데모](https://forreal03.github.io/SimpleHackathon/)는 데모 모드라 신청 내용을 아무 데도 보내지 않습니다 | HTML·CSS·JS(빌드 없음), GitHub Pages, Google Apps Script, Google Sheets |
 | [`packages/mcp`](packages/mcp) | MCP 서버 [`simple-hackathon-ops-mcp`](https://www.npmjs.com/package/simple-hackathon-ops-mcp). 팀·repo 생성, 조장 maintainer, 마감 잠금·풀기, 멘토·심사위원 읽기 권한, 앱 설치 요청 판정, 일정 토글. npm에는 0.2.0부터 런타임 의존성 없는 파일 하나로 나갑니다. 0.3.0은 도구를 14개로 묶고 판정 엔진을 쓰는 `event_get`·`event_plan`·`decisions_plan`·`plan_apply`, 준비 상태를 보는 `setup_status`, GitHub App 마법사(`setup_wizard` action github), 두 모드를 더합니다([도구 표](packages/mcp#도구-14개)) | TypeScript, Node.js 22.13+, MCP SDK, zod, fetch GitHub 클라이언트, node:sqlite, esbuild(단일 파일 번들) |
 | [`packages/core`](packages/core) | 판정 엔진. 설정 상속·병합·검사(V1–V8, V10–V24), 점수(가중합 기본 + 선택 수식), 순위·상 배분, 부문 판정, `event.json` 생성과 `simple-hackathon check`/`build` CLI. 같은 소스를 백엔드용 `rules.gs.js`, 사이트용 `rules.min.js`, 시험용 `engine.gs.js`로도 빌드하고 MCP 서버 번들에도 들어갑니다. 설계는 [`docs/design/core-engines.md`](docs/design/core-engines.md) | TypeScript, zod, yaml, esbuild |
 | [`packages/backend`](packages/backend) | 범용 Apps Script 백엔드(0.4.0에서 만드는 중). 대회별 코드 없이 시트의 `_config` 탭을 읽습니다. Google 계정 없이 도는 시험 하니스가 함께 있습니다 | Google Apps Script |
-| [`packages/site`](packages/site) | 참가자 사이트(0.4.0에서 만드는 중). `event.json`과 문자열 표로 모든 화면을 그립니다. 완성되면 `packages/forms`를 대신합니다 | HTML·CSS·JS(빌드 없음) |
+| [`packages/site`](packages/site) | 참가자 사이트. 대회 안내, 규칙, 공지, 신청서와 내 신청을 `event.json`과 문자열 표로 그립니다. [공개 데모](https://forreal03.github.io/SimpleHackathon/)의 데모 계정과 신청 내역은 브라우저 안에서만 쓰입니다 | HTML·CSS·JS(빌드 없음) |
 | [`examples`](examples) | 가짜 데이터 예제 두 개: 두 트랙 reference case(`reference-2track`)와 사내 해커톤(`company-internal`) | YAML |
 | [`config`](config) | 대회 설정 양식, 앱 정책, 팀 README 양식, 환경 변수 목록 | YAML |
 | [`docs`](docs) | 그림과 문서 | |
 
 ## 빠른 시작
 
-1. **신청 받기**: [`packages/forms`](packages/forms#설치)대로 시트에 Apps Script를 붙이고 `site/`를 GitHub Pages에 올립니다. 질문·모집 기간은 `Config.gs`, 대회 이름·안내 글은 `site/config.js`에서 고칩니다.
+1. **참가자 화면 보기**. [공개 데모](https://forreal03.github.io/SimpleHackathon/)에서 대회 안내와 신청 흐름을 살펴볼 수 있습니다. 대회 설정과 로컬 실행 방법은 [참가자 사이트 안내](packages/site)에 있습니다.
 2. **MCP 연결**: GitHub App을 만들어 대회 org에 설치하고 Claude Code나 Claude Desktop에 서버를 등록합니다.
    ```bash
    claude mcp add simple-hackathon-ops --scope user \
@@ -53,7 +52,7 @@
 
 ```bash
 npm install          # 저장소 루트에서 (npm workspaces)
-npm test             # core, MCP, 폼 테스트
+npm test             # core, MCP, 백엔드, 사이트 테스트
 npm run typecheck
 npm run build
 npm run smoke        # 빌드된 CLI로 예제를 검사·빌드하고, MCP 서버 번들을 실제 MCP 클라이언트로 띄워 확인
@@ -66,7 +65,8 @@ npm run smoke:e2e    # 빌드된 MCP 번들의 end-to-end 시험(승인 경로, 
 ├── packages/
 │   ├── core/       판정 엔진과 simple-hackathon CLI (설정 검사·빌드, 점수·순위·부문)
 │   ├── mcp/        MCP 서버 (npm: simple-hackathon-ops-mcp)
-│   └── forms/      신청 페이지: site/ (GitHub Pages) + apps-script/ (Apps Script)
+│   ├── backend/    신청 처리 (Google Apps Script)
+│   └── site/       참가자 사이트 (GitHub Pages)
 ├── examples/       설정 예제 (profile + event, 값은 가짜)
 ├── config/         설정 양식 (event.example.yaml, app-policy.yaml, …)
 ├── docs/           사양·설계 문서와 그림 (SPEC.md, design/core-engines.md, images/)
