@@ -703,7 +703,7 @@ github: { org: example-org, team_name: "team{team_no}", team_no_pad: 2, leader_t
 | V7 | `privacy`에 목적, 항목, 보유기간, 거부 시 불이익, 문의처가 모두 있고, 보유기간이 0 이상이다. 신청서 질문, 증빙, 부문 추가 질문으로 받는 key와 로그인 이메일(`email`)이 모두 `privacy.items`에 있다(PRIV-2). 어기면 오류. | 개인정보 보호법이 고지를 요구합니다(15.2). 받는 값이 고지 항목에 없으면 고지가 사실과 달라집니다. |
 | V8 | 비밀로 보이는 문자열(개인 키, 토큰 접두어)이 설정 원문에 있으면 오류. | 설정이 공개 저장소에 올라갈 수 있습니다. |
 | V10 | `github_ops`를 켰는데 GitHub 아이디가 필수가 아니면 경고. | repo 초대 대상을 찾을 수 없습니다. |
-| V11 | 질문 key가 유일하고 명단 역할(`roster`)이 중복되지 않는다. `intake.identity.github.required`가 true이면 `github` 형식의 필수 질문이 있다(APP-2). 어기면 오류. | 시트의 열 이름이 질문 key입니다. GitHub 아이디를 필수로 정해 놓고 받는 질문이 없으면 아이디를 받을 수 없습니다. |
+| V11 | 질문 key가 유일하고 명단 역할(`roster`)이 중복되지 않는다. `intake.identity.github.required`가 true이면 `github` 형식의 필수 질문이 있다(APP-2). 동의 key는 키트가 모든 신청서에 넣는 동의(`age_14_plus`, 15.1)와 겹치지 않는다. 어기면 오류. | 시트의 열 이름이 질문 key입니다. GitHub 아이디를 필수로 정해 놓고 받는 질문이 없으면 아이디를 받을 수 없습니다. |
 | V12 | locked key를 다른 값으로 바꾸면 오류(15.1). | 안전 규칙이 설정으로 꺼지는 것을 막습니다. |
 | V13 | `extends`가 모두 풀린다(없는 파일, 순환, 깊이 5 초과, preset 버전 불일치는 오류). 아래 층이 위 층의 `intake.eligibility`를 목록으로 통째로 바꾸면 사라지는 위 층 규칙의 수를 정보(info)로 알린다(Q15 ⑨). | 상속 체인이 깨지면 해석된 값을 믿을 수 없습니다. |
 | V14 | module·add-on 의존 관계가 맞고, 모르는 add-on이나 planned add-on을 켜지 않았다. preset 층에서 add-on을 켜면 오류. | 추가 확정 원칙(ADD-2) |
@@ -1941,7 +1941,7 @@ CI가 막는 것: 크기 초과(코드줄 수, 사이트의 gzip 크기, npm 번
 
 1. **A. 뼈대와 Google 없는 시험 기반.** `packages/backend`와 `packages/site`를 만들고 `packages/forms`의 Apps Script 하니스를 `packages/backend/test/harness/`로 옮겨 넓힙니다(가짜 SpreadsheetApp·Cache·Lock·Properties·UrlFetch·Content·Html·ScriptApp·Utilities·Session, ES2019 표면의 `vm`). 하니스를 HTTP로 감싼 가짜 웹 앱(승인 전 페이지와 로그인 이동 흉내), 가짜 tokeninfo, 가짜 clasp를 둡니다. 가짜는 시험에서만 실리고 출판물에는 주소를 바꾸는 설정이 없습니다.
 2. **B. M0에 남은 실제 Google 실험.** U1\~U8, U15, U16, U25, U26을 실제 계정으로 확인하고 받은 응답을 이름과 ID를 지운 기준 자료로 남깁니다. 결과가 D\~E의 가정과 다르면 그 코드를 고칩니다.
-3. **C. core rules 번들.** `rules.gs.js`(백엔드 `Rules.gs`), `rules.min.js`(사이트), `engine.gs.js`(parity 시험)를 만들고 v1 `runtime.gs.js`를 없앱니다. `validateApplication`, `trackWindows`, `isoToMs`, `readConfigShape`, `selfTest`를 더합니다.
+3. **C. core rules 번들.** `rules.gs.js`(백엔드 `Rules.gs`), `rules.min.js`(사이트), `engine.gs.js`(parity 시험)를 만들고 v1 `runtime.gs.js`를 없앱니다. `validateApplication`, `trackWindows`, `isoToMs`, `readConfigShape`, `selfTest`를 더하고 시트의 `_config` 탭 모양(`buildConfigTab`: `roster`를 뺀 설정 전체, revision, 설정 hash, 같은 revision `event.json`의 hash)을 정합니다. 백엔드가 ID 토큰의 aud를 맞춰 볼 `site.google_client_id`와 Workspace 도메인 제한 `intake.identity.hosted_domains`(APP-2)를 설정에 더합니다. 백엔드가 쓰지 않는 루브릭 helpers와 `validateSubmission`은 제출·심사를 만드는 M4로 미룹니다.
 4. **D. 범용 백엔드 1.** 익명 health, `setup()`, 시트 메뉴의 연결 코드와 운영자 키, HMAC 운영자 요청, `_config` 나눠 쓰기와 revision 캐시, 매니페스트 생성, 파일별 sha256 목록(BE-8)을 만듭니다.
 5. **E. 범용 백엔드 2.** 참가자 요청(`me`, `apply`, `update`, `cancel`)과 ID 토큰 검증, 서버 시각의 모집 기간 판정, 수식 주입 차단, nonce 멱등을 만듭니다.
 6. **F·G. 사이트.** 셸 생성기, 홈, `/rules/`, `/notices/`, 테마, 문자열 표, LEAN-7, 신청서와 `/me/`, 데모 모드의 가짜 백엔드를 만들고 `packages/forms`를 지웁니다. 공개 데모는 이때 새 사이트의 데모 모드로 바꿉니다.
