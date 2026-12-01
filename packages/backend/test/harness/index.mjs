@@ -280,6 +280,10 @@ export function createGas({ files, fetch = () => ({ status: 404, body: "" }), pr
     clock,
     auth,
     tick: (ms) => void (clock.now += ms),
+    /** Runs other code from the next execution on, as a deployment moved to another version does; the sheet, properties and cache stay. */
+    deploy(files) {
+      sources.splice(0, sources.length, ...files.map((f) => ({ name: f.name, code: f.code ?? readFileSync(f.path, "utf8") })));
+    },
     /** Calls a global function in a new execution (a menu item, a trigger, setup()). */
     run: (name, ...args) => fresh()[name](...args),
     /** Evaluates an expression in a new execution. */

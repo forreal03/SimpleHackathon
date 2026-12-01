@@ -8,14 +8,15 @@ Google 계정 없이 돕니다(M3 계획서 4절). `node --test`로 `test/*.test
 
 - `test/harness/`: `.gs` 파일을 Node `vm`에서 돌리는 가짜 Apps Script입니다. 요청마다 새 실행(전역이 남지 않음)이고 내장 함수는 ES2019까지만 있습니다. 시트, 속성, 캐시는 요청 사이에 남습니다. 가짜 서비스가 실제와 다를 수 있는 곳은 파일 주석에 적었고 M3 B 단계의 실제 응답으로 맞춥니다.
 - `test/fake-google.mjs`: 가짜 tokeninfo와 시험용 ID 토큰입니다. 토큰은 가짜 서명이라 실제 Google이 받지 않습니다. 실제 토큰으로 바꾸지 않습니다.
-- `test/fake-webapp.mjs`: 하니스를 웹 앱 주소처럼 HTTP로 감쌉니다. 실제처럼 302로 결과 주소에 보내고 승인 전 페이지와 로그인 이동을 흉내 냅니다(PROV-4).
+- `test/fake-webapp.mjs`: 하니스를 웹 앱 주소처럼 HTTP로 감쌉니다. 실제처럼 302로 결과 주소에 보내고 승인 전 페이지와 로그인 이동을 흉내 냅니다(PROV-4). `deployment: null`이면 아무 배포 ID에나 답하고 `echo`를 주면 302가 그 출처(예: `https://script.googleusercontent.com`)를 가리킵니다. MCP 시험이 이 둘로 가짜 clasp가 배포한 코드를 돌립니다.
+- 하니스의 `deploy(files)`는 다음 실행부터 다른 코드를 돌립니다. 배포를 다른 버전으로 옮긴 것과 같아서 시트, 속성, 캐시는 그대로입니다.
 
 가짜는 시험에서만 씁니다. 백엔드와 MCP의 출판물에는 Google 주소를 바꾸는 설정이 없습니다.
 
 ## 코드와 빌드
 
 - `src/Core.gs`: 대회별 코드가 없는 백엔드입니다(BE-1). LEAN-4에 따라 1,000코드줄 이하이고 `test/operator.test.mjs`가 셉니다. Apps Script V8에서 돌지만 내장 함수는 ES2019까지만 씁니다.
-- `src/manifest.mjs`: `appsscript.json` 생성기입니다(PROV-3, ADD-5). 웹 앱은 `USER_DEPLOYING` + `ANYONE_ANONYMOUS`이고 권한은 기본 셋에 켠 add-on의 권한만 더합니다.
+- `src/manifest.mjs`: `appsscript.json` 생성기입니다(PROV-3, ADD-5). 웹 앱은 `USER_DEPLOYING` + `ANYONE_ANONYMOUS`이고 권한은 기본 셋에 켠 add-on의 권한만 더합니다. MCP의 `backend_plan`이 `manifest.d.mts`의 타입으로 가져다 씁니다.
 - `scripts/build.mjs`: `dist/`에 `Core.gs`(소스와 `i18n/ko.json`의 안내 문구), `Rules.gs`(core rules 번들, 전역 `SHK`), `Build.gs`(킷 버전, 두 파일의 sha256, 권한), `appsscript.json`, `SHA256SUMS`를 씁니다. MCP의 `scripts/bundle.mjs`가 같은 함수로 tarball의 `dist/backend/`와 `dist/SHA256SUMS`를 만듭니다(소유자 결정 6). 시험은 빌드 결과를 메모리에서 만들어 씁니다.
 
 ## 요청 형식
