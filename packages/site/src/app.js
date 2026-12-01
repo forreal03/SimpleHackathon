@@ -50,6 +50,7 @@ export async function start() {
       notices: async () => (await import("./notices.js")).renderNotices(ctx),
     };
     if (Object.hasOwn(renderers, page)) main.replaceChildren(...(await renderers[page]()).flat(Infinity).filter(Boolean));
+    else if (page === "apply" || page === "me") await (await import("./me.js")).participant(ctx);
   } catch {
     const fallback = document.body.dataset.retry;
     main.append(node("p", { role: "alert" }, t?.("error.connection")),

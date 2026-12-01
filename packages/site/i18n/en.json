@@ -104,5 +104,7 @@
   "field.SOLO": "This option must be selected on its own.",
   "field.CONSENT": "Confirm this consent to apply.",
   "field.IDENTITY_DOMAIN": "Use an email address from {domains}.",
-  "field.IDENTITY_HOSTED_DOMAIN": "Sign in with an account from {domains}."
+  "field.IDENTITY_HOSTED_DOMAIN": "Sign in with an account from {domains}.",
+  "home.now": "Current phase",
+  "home.sponsors": "Sponsors"
 }

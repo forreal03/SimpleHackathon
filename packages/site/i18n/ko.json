@@ -104,5 +104,7 @@
   "field.SOLO": "이 항목은 하나만 고를 수 있습니다.",
   "field.CONSENT": "신청하려면 동의해 주세요.",
   "field.IDENTITY_DOMAIN": "신청할 수 있는 이메일 도메인은 {domains}입니다.",
-  "field.IDENTITY_HOSTED_DOMAIN": "{domains}의 계정으로 로그인해 주세요."
+  "field.IDENTITY_HOSTED_DOMAIN": "{domains}의 계정으로 로그인해 주세요.",
+  "home.now": "현재 단계",
+  "home.sponsors": "후원"
 }

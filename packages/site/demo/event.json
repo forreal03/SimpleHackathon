@@ -1,0 +1,155 @@
+{
+  "schema": 2,
+  "event": {
+    "id": "studio-hack",
+    "name": "메이커스 해커톤",
+    "timezone": "Asia/Seoul",
+    "locale": "ko",
+    "venue": "예시 창작센터",
+    "organizers": [
+      "메이커스 운영팀"
+    ]
+  },
+  "site": {
+    "tagline": "하루 동안 작은 아이디어를 작동하는 프로젝트로.",
+    "about": "처음 만드는 사람도 함께할 수 있는 하루짜리 해커톤입니다. 관심사가 비슷한 팀원과 문제를 정하고, 프로토타입을 만들어 발표합니다.",
+    "rules": "참가자는 한 팀에만 소속될 수 있습니다.\n제출물에 외부 자료를 사용한 경우 출처를 밝혀 주세요.",
+    "code_of_conduct": "모든 참가자를 존중해 주세요. 불편한 일이 생기면 운영팀에 알려 주세요.",
+    "faq": [
+      {
+        "q": "처음 참가해도 되나요?",
+        "a": "네. 개발 경험에 관계없이 참가할 수 있습니다."
+      },
+      {
+        "q": "팀이 없어도 신청할 수 있나요?",
+        "a": "개인으로 신청할 수 있습니다. 함께하고 싶은 주제가 있다면 신청서에 적어 주세요."
+      }
+    ],
+    "theme": {
+      "font": "system"
+    },
+    "contact": {
+      "email": "organizers@example.com"
+    }
+  },
+  "schedule": {
+    "sessions": [
+      { "id": "kickoff", "at": "2027-03-06T09:30:00+09:00", "title": "팀 구성과 주제 소개" }
+    ],
+    "main": {
+      "start": "2027-03-06T09:00:00+09:00",
+      "submit_deadline": "2027-03-06T16:30:00+09:00",
+      "end": "2027-03-06T18:00:00+09:00"
+    }
+  },
+  "tracks": {
+    "build": {
+      "name": "프로토타입",
+      "divisions": [
+        "open"
+      ],
+      "prizes": [
+        {
+          "place": 1,
+          "teams": 1,
+          "amount": 300000
+        }
+      ]
+    },
+    "idea": {
+      "name": "아이디어",
+      "divisions": [
+        "open"
+      ],
+      "prizes": []
+    }
+  },
+  "divisions": {
+    "open": {
+      "name": "일반부",
+      "when": {},
+      "team_rule": "all_members",
+      "explain": "개발 경험에 관계없이 참가할 수 있습니다."
+    }
+  },
+  "scoring": {
+    "criteria": [
+      {
+        "name": "문제 이해",
+        "weight": 40
+      },
+      {
+        "name": "완성도",
+        "weight": 35
+      },
+      {
+        "name": "발표",
+        "weight": 25
+      }
+    ]
+  },
+  "intake": {
+    "identity": {
+      "email_domains": [],
+      "hosted_domains": []
+    },
+    "eligibility": [],
+    "fields": [
+      {
+        "key": "name",
+        "label": "이름",
+        "type": "text",
+        "required": true,
+        "roster": "name",
+        "section": "기본 정보"
+      },
+      {
+        "key": "interest",
+        "label": "관심 분야",
+        "type": "single",
+        "options": [
+          "웹",
+          "데이터",
+          "기획·디자인"
+        ],
+        "required": true,
+        "section": "참가 정보"
+      },
+      {
+        "key": "idea",
+        "label": "만들고 싶은 프로젝트",
+        "type": "textarea",
+        "placeholder": "어떤 문제를 풀고 싶은지 적어 주세요.",
+        "section": "참가 정보",
+        "max": 500
+      }
+    ],
+    "consents": [
+      {
+        "key": "privacy",
+        "text": "개인정보 수집 및 이용에 동의합니다.",
+        "version": "1"
+      }
+    ]
+  },
+  "modules": {
+    "apply": true,
+    "submit": true,
+    "judge": true
+  },
+  "addons": {},
+  "privacy": {
+    "purpose": "참가 접수 및 대회 운영",
+    "items": [
+      "이메일",
+      "이름",
+      "관심 분야",
+      "프로젝트 소개"
+    ],
+    "retention": {
+      "days_after_event": 30
+    },
+    "refusal": "동의를 거부할 수 있으며, 이 경우 신청할 수 없습니다.",
+    "contact": "organizers@example.com"
+  }
+}

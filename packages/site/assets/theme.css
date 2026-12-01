@@ -20,7 +20,7 @@ button:disabled { cursor: default; background: var(--bg-2); color: var(--dim); b
 .skip { position: absolute; top: .5rem; left: .5rem; z-index: 2; padding: .6rem 1rem; background: var(--bg); }
 .skip:not(:focus) { clip-path: inset(50%); }
 header, footer { border-block-end: 1px solid var(--line); }
-footer { border-block: 1px solid var(--line) 0; }
+footer { border-block-start: 1px solid var(--line); border-block-end: 0; }
 main, .bar, .demo { width: min(calc(100% - var(--gut) * 2), var(--maxw)); margin-inline: auto; }
 main { padding-block: clamp(2.5rem, 6vw, 5rem); min-height: 70vh; overflow-wrap: anywhere; }
 .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; }
@@ -64,3 +64,34 @@ footer .bar { min-height: 65px; font-size: .9rem; }
   .facts { display: block; }
   dd { margin-block-end: .75rem; }
 }
+
+.application { max-width: 44rem; }
+.form-group, .application > fieldset { margin-block: 1.5rem; }
+.form-group { display: grid; gap: 1rem; }
+.input-label, fieldset { display: grid; gap: .3rem; font-weight: 700; }
+fieldset { margin: 0; padding: .8rem 1rem 1rem; border: 1px solid var(--control); border-radius: var(--radius); min-width: 0; }
+legend { padding-inline: .3rem; }
+input:not([type=checkbox], [type=radio]), textarea, select {
+  width: 100%;
+  min-height: 44px;
+  padding: .5rem .7rem;
+  border: 1px solid var(--control);
+  border-radius: var(--radius);
+  background: var(--bg);
+  font-weight: 400;
+}
+textarea { min-height: 7rem; resize: vertical; }
+input[type=checkbox], input[type=radio] { width: 1.15rem; height: 1.15rem; flex: none; accent-color: var(--primary); }
+.choice { display: flex; align-items: center; min-height: 44px; gap: .65rem; font-weight: 400; cursor: pointer; }
+small { margin-inline-start: .5rem; color: var(--dim); }
+.field-error, .feedback, .danger { color: var(--danger); }
+.feedback:not(:empty) { margin-block: 1rem; border-inline-start: 3px solid currentColor; padding: .65rem .8rem; }
+.field-error { font-size: .95rem; font-weight: 400; }
+.field-error:empty { display: none; }
+[aria-invalid=true] { outline: 2px solid var(--danger); }
+.account, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem 1rem; margin-block: 1rem; }
+.account { justify-content: space-between; border-block-end: 1px solid var(--line); padding-block-end: .75rem; }
+.account p { color: var(--dim); }
+.login { max-width: 36rem; margin-block-start: 1.5rem; }
+.login-control { margin-block-start: .75rem; }
+.message + .now { margin-block-start: 1rem; }
