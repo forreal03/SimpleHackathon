@@ -3,11 +3,11 @@
 // Secrets never go through tool arguments or results (SET-2).
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { homeDir } from "../config/load.js";
-import { UserError } from "../lib/util.js";
+import { UserError, writeAtomic } from "../lib/util.js";
 
 const SettingsSchema = z.looseObject({
   mode: z.enum(["guided", "developer"]).optional(),
@@ -45,8 +45,7 @@ export function safeSettings(): Settings {
 export function writeSettings(patch: Partial<Settings>): Settings {
   const next = { ...readSettings(), ...patch };
   const file = settingsFile();
-  writeFileSync(`${file}.tmp`, `${JSON.stringify(next, null, 2)}\n`);
-  renameSync(`${file}.tmp`, file);
+  writeAtomic(file, `${JSON.stringify(next, null, 2)}\n`);
   return next;
 }
 
@@ -103,8 +102,7 @@ export function storePrivateKey(pem: string): "keychain" | "secrets.env" {
   if (keychainSet(pem)) return "keychain";
   const file = secretsFile();
   const keep = existsSync(file) ? readFileSync(file, "utf8").split("\n").filter((l) => l && !l.startsWith(`${KEY_NAME}=`)) : [];
-  writeFileSync(`${file}.tmp`, [...keep, `${KEY_NAME}=${Buffer.from(pem).toString("base64")}`, ""].join("\n"), { mode: 0o600 });
-  renameSync(`${file}.tmp`, file);
+  writeAtomic(file, [...keep, `${KEY_NAME}=${Buffer.from(pem).toString("base64")}`, ""].join("\n"), 0o600);
   chmodSync(file, 0o600);
   return "secrets.env";
 }

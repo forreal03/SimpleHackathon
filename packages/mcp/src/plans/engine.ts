@@ -10,10 +10,6 @@ export type { Change } from "../state/db.js";
 /** Answer from the person at the client: approved, said no, or closed the prompt (or it was never shown). */
 export type Approval = "approved" | "declined" | "cancelled";
 
-/**
- * Asks the person directly through the client (MCP form elicitation). The model cannot answer it, so an
- * "approved" here is a person's approval. Present only when the client supports elicitation.
- */
 /** Thrown by an Approver that has no answer yet: the tool returns the prompt (input_required) and is called again. */
 export class ApprovalNeeded extends Error {
   constructor(readonly prompt: string) {
@@ -22,6 +18,10 @@ export class ApprovalNeeded extends Error {
   }
 }
 
+/**
+ * Asks the person directly through the client (MCP form elicitation). The model cannot answer it, so an
+ * "approved" here is a person's approval. Present only when the client supports elicitation.
+ */
 export interface Approver {
   ask(message: string): Promise<Approval>;
 }
@@ -83,6 +83,8 @@ export const UNVERIFIED_APPROVAL =
   "This client cannot show the server's own approval prompt (MCP elicitation), so the server cannot check that a person approved. " +
   "The confirm code is visible to the model; pass it only after the operator said yes in this conversation.";
 const MAX_PROMPT_CHANGES = 40;
+const audit = (ctx: PlanCtx, tool: string, planId: string, result: string, detail: unknown, target: string | null = null) =>
+  ctx.db.audit({ actor: ctx.actor, tool, plan_id: planId, target, result, detail });
 
 /** The text a person reads in the approval prompt. */
 function approvalPrompt(ctx: PlanCtx, kind: string, planId: string, changes: Change[], warnings: string[]): string {
@@ -121,7 +123,7 @@ export async function createPlan<I, C extends PlanCtx>(ctx: C, kind: PlanKind<I,
     done: [],
   };
   ctx.db.insertPlan(plan);
-  ctx.db.audit({ actor: ctx.actor, tool: `${kind.kind}:plan`, plan_id: plan.id, target: null, result: "planned", detail: countBy(plan.changes, (c) => c.op) });
+  audit(ctx, `${kind.kind}:plan`, plan.id, "planned", countBy(plan.changes, (c) => c.op));
 
   const common = { ...base, plan_id: plan.id, expires_at: plan.expires_at, summary: countBy(plan.changes, (c) => c.op), changes: plan.changes.map(publicChange) };
   if (ctx.approver) {
@@ -152,16 +154,16 @@ export async function applyPlan<I, C extends PlanCtx>(ctx: C, kind: PlanKind<I, 
   if (plan.status === "done") throw new UserError(`Plan ${planId} was already applied. Make a new plan.`);
   const now = ctx.now?.() ?? new Date();
   if (now.toISOString() > plan.expires_at) throw new UserError(`Plan ${planId} expired at ${plan.expires_at}. Make a new plan.`);
+  const approve = `${kind.kind}:approve`;
   if (!ctx.approver) {
-    const approve = `${kind.kind}:approve`;
     const invalidated = () => new UserError(`Plan ${planId} was invalidated after ${MAX_WRONG_CODES} wrong confirm codes. Make a new plan and ask the operator again.`);
     if (ctx.db.countAudit(plan.id, approve, "invalidated") > 0) throw invalidated();
     if (!confirmCode) throw new UserError("confirm_code is required: this client cannot show the server's approval prompt. Ask the operator first.");
     if (confirmCode.trim().toUpperCase() !== plan.confirm_code) {
-      ctx.db.audit({ actor: ctx.actor, tool: approve, plan_id: plan.id, target: null, result: "wrong_code", detail: { via: "confirm_code" } });
+      audit(ctx, approve, plan.id, "wrong_code", { via: "confirm_code" });
       const wrong = ctx.db.countAudit(plan.id, approve, "wrong_code");
       if (wrong >= MAX_WRONG_CODES) {
-        ctx.db.audit({ actor: ctx.actor, tool: approve, plan_id: plan.id, target: null, result: "invalidated", detail: { via: "confirm_code", wrong_codes: wrong } });
+        audit(ctx, approve, plan.id, "invalidated", { via: "confirm_code", wrong_codes: wrong });
         throw invalidated();
       }
       throw new UserError(`confirm_code does not match this plan (${MAX_WRONG_CODES - wrong} attempt(s) left before the plan is invalidated).`);
@@ -188,10 +190,10 @@ export async function applyPlan<I, C extends PlanCtx>(ctx: C, kind: PlanKind<I, 
       answer = await ctx.approver.ask(approvalPrompt(ctx, kind.kind, plan.id, remaining, fresh.warnings));
     } catch (err) {
       if (err instanceof ApprovalNeeded) throw err;
-      ctx.db.audit({ actor: ctx.actor, tool: `${kind.kind}:approve`, plan_id: plan.id, target: null, result: "error", detail: { via: "elicitation", error: errorMessage(err) } });
+      audit(ctx, approve, plan.id, "error", { via: "elicitation", error: errorMessage(err) });
       throw new UserError(`Not applied: the approval prompt could not be shown (${errorMessage(err)}). Nothing changed.`);
     }
-    ctx.db.audit({ actor: ctx.actor, tool: `${kind.kind}:approve`, plan_id: plan.id, target: null, result: answer, detail: { via: "elicitation" } });
+    audit(ctx, approve, plan.id, answer, { via: "elicitation" });
     if (answer !== "approved") {
       throw new UserError(
         `Not applied: the operator ${answer === "declined" ? "declined" : "closed the approval prompt, or it was not shown"}. Nothing changed. ` +
@@ -200,7 +202,7 @@ export async function applyPlan<I, C extends PlanCtx>(ctx: C, kind: PlanKind<I, 
     }
     approval = "operator_prompt";
   } else {
-    ctx.db.audit({ actor: ctx.actor, tool: `${kind.kind}:approve`, plan_id: plan.id, target: null, result: "unverified", detail: { via: "confirm_code", note: "client has no elicitation; a person's approval was not verified" } });
+    audit(ctx, approve, plan.id, "unverified", { via: "confirm_code", note: "client has no elicitation; a person's approval was not verified" });
     approval = "confirm_code_unverified";
   }
   const how = approval === "operator_prompt" ? { approval } : { approval, approval_note: UNVERIFIED_APPROVAL };
@@ -215,11 +217,11 @@ export async function applyPlan<I, C extends PlanCtx>(ctx: C, kind: PlanKind<I, 
       const note = await kind.execute(ctx, change, scratch);
       done.add(key(change));
       applied.push({ op: change.op, target: change.target, ...(note ? { note } : {}) });
-      ctx.db.audit({ actor: ctx.actor, tool: `${kind.kind}:apply`, plan_id: plan.id, target: change.target, result: "ok", detail: { op: change.op, note } });
+      audit(ctx, `${kind.kind}:apply`, plan.id, "ok", { op: change.op, note }, change.target);
     } catch (err) {
       const message = errorMessage(err);
       ctx.db.updatePlanProgress(plan.id, "partial", [...done]);
-      ctx.db.audit({ actor: ctx.actor, tool: `${kind.kind}:apply`, plan_id: plan.id, target: change.target, result: "error", detail: { op: change.op, error: message } });
+      audit(ctx, `${kind.kind}:apply`, plan.id, "error", { op: change.op, error: message }, change.target);
       return {
         status: "partial",
         plan_id: plan.id,

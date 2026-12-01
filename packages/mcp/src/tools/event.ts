@@ -20,9 +20,9 @@ const sampleArg = z
         z.object({
           id: idArg,
           track: z.string().min(1).max(32),
-          division: z.string().min(1).max(32).nullable().optional().describe("Division id; omit for a track without divisions."),
-          submitted: z.boolean().optional().describe("false = no final submission (left out as NOT_SUBMITTED when submit is on)."),
-          opt_ins: z.array(z.string().max(64)).max(50).optional().describe("Opt-in prizes the team applied for."),
+          division: z.string().min(1).max(32).nullable().optional(),
+          submitted: z.boolean().optional(),
+          opt_ins: z.array(z.string().max(64)).max(50).optional(),
         }),
       )
       .min(1)
@@ -30,15 +30,15 @@ const sampleArg = z
     scores: z
       .array(
         z.object({
-          judge: idArg.describe("Judge id (no emails)."),
+          judge: idArg,
           team: idArg,
-          stage: z.string().regex(/^[a-z_][a-z0-9_]{0,31}$/).optional().describe("Stage id; omit for the last (or only) stage."),
-          scores: z.record(z.string().max(64), z.number().finite().nullable()).describe("Leaf criterion -> score (gates: 1 pass, 0 fail); null = not entered."),
+          stage: z.string().regex(/^[a-z_][a-z0-9_]{0,31}$/).optional(),
+          scores: z.record(z.string().max(64), z.number().finite().nullable()).describe("Leaf -> score; gate 1/0; null = blank."),
         }),
       )
       .max(5000)
       .default([]),
-    votes: z.record(idArg, z.number().int().min(0)).optional().describe("Valid votes per team id (popular_vote)."),
+    votes: z.record(idArg, z.number().int().min(0)).optional(),
     decisions: z
       .array(
         z.discriminatedUnion("kind", [
@@ -49,10 +49,9 @@ const sampleArg = z
         ]),
       )
       .max(100)
-      .optional()
-      .describe('Staff decisions to try: exclude a team, order a tie in a pool ("*", "<track>", "<track>/<division>"), name a manual prize\'s teams, leave a prize empty.'),
+      .optional(),
   })
-  .describe("Sample raw scores: teams, one sheet per judge x team (per stage), votes, decisions. Ids only.");
+  .describe("Scoring trial input, ids only (hackathon://guide/tools).");
 
 /**
  * MODE-3 (SPEC 17 item 13): guided mode keeps the plain summary and counts of the JSON Patch and edits; developer
@@ -72,7 +71,7 @@ export function registerEvent(r: Registry) {
   r.op(
     "event_get",
     {
-      description: "The checked v2 config with views: effective weights, full marks, formulas, divisions, timeline, add-ons.",
+      description: "Checked v2 config: weights, formulas, divisions, timeline, add-ons.",
       input: { event: eventArg },
       annotations: LOCAL_READ,
     },
@@ -82,7 +81,7 @@ export function registerEvent(r: Registry) {
   r.op(
     "event_plan",
     {
-      description: "event.yaml as a new revision: check, diff against the applied one, and a scoring trial with sample.",
+      description: "Check and diff event.yaml against the applied revision; sample tries scoring.",
       input: { event: eventArg, sample: sampleArg.optional() },
       annotations: LOCAL_READ,
     },
@@ -102,7 +101,7 @@ export function registerEvent(r: Registry) {
     "decisions_plan",
     {
       description:
-        "Plans decisions from a meeting note, plan or budget (patch: resource hackathon://schema/decision-patch, prompt import_decisions). Rules, schedule, prizes and site text go into event.yaml; teams and staff are only checked until M3.",
+        "Plans decisions from a meeting note, plan or budget (prompt import_decisions) as event.yaml edits; teams and staff are only checked.",
       input: { event: eventArg, patch: DecisionPatchSchema },
       annotations: LOCAL_READ,
     },
@@ -116,23 +115,19 @@ export function registerEvent(r: Registry) {
   );
   r.kinds.set("decisions", { kind: decisionsPlan as never, online: false });
 
-  r.op(
-    "schedule_get",
-    { description: "The GitHub schedule (start, preparation, deadlines).", input: { event: eventArg }, annotations: LOCAL_READ },
-    async (a) => describeSchedule((await ctxFor(a.event, false)).ev.cfg),
-  );
+  r.read("schedule_get", "Start, preparation, deadlines.", LOCAL_READ, (ctx) => describeSchedule(ctx.ev.cfg), false);
 
   r.op(
     "schedule_set",
     {
-      description: "Sets the GitHub schedule; a deadline off, removed or earlier is planned.",
+      description: "Sets start, preparation, deadlines; lifting a deadline is planned.",
       input: {
         event: eventArg,
-        track: z.string().optional().describe("Apply freeze_enabled/freeze_at to this track only."),
-        start_at: z.string().nullable().optional().describe('"2026-11-14 10:00" in the event time zone, or ISO with offset; null removes.'),
-        prep_enabled: z.boolean().optional().describe("On: commits from prep_from to start_at are allowed; off: all before the start are flagged."),
+        track: z.string().optional().describe("Deadline of this track only."),
+        start_at: z.string().nullable().optional().describe('"2026-11-14 10:00" (event time zone) or ISO; null removes.'),
+        prep_enabled: z.boolean().optional(),
         prep_from: z.string().nullable().optional(),
-        freeze_enabled: z.boolean().optional().describe("Off: no late-push checks, and going public is refused while a track has no deadline."),
+        freeze_enabled: z.boolean().optional(),
         freeze_at: z.string().nullable().optional(),
       },
       annotations: LOCAL_WRITE,
@@ -152,11 +147,11 @@ export function registerEvent(r: Registry) {
     "plan_apply",
     {
       description:
-        "Applies a plan after the operator confirmed it; the server may ask them directly. Refused if it expired or anything changed. After a partial failure call again.",
+        "Applies a plan the operator confirmed (the server may ask them). Refused if expired or changed; after a partial failure call again.",
       input: {
         event: eventArg,
-        plan_id: z.string().describe("plan_id from the plan."),
-        confirm_code: z.string().optional().describe("confirm_code from the plan, only when the client has no elicitation and the operator approved."),
+        plan_id: z.string(),
+        confirm_code: z.string().optional().describe("Only without elicitation, after the operator said yes."),
       },
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
       needsPerson: true,

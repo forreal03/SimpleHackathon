@@ -3,7 +3,7 @@
 //
 // The applied revision stands in for the sheet's _config and the site's event.json until M3 makes them: it is
 // applied/_config.json and applied/event.json in the event folder, always written together with one revision.
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import {
   addonEnabled,
@@ -19,7 +19,7 @@ import {
   type SimulationResult,
   type SimulationSample,
 } from "@simple-hackathon/core";
-import { untrusted, UserError } from "../lib/util.js";
+import { untrusted, UserError, writeAtomic } from "../lib/util.js";
 import { unknownOp, type PlanCtx, type PlanKind } from "../plans/engine.js";
 import { V010_NOTE } from "./get.js";
 import { checkSummary, configErrors, loadV2Event } from "./source.js";
@@ -222,11 +222,7 @@ export function writeApplied(dir: string, config: ResolvedConfig, revision: numb
     applied_at: now.toISOString(),
     config,
   };
-  const write = (name: string, data: unknown) => {
-    const file = path.join(out, name);
-    writeFileSync(`${file}.tmp`, `${JSON.stringify(data, null, 2)}\n`);
-    renameSync(`${file}.tmp`, file);
-  };
+  const write = (name: string, data: unknown) => writeAtomic(path.join(out, name), `${JSON.stringify(data, null, 2)}\n`);
   write("event.json", { revision, ...eventJson });
   write("_config.json", applied);
   return applied;

@@ -41,6 +41,13 @@ export function scopeOf(permission: string): Scope {
 
 const isWrite = (level: string) => level === "write" || level === "admin";
 
+/** Repository permissions that still let an app push or change a repo after a deadline lock (archiving stops them). */
+export const LOCK_BYPASS = ["contents", "administration", "workflows"];
+export const writesAfterLock = (perms: Record<string, string>) => LOCK_BYPASS.filter((k) => isWrite(perms[k] ?? ""));
+
+/** This server's own GitHub App needs every repo, so it is exempt from the app policy. */
+export const isSelf = (i: { app_id: number }) => !!process.env.GITHUB_APP_ID && String(i.app_id) === process.env.GITHUB_APP_ID;
+
 function listed(list: string[], permission: string, level: string): boolean {
   return list.some((entry) => {
     const [name, lvl = "write"] = entry.split(":");

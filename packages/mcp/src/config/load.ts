@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import YAML from "yaml";
 import { addonEnabled, findAddon, loadConfig, type ResolvedConfig } from "@simple-hackathon/core";
@@ -10,6 +10,15 @@ export const EVENT_ID_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
 /** Folder that holds `events/` and `policies/`. Set HACKATHON_OPS_HOME when the client starts the server elsewhere. */
 export function homeDir(): string {
   return path.resolve(process.env.HACKATHON_OPS_HOME ?? process.cwd());
+}
+
+/** Event folders under <home>/events that hold an event.yaml, in directory order. */
+export function eventIds(): string[] {
+  const dir = path.join(homeDir(), "events");
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && EVENT_ID_RE.test(d.name) && existsSync(path.join(dir, d.name, "event.yaml")))
+    .map((d) => d.name);
 }
 
 export function eventDir(eventId: string): string {

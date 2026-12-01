@@ -51,7 +51,7 @@ export const EventConfigSchema = z.object({
     .object({
       size: z.tuple([z.number().int().min(1), z.number().int().min(1)]).default([1, 10]),
     })
-    .default({ size: [1, 10] }),
+    .prefault({}),
 
   /** Key = canonical track name. `aliases` are the values that may appear in the sheet. */
   tracks: z
@@ -89,20 +89,12 @@ export const EventConfigSchema = z.object({
           block_force_push: z.boolean().default(true),
           block_deletion: z.boolean().default(true),
         })
-        .default({ enabled: true, block_force_push: true, block_deletion: true }),
+        .prefault({}),
       topics: z.array(z.string()).default(["{event_id}"]),
       /** README sections the visibility check looks for before a repo goes public. */
       readme_required_sections: z.array(z.string()).default([]),
     })
-    .default({
-      name_pattern: "{team_name}",
-      visibility: "private",
-      leader_permission: "maintain",
-      member_permission: "push",
-      ruleset: { enabled: true, block_force_push: true, block_deletion: true },
-      topics: ["{event_id}"],
-      readme_required_sections: [],
-    }),
+    .prefault({}),
 
   /** Mentors and judges are registered with repos_plan action reviewer_set; this only holds the policy around them. */
   reviewers: z
@@ -112,7 +104,7 @@ export const EventConfigSchema = z.object({
       mode: z.literal("outside_collaborator").default("outside_collaborator"),
       expires_at: z.string().datetime({ offset: true }).optional(),
     })
-    .default({ permission: "pull", mode: "outside_collaborator" }),
+    .prefault({}),
 
   schedule: z
     .object({
@@ -127,7 +119,7 @@ export const EventConfigSchema = z.object({
       /** v2 only: late-push checks (addons.integrity_check.late_push.enabled). 0.1.0 files use freeze_enabled. */
       late_push: z.boolean().optional(),
     })
-    .default({ prep_enabled: false, freeze_enabled: true }),
+    .prefault({}),
 
   /** Path relative to the event folder. */
   app_policy: z.string().default("../../policies/app-policy.yaml"),
@@ -146,12 +138,12 @@ export const AppPolicySchema = z.object({
       /** Any organization-level write is rejected regardless of this list; extra entries add read-level denials. */
       organization: z.array(z.string()).default([]),
     })
-    .default({ repository: ["secrets:write"], organization: [] }),
+    .prefault({}),
   review2_permissions: z
     .object({
       repository: z.array(z.string()).default(["administration:write", "workflows:write"]),
     })
-    .default({ repository: ["administration:write", "workflows:write"] }),
+    .prefault({}),
 });
 
 export type AppPolicy = z.infer<typeof AppPolicySchema>;

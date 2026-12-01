@@ -40,6 +40,11 @@ export class Registry {
     this.ops.set(name, { ...def, run: run as Op["run"] });
   }
 
+  /** An operation that takes only the event and works on its GitHub context (offline: no GitHub client). */
+  read(name: string, description: string, annotations: Annotations, run: (ctx: Ctx) => unknown, online = true) {
+    this.op(name, { description, input: { event: eventArg }, annotations }, async (a) => run(await ctxFor(a.event, online)));
+  }
+
   /** A plan on the 0.2.0 config: `name` computes it, plan_apply applies it. */
   plan<S extends z.ZodRawShape, I>(name: string, kind: PlanKind<I>, description: string, input: S, toInput: (a: z.infer<z.ZodObject<S>>) => I, online = true) {
     this.kinds.set(kind.kind, { kind: kind as PlanKind<unknown>, online });
@@ -50,8 +55,9 @@ export class Registry {
   }
 }
 
-export const eventArg = z.string().regex(EVENT_ID_RE).describe('Event id: the folder name under events/, e.g. "example-2027".');
-export const teamNosArg = z.array(z.string()).optional().describe('Team numbers, e.g. ["01", "07"]. Omit for all teams.');
+// Argument descriptions stay short (MCP-7); the instructions and hackathon://guide/tools explain them.
+export const eventArg = z.string().regex(EVENT_ID_RE);
+export const teamNosArg = z.array(z.string()).optional().describe('e.g. ["01", "07"]; omit for all.');
 /** Team and judge ids of a scoring sample: the id rule of core (contract 0.2), so no emails or free text. */
 export const idArg = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/, "Ids are letters, digits, _ and -, up to 64 characters (no emails).");
 

@@ -1,25 +1,14 @@
-// Read-only resources of SPEC 12.1: the config JSON Schema, the formula reference, each event's current config and
+// Read-only resources of SPEC 12.1: the tool guide, the config JSON Schema, the formula reference, each event's current config and
 // the decision patch schema (SPEC 10.3), with the import_decisions prompt. They read local files only and never call GitHub.
-import { existsSync, readdirSync } from "node:fs";
-import path from "node:path";
 import { ResourceTemplate, type McpServer } from "@modelcontextprotocol/server";
 import { configJsonSchema, decisionPatchJsonSchema, formulaReference } from "@simple-hackathon/core";
 import { z } from "zod";
-import { EVENT_ID_RE, homeDir } from "../config/load.js";
+import { EVENT_ID_RE, eventIds } from "../config/load.js";
 import { readApplied } from "./plan.js";
+import { TOOL_GUIDE } from "../text.js";
 import { checkSummary, loadV2Event } from "./source.js";
 
 const json = (uri: URL, value: unknown) => ({ contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify(value, null, 2) }] });
-
-/** Event folders under <home>/events that hold an event.yaml, sorted. */
-function eventIds(): string[] {
-  const dir = path.join(homeDir(), "events");
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && EVENT_ID_RE.test(d.name) && existsSync(path.join(dir, d.name, "event.yaml")))
-    .map((d) => d.name)
-    .sort();
-}
 
 /**
  * The current config of one event: the applied revision (applied/_config.json) when there is one,
@@ -43,6 +32,12 @@ export function registerResources(server: McpServer): void {
     async (uri) => json(uri, configJsonSchema()),
   );
   server.registerResource(
+    "tool_guide",
+    "hackathon://guide/tools",
+    { title: "Tool guide", description: "What each tool action and argument does, with examples (the tool descriptions stay short, MCP-7).", mimeType: "text/markdown" },
+    async (uri) => ({ contents: [{ uri: uri.href, mimeType: "text/markdown", text: TOOL_GUIDE }] }),
+  );
+  server.registerResource(
     "formula_reference",
     "hackathon://formula/reference",
     { title: "Formula reference", description: "Scoring formula language: grammar, limits, functions, variables, warning and error codes, examples.", mimeType: "application/json" },
@@ -51,7 +46,7 @@ export function registerResources(server: McpServer): void {
   server.registerResource(
     "config_current",
     new ResourceTemplate("hackathon://config/current/{event}", {
-      list: async () => ({ resources: eventIds().map((id) => ({ uri: `hackathon://config/current/${id}`, name: `config_current ${id}`, mimeType: "application/json" })) }),
+      list: async () => ({ resources: eventIds().sort().map((id) => ({ uri: `hackathon://config/current/${id}`, name: `config_current ${id}`, mimeType: "application/json" })) }),
     }),
     { title: "Current event config", description: "The event's current config: the applied revision if there is one, otherwise the resolved event.yaml with its check counts.", mimeType: "application/json" },
     async (uri, vars) => {

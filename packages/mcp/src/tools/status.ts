@@ -10,8 +10,8 @@ export function registerStatus(r: Registry) {
   r.op(
     "status_report",
     {
-      description: "Teams, leaders, repo access, locks, pushes, phases, apps, plans, to-dos.",
-      input: { event: eventArg, html: z.boolean().optional().describe("Also write <event folder>/status.html (static, no scripts).") },
+      description: "Teams, leaders, access, locks, pushes, apps, plans, next steps.",
+      input: { event: eventArg, html: z.boolean().optional().describe("Also write status.html.") },
       annotations: READ,
     },
     async (a) => statusReport(await ctxFor(a.event), a),
@@ -21,17 +21,13 @@ export function registerStatus(r: Registry) {
     "teams_list",
     {
       description: "GitHub teams and pending invitations.",
-      input: { event: eventArg, team_no: z.string().optional().describe("Only teams whose name contains this.") },
+      input: { event: eventArg, team_no: z.string().optional() },
       annotations: READ,
     },
     async (a) => teamsList(await ctxFor(a.event), a),
   );
 
-  r.op(
-    "reviewers_list",
-    { description: "Registered mentors and judges.", input: { event: eventArg }, annotations: LOCAL_READ },
-    async (a) => reviewersRegistry(await ctxFor(a.event, false)),
-  );
+  r.read("reviewers_list", "Registered mentors and judges.", LOCAL_READ, reviewersRegistry, false);
 
   r.op(
     "audit_query",
@@ -40,7 +36,7 @@ export function registerStatus(r: Registry) {
       input: {
         event: eventArg,
         since: z.string().datetime({ offset: true }).optional(),
-        tool: z.string().optional().describe('e.g. "teams:apply", "app_decide" (records keep the 0.2.0 operation names).'),
+        tool: z.string().optional().describe('e.g. "teams:apply".'),
         limit: z.number().int().min(1).max(1000).default(100),
       },
       annotations: LOCAL_READ,
@@ -49,5 +45,5 @@ export function registerStatus(r: Registry) {
     async (a) => (await eventCtxFor(a.event)).db.queryAudit({ since: a.since ? new Date(a.since).toISOString() : undefined, tool: a.tool, limit: a.limit }),
   );
 
-  r.plan("event_close", closePlan, "Deletes personal data from the local state (plans, audit details, requester names). Not GitHub or the sheet.", {}, () => ({}), false);
+  r.plan("event_close", closePlan, "Deletes personal data from the local state; not GitHub or the sheet.", {}, () => ({}), false);
 }

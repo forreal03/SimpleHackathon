@@ -107,6 +107,12 @@ export interface ReviewerRow {
 
 const j = (v: unknown) => JSON.stringify(v ?? null);
 const p = <T>(v: unknown, fallback: T): T => (typeof v === "string" ? (JSON.parse(v) as T) : fallback);
+/** A row as stored: the named JSON columns parsed (a NULL one becomes null), the others as SQLite gives them. */
+const decode = <T>(r: unknown, json: string[] = []): T => {
+  const row = { ...(r as Record<string, unknown>) };
+  for (const k of json) row[k] = p(row[k], null);
+  return row as T;
+};
 
 export class StateDb {
   constructor(private readonly db: DatabaseSync) {
@@ -124,34 +130,14 @@ export class StateDb {
   }
 
   getPlan(id: string): PlanRow | null {
-    const r = this.db.prepare("SELECT * FROM plans WHERE id = ?").get(id) as Record<string, unknown> | undefined;
-    if (!r) return null;
-    return {
-      id: String(r.id),
-      kind: String(r.kind),
-      input: p(r.input, {}),
-      changes: p(r.changes, []),
-      changes_hash: String(r.changes_hash),
-      confirm_code: String(r.confirm_code),
-      created_at: String(r.created_at),
-      expires_at: String(r.expires_at),
-      status: String(r.status) as PlanRow["status"],
-      done: p(r.done, []),
-    };
+    const r = this.db.prepare("SELECT * FROM plans WHERE id = ?").get(id);
+    return r ? decode<PlanRow>(r, ["input", "changes", "done"]) : null;
   }
 
   /** Newest plans first, without their change lists. */
   recentPlans(limit: number): { id: string; kind: string; created_at: string; expires_at: string; status: PlanRow["status"]; changes: number; done: number }[] {
     const rows = this.db.prepare("SELECT id, kind, created_at, expires_at, status, changes, done FROM plans ORDER BY created_at DESC LIMIT ?").all(limit) as Record<string, unknown>[];
-    return rows.map((r) => ({
-      id: String(r.id),
-      kind: String(r.kind),
-      created_at: String(r.created_at),
-      expires_at: String(r.expires_at),
-      status: String(r.status) as PlanRow["status"],
-      changes: p<unknown[]>(r.changes, []).length,
-      done: p<unknown[]>(r.done, []).length,
-    }));
+    return rows.map((r) => ({ ...decode<PlanRow>(r), changes: p<unknown[]>(r.changes, []).length, done: p<unknown[]>(r.done, []).length }));
   }
 
   updatePlanProgress(id: string, status: PlanRow["status"], done: string[]) {
@@ -172,28 +158,8 @@ export class StateDb {
   }
 
   queryAudit(f: { since?: string; tool?: string; limit: number }): AuditRow[] {
-    const where: string[] = [];
-    const args: (string | number)[] = [];
-    if (f.since) {
-      where.push("ts >= ?");
-      args.push(f.since);
-    }
-    if (f.tool) {
-      where.push("tool = ?");
-      args.push(f.tool);
-    }
-    const sql = `SELECT * FROM audit ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY id DESC LIMIT ?`;
-    const rows = this.db.prepare(sql).all(...args, f.limit) as Record<string, unknown>[];
-    return rows.map((r) => ({
-      id: Number(r.id),
-      ts: String(r.ts),
-      actor: String(r.actor),
-      tool: String(r.tool),
-      plan_id: (r.plan_id as string) ?? null,
-      target: (r.target as string) ?? null,
-      result: String(r.result),
-      detail: p(r.detail, null),
-    }));
+    const sql = "SELECT * FROM audit WHERE (?1 IS NULL OR ts >= ?1) AND (?2 IS NULL OR tool = ?2) ORDER BY id DESC LIMIT ?3";
+    return this.db.prepare(sql).all(f.since ?? null, f.tool ?? null, f.limit).map((r) => decode<AuditRow>(r, ["detail"]));
   }
 
   // ---- app decisions
@@ -210,18 +176,7 @@ export class StateDb {
   }
 
   decisions(): AppDecision[] {
-    return (this.db.prepare("SELECT * FROM app_reviews").all() as Record<string, unknown>[]).map((r) => ({
-      app_slug: String(r.app_slug),
-      installation_id: (r.installation_id as number) ?? null,
-      permissions: p(r.permissions, {}),
-      repository_selection: (r.repository_selection as string) ?? null,
-      tier: String(r.tier),
-      verdict: String(r.verdict) as AppDecision["verdict"],
-      reason: String(r.reason),
-      approvers: p(r.approvers, []),
-      decided_by: String(r.decided_by),
-      decided_at: String(r.decided_at),
-    }));
+    return this.db.prepare("SELECT * FROM app_reviews").all().map((r) => decode<AppDecision>(r, ["permissions", "approvers"]));
   }
 
   decision(slug: string): AppDecision | null {
@@ -239,17 +194,7 @@ export class StateDb {
   }
 
   requests(slug?: string): AppRequestRow[] {
-    const rows = (slug
-      ? this.db.prepare("SELECT * FROM app_requests WHERE app_slug = ? ORDER BY received_at DESC").all(slug)
-      : this.db.prepare("SELECT * FROM app_requests ORDER BY received_at DESC").all()) as Record<string, unknown>[];
-    return rows.map((r) => ({
-      request_id: String(r.request_id),
-      app_slug: String(r.app_slug),
-      app_name: String(r.app_name),
-      requester: (r.requester as string) ?? null,
-      review_url: String(r.review_url),
-      received_at: String(r.received_at),
-    }));
+    return this.db.prepare("SELECT * FROM app_requests WHERE ?1 IS NULL OR app_slug = ?1 ORDER BY received_at DESC").all(slug ?? null).map((r) => decode<AppRequestRow>(r));
   }
 
   // ---- repo flags (e.g. rulesets unsupported on the org's plan)
@@ -273,10 +218,8 @@ export class StateDb {
   }
 
   snapshots(repo?: string): SnapshotRow[] {
-    const rows = (repo
-      ? this.db.prepare("SELECT * FROM freeze_snapshot WHERE repo = ? ORDER BY kind, principal").all(repo)
-      : this.db.prepare("SELECT * FROM freeze_snapshot ORDER BY repo, kind, principal").all()) as Record<string, unknown>[];
-    return rows.map((r) => ({ repo: String(r.repo), kind: String(r.kind) as SnapshotRow["kind"], principal: String(r.principal), permission: String(r.permission) }));
+    const sql = "SELECT repo, kind, principal, permission FROM freeze_snapshot WHERE ?1 IS NULL OR repo = ?1 ORDER BY repo, kind, principal";
+    return this.db.prepare(sql).all(repo ?? null).map((r) => decode<SnapshotRow>(r));
   }
 
   deleteSnapshot(repo: string, kind: string, principal: string) {
@@ -295,15 +238,7 @@ export class StateDb {
   }
 
   reviewers(): ReviewerRow[] {
-    return (this.db.prepare("SELECT * FROM reviewers ORDER BY role, login").all() as Record<string, unknown>[]).map((r) => ({
-      login: String(r.login),
-      name: String(r.name),
-      role: String(r.role) as ReviewerRow["role"],
-      scope: String(r.scope) as ReviewerRow["scope"],
-      teams: p(r.teams, []),
-      active: Number(r.active) === 1,
-      updated_at: String(r.updated_at),
-    }));
+    return this.db.prepare("SELECT * FROM reviewers ORDER BY role, login").all().map((r) => ({ ...decode<ReviewerRow>(r, ["teams"]), active: Number((r as { active: unknown }).active) === 1 }));
   }
 
   // ---- event close

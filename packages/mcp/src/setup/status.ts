@@ -1,8 +1,8 @@
 // setup_status (SPEC 12.4, 17 item 14): what is set up and what is missing, without values and without the network.
 import { createPrivateKey } from "node:crypto";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync } from "node:fs";
 import path from "node:path";
-import { EVENT_ID_RE, homeDir } from "../config/load.js";
+import { eventIds, homeDir } from "../config/load.js";
 import { loadV2Event } from "../event/source.js";
 import { errorMessage } from "../github/api.js";
 import { appCredentials, modeOf, readSettings } from "./settings.js";
@@ -38,20 +38,15 @@ export function setupStatus() {
   if (!app && !token) next.push("Create or connect the GitHub App: setup_wizard action github (needs the org name). Then install it on the org and run doctor.");
   else if (!cred.appId && cred.key) next.push("The private key is there but the App ID is not: run setup_wizard action github and connect the existing App.");
 
-  const eventsDir = path.join(home, "events");
-  const events = existsSync(eventsDir)
-    ? readdirSync(eventsDir, { withFileTypes: true })
-        .filter((d) => d.isDirectory() && EVENT_ID_RE.test(d.name) && existsSync(path.join(eventsDir, d.name, "event.yaml")))
-        .map((d) => {
-          try {
-            const ev = loadV2Event(d.name);
-            const count = (s: string) => ev.diagnostics.filter((x) => x.severity === s).length;
-            return { id: d.name, format: ev.format, errors: count("error"), warnings: count("warning"), github_ops: ev.config?.addons.github_ops?.enabled === true };
-          } catch (e) {
-            return { id: d.name, error: errorMessage(e) };
-          }
-        })
-    : [];
+  const events = eventIds().map((id) => {
+    try {
+      const ev = loadV2Event(id);
+      const count = (s: string) => ev.diagnostics.filter((x) => x.severity === s).length;
+      return { id, format: ev.format, errors: count("error"), warnings: count("warning"), github_ops: ev.config?.addons.github_ops?.enabled === true };
+    } catch (e) {
+      return { id, error: errorMessage(e) };
+    }
+  });
   if (events.length === 0) next.push("Create an event: setup_wizard (action init) with event_id and org.");
   for (const e of events) if ("errors" in e && e.errors && e.errors > 0) next.push(`Fix the ${e.errors} error(s) in events/${e.id}/event.yaml (event_get lists them).`);
 

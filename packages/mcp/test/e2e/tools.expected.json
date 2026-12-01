@@ -14,16 +14,14 @@
       "properties": {
         "event_id": {
           "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
-          "description": "Event id: the folder name under events/, e.g. \"example-2027\"."
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
         },
         "org": {
           "type": "string",
           "minLength": 1,
-          "description": "GitHub organization created for this event."
+          "description": "The event's GitHub org."
         },
         "roster_source": {
-          "description": "Participant list: CSV files on this computer, or a Google Sheet (read-only).",
           "type": "string",
           "enum": [
             "local",
@@ -31,11 +29,10 @@
           ]
         },
         "spreadsheet": {
-          "description": "Google Sheet link, for google_sheets.",
+          "description": "Sheet link, for google_sheets.",
           "type": "string"
         },
         "overwrite": {
-          "description": "Replace an existing event.yaml with the example.",
           "type": "boolean"
         },
         "mode": {
@@ -47,8 +44,7 @@
         },
         "event": {
           "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
-          "description": "Event id: the folder name under events/, e.g. \"example-2027\"."
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
         },
         "source": {
           "type": "string",
@@ -78,11 +74,9 @@
       "properties": {
         "event": {
           "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
-          "description": "Event id: the folder name under events/, e.g. \"example-2027\"."
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
         },
         "section": {
-          "description": "Omit for the default.",
           "type": "string",
           "enum": [
             "roster"
@@ -102,15 +96,13 @@
       "properties": {
         "event": {
           "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
-          "description": "Event id: the folder name under events/, e.g. \"example-2027\"."
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
         },
         "html": {
-          "description": "Also write <event folder>/status.html (static, no scripts).",
+          "description": "Also write status.html.",
           "type": "boolean"
         },
         "team_no": {
-          "description": "Only teams whose name contains this.",
           "type": "string"
         },
         "since": {
@@ -119,7 +111,7 @@
           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
         },
         "tool": {
-          "description": "e.g. \"teams:apply\", \"app_decide\" (records keep the 0.2.0 operation names).",
+          "description": "e.g. \"teams:apply\".",
           "type": "string"
         },
         "limit": {
@@ -129,7 +121,6 @@
           "maximum": 1000
         },
         "section": {
-          "description": "Omit for the default.",
           "type": "string",
           "enum": [
             "teams",
@@ -151,11 +142,9 @@
       "properties": {
         "event": {
           "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
-          "description": "Event id: the folder name under events/, e.g. \"example-2027\"."
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
         },
         "section": {
-          "description": "Omit for the default.",
           "type": "string",
           "enum": [
             "schedule"
@@ -175,8 +164,7 @@
       "properties": {
         "event": {
           "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
-          "description": "Event id: the folder name under events/, e.g. \"example-2027\"."
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
         },
         "sample": {
           "type": "object",
@@ -198,7 +186,6 @@
                     "maxLength": 32
                   },
                   "division": {
-                    "description": "Division id; omit for a track without divisions.",
                     "anyOf": [
                       {
                         "type": "string",
@@ -211,11 +198,9 @@
                     ]
                   },
                   "submitted": {
-                    "description": "false = no final submission (left out as NOT_SUBMITTED when submit is on).",
                     "type": "boolean"
                   },
                   "opt_ins": {
-                    "description": "Opt-in prizes the team applied for.",
                     "maxItems": 50,
                     "type": "array",
                     "items": {
@@ -239,15 +224,13 @@
                 "properties": {
                   "judge": {
                     "type": "string",
-                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
-                    "description": "Judge id (no emails)."
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
                   },
                   "team": {
                     "type": "string",
                     "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
                   },
                   "stage": {
-                    "description": "Stage id; omit for the last (or only) stage.",
                     "type": "string",
                     "pattern": "^[a-z_][a-z0-9_]{0,31}$"
                   },
@@ -263,7 +246,7 @@
                         "null"
                       ]
                     },
-                    "description": "Leaf criterion -> score (gates: 1 pass, 0 fail); null = not entered."
+                    "description": "Leaf -> score; gate 1/0; null = blank."
                   }
                 },
                 "required": [
@@ -274,7 +257,6 @@
               }
             },
             "votes": {
-              "description": "Valid votes per team id (popular_vote).",
               "type": "object",
               "propertyNames": {
                 "type": "string",
@@ -287,7 +269,6 @@
               }
             },
             "decisions": {
-              "description": "Staff decisions to try: exclude a team, order a tie in a pool (\"*\", \"<track>\", \"<track>/<division>\"), name a manual prize's teams, leave a prize empty.",
               "maxItems": 100,
               "type": "array",
               "items": {
@@ -422,21 +403,20 @@
           "required": [
             "teams"
           ],
-          "description": "Sample raw scores: teams, one sheet per judge x team (per stage), votes, decisions. Ids only."
+          "description": "Scoring trial input, ids only (hackathon://guide/tools)."
         },
         "track": {
-          "description": "Apply freeze_enabled/freeze_at to this track only.",
+          "description": "Deadline of this track only.",
           "type": "string"
         },
         "start_at": {
-          "description": "\"2026-11-14 10:00\" in the event time zone, or ISO with offset; null removes.",
+          "description": "\"2026-11-14 10:00\" (event time zone) or ISO; null removes.",
           "type": [
             "string",
             "null"
           ]
         },
         "prep_enabled": {
-          "description": "On: commits from prep_from to start_at are allowed; off: all before the start are flagged.",
           "type": "boolean"
         },
         "prep_from": {
@@ -446,7 +426,6 @@
           ]
         },
         "freeze_enabled": {
-          "description": "Off: no late-push checks, and going public is refused while a track has no deadline.",
           "type": "boolean"
         },
         "freeze_at": {
@@ -456,7 +435,6 @@
           ]
         },
         "action": {
-          "description": "Omit for the default.",
           "type": "string",
           "enum": [
             "schedule"
@@ -476,8 +454,7 @@
       "properties": {
         "event": {
           "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
-          "description": "Event id: the folder name under events/, e.g. \"example-2027\"."
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
         },
         "patch": {
           "type": "object",
@@ -601,13 +578,13 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 200,
-                            "description": "Where in the document, e.g. \"3. 팀 편성 > 표 1, 7행\"."
+                            "description": "Where, e.g. \"3. 팀 편성 > 표 1\"."
                           },
                           "quote": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 1000,
-                            "description": "The words in the document the decision rests on, copied exactly."
+                            "description": "Exact words, copied unchanged."
                           }
                         },
                         "required": [
@@ -662,13 +639,13 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 200,
-                            "description": "Where in the document, e.g. \"3. 팀 편성 > 표 1, 7행\"."
+                            "description": "Where, e.g. \"3. 팀 편성 > 표 1\"."
                           },
                           "quote": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 1000,
-                            "description": "The words in the document the decision rests on, copied exactly."
+                            "description": "Exact words, copied unchanged."
                           }
                         },
                         "required": [
@@ -732,13 +709,13 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 200,
-                            "description": "Where in the document, e.g. \"3. 팀 편성 > 표 1, 7행\"."
+                            "description": "Where, e.g. \"3. 팀 편성 > 표 1\"."
                           },
                           "quote": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 1000,
-                            "description": "The words in the document the decision rests on, copied exactly."
+                            "description": "Exact words, copied unchanged."
                           }
                         },
                         "required": [
@@ -779,13 +756,13 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 200,
-                            "description": "Where in the document, e.g. \"3. 팀 편성 > 표 1, 7행\"."
+                            "description": "Where, e.g. \"3. 팀 편성 > 표 1\"."
                           },
                           "quote": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 1000,
-                            "description": "The words in the document the decision rests on, copied exactly."
+                            "description": "Exact words, copied unchanged."
                           }
                         },
                         "required": [
@@ -823,13 +800,13 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 200,
-                            "description": "Where in the document, e.g. \"3. 팀 편성 > 표 1, 7행\"."
+                            "description": "Where, e.g. \"3. 팀 편성 > 표 1\"."
                           },
                           "quote": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 1000,
-                            "description": "The words in the document the decision rests on, copied exactly."
+                            "description": "Exact words, copied unchanged."
                           }
                         },
                         "required": [
@@ -875,13 +852,13 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 200,
-                            "description": "Where in the document, e.g. \"3. 팀 편성 > 표 1, 7행\"."
+                            "description": "Where, e.g. \"3. 팀 편성 > 표 1\"."
                           },
                           "quote": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 1000,
-                            "description": "The words in the document the decision rests on, copied exactly."
+                            "description": "Exact words, copied unchanged."
                           }
                         },
                         "required": [
@@ -916,13 +893,13 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 200,
-                      "description": "Where in the document, e.g. \"3. 팀 편성 > 표 1, 7행\"."
+                      "description": "Where, e.g. \"3. 팀 편성 > 표 1\"."
                     },
                     "quote": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 1000,
-                      "description": "The words in the document the decision rests on, copied exactly."
+                      "description": "Exact words, copied unchanged."
                     }
                   },
                   "required": [
@@ -1006,8 +983,7 @@
       "properties": {
         "event": {
           "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
-          "description": "Event id: the folder name under events/, e.g. \"example-2027\"."
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
         }
       },
       "required": [
@@ -1023,19 +999,16 @@
       "properties": {
         "event": {
           "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
-          "description": "Event id: the folder name under events/, e.g. \"example-2027\"."
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
         },
         "login": {
-          "type": "string",
-          "description": "GitHub username."
+          "type": "string"
         },
         "to_team": {
           "type": "string",
-          "description": "Team number (\"03\") or name."
+          "description": "Team number or name."
         },
         "action": {
-          "description": "Omit for the default.",
           "type": "string",
           "enum": [
             "roster_sync",
@@ -1056,11 +1029,10 @@
       "properties": {
         "event": {
           "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
-          "description": "Event id: the folder name under events/, e.g. \"example-2027\"."
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
         },
         "team_nos": {
-          "description": "Team numbers, e.g. [\"01\", \"07\"]. Omit for all teams.",
+          "description": "e.g. [\"01\", \"07\"]; omit for all.",
           "type": "array",
           "items": {
             "type": "string"
@@ -1082,23 +1054,21 @@
           "type": "boolean"
         },
         "require_two_factor": {
-          "description": "Report what turning 2FA enforcement on/off would do (GitHub has no API for it).",
           "type": "boolean"
         },
         "track": {
-          "description": "One track only. Omit (with team_nos) for the whole event.",
+          "description": "Only this track.",
           "type": "string"
         },
         "tag": {
-          "description": "Tag the default branch submission-<event_id> (default true).",
+          "description": "Default true.",
           "type": "boolean"
         },
         "archive": {
-          "description": "Also archive (stops apps pushing). Do this after the visibility change.",
+          "description": "After any visibility change.",
           "type": "boolean"
         },
         "unfreeze": {
-          "description": "Restore the saved permissions and unarchive.",
           "type": "boolean"
         },
         "visibility": {
@@ -1109,14 +1079,13 @@
           ]
         },
         "force_repos": {
-          "description": "Repos to switch despite secret-looking files, after a person checked them.",
+          "description": "Checked by a person despite secret-looking files.",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
         "allow_while_running": {
-          "description": "Go public before a deadline passed or while a track has no deadline. Off by default.",
           "type": "boolean"
         },
         "mode": {
@@ -1140,7 +1109,7 @@
           ]
         },
         "scope": {
-          "description": "\"team\": the listed teams' repos; \"all\": every repo. Default team for mentors, all for judges.",
+          "description": "Default team for mentors, all for judges.",
           "type": "string",
           "enum": [
             "team",
@@ -1148,14 +1117,13 @@
           ]
         },
         "teams": {
-          "description": "Team numbers for scope \"team\", e.g. [\"03\"].",
+          "description": "For scope \"team\".",
           "type": "array",
           "items": {
             "type": "string"
           }
         },
         "action": {
-          "description": "Omit for the default.",
           "type": "string",
           "enum": [
             "org_settings",
@@ -1180,15 +1148,13 @@
       "properties": {
         "event": {
           "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
-          "description": "Event id: the folder name under events/, e.g. \"example-2027\"."
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
         },
         "track": {
-          "description": "Only this track's repos.",
           "type": "string"
         },
         "team_nos": {
-          "description": "Team numbers, e.g. [\"01\", \"07\"]. Omit for all teams.",
+          "description": "e.g. [\"01\", \"07\"]; omit for all.",
           "type": "array",
           "items": {
             "type": "string"
@@ -1208,11 +1174,9 @@
       "properties": {
         "event": {
           "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
-          "description": "Event id: the folder name under events/, e.g. \"example-2027\"."
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
         },
         "app_slug": {
-          "description": "As in github.com/apps/<slug>.",
           "type": "string"
         },
         "installation_id": {
@@ -1233,7 +1197,7 @@
         },
         "approvers": {
           "default": [],
-          "description": "Names of the operators who reviewed it.",
+          "description": "Operators who reviewed it.",
           "type": "array",
           "items": {
             "type": "string"
@@ -1292,8 +1256,7 @@
       "properties": {
         "event": {
           "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
-          "description": "Event id: the folder name under events/, e.g. \"example-2027\"."
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
         }
       },
       "required": [
@@ -1309,15 +1272,13 @@
       "properties": {
         "event": {
           "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
-          "description": "Event id: the folder name under events/, e.g. \"example-2027\"."
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
         },
         "plan_id": {
-          "type": "string",
-          "description": "plan_id from the plan."
+          "type": "string"
         },
         "confirm_code": {
-          "description": "confirm_code from the plan, only when the client has no elicitation and the operator approved.",
+          "description": "Only without elicitation, after the operator said yes.",
           "type": "string"
         }
       },
