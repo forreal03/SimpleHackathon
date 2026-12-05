@@ -2286,11 +2286,11 @@ export interface CheckedFile { config: ResolvedConfig | null; files: SourceFile[
 | V8 | ② `file: null`인 층(메모리 설정)의 data와 병합된 설정의 모든 문자열 값과 맵 키에 ①의 패턴. 파일이 있는 층에서 ①이 이미 보고한 값은 건너뜀 **[D95]** | error | 설정 경로 | 같음 | 같음 |
 | V8 | ③ 느슨한 섹션(`github`, `repo`, `reviewers`, 8.1)과 add-on 옵션에서 키 이름이 `token`, `secret`, `password`, `private_key`, `api_key`, `operator_key`, `salt`이거나 `_token`·`_secret`·`_key`로 끝남(값과 관계없이) **[D95]** | error | 설정 경로 | {경로}는 비밀을 담는 키 이름({이름})입니다. | 비밀은 설정에 두지 않습니다. 이 키를 지우고 값은 키체인이나 스크립트 속성에 두세요. |
 | V10 | github_ops가 켜졌는데 `intake.identity.github.required`가 거짓 | warning | `intake.identity.github.required` | github_ops가 켜져 있는데 신청할 때 GitHub 아이디를 필수로 받지 않습니다. repo에 초대할 계정을 찾지 못할 수 있습니다. | intake.identity.github.required: true로 두세요. |
-| V11 | 질문 key 규칙(7.8, 금지 이름 포함) | error | `intake.fields[i].key` | 질문 key "{key}"는 쓸 수 없습니다. | 문자·숫자·_·공백으로 40자까지 적고, email·email_domain·hosted_domain, verified로 시작하는 이름, 점(.), 0.2의 금지 이름은 피해 주세요. |
+| V11 | 질문 key 규칙(7.8, 금지 이름 포함) | error | `intake.fields[i].key` | 질문 key "{key}"는 쓸 수 없습니다. | 문자·숫자·_·공백으로 40자까지 적고 email·email_domain·hosted_domain, verified로 시작하는 이름, 점(.), 0.2의 금지 이름은 피해 주세요. |
 | V11 | 질문 key가 같은 답 묶음(7.8: 신청은 `intake.fields`와 모든 부문의 `extra_fields`, 제출은 `submit.fields`) 안에서 겹침 | error | `intake.fields[i].key` 등 | 질문 key "{key}"가 {다른 질문의 경로}와 겹칩니다. key는 시트의 열 이름이라 하나여야 합니다. | 다른 key로 바꿔 주세요. |
 | V11 | 같은 답 묶음의 두 질문 key가 NFKC로 바꾸고 소문자로 만들면 같음 **[D102]** | error | `intake.fields[i].key` 등 | 질문 key "{key}"가 {다른 질문의 경로}의 key와 같은 글자로 보입니다. | 눈으로 구별되는 다른 key로 바꿔 주세요. |
 | V11 | 보기 값 유일·비지 않음, `solo` ⊆ options, 형식별 속성(7.8 표), `max_length` 상한, number 질문의 `min`·`max`·`step`이 소수 6자리 이하이고 `step` ≥ 0.000001 | error | 해당 키 | 질문 "{key}"의 {속성}이 올바르지 않습니다: {이유}. | 7.8의 표대로 {형식} 질문에 맞는 속성만 적어 주세요. |
-| V11 | 명단 역할이 겹침 / kind event에 `name` 역할이 없음(`modules.apply: false`면 이 둘째 검사를 건너뜀, 8.10) | error | `intake.fields[i].roster` / `intake.fields` | 명단 역할 {role}을(를) 둘 이상의 질문이 씁니다. / 이름을 받는 질문이 없습니다. | 역할마다 질문 하나에만 roster를 적고, 질문 하나에 roster: name을 적어 주세요. |
+| V11 | 명단 역할이 겹침 / kind event에 `name` 역할이 없음(`modules.apply: false`면 이 둘째 검사를 건너뜀, 8.10) | error | `intake.fields[i].roster` / `intake.fields` | 명단 역할 {role}을(를) 둘 이상의 질문이 씁니다. / 이름을 받는 질문이 없습니다. | 역할마다 질문 하나에만 roster를 적고 질문 하나에 roster: name을 적어 주세요. |
 | V11 | `show_if`가 뒤에 있는 질문이나 `verified.*`를 읽음. 부문 추가 질문은 `intake.fields`와 앞선 부문 항목의 질문도 앞에 있는 것으로 봄(7.10 3단계). 제출 질문(`submit.extra_fields`)은 앞선 제출 질문만 읽을 수 있고 `email_domain`·`hosted_domain`도 쓸 수 없음(7.11) | error | `….show_if` | 질문 "{key}"의 show_if가 뒤에 있는 질문(또는 verified.*, 제출 질문이 읽을 수 없는 이름)을 읽습니다. | 앞에 있는 질문이나 email_domain, hosted_domain만 읽게 고쳐 주세요. 제출 질문은 앞선 제출 질문만 읽습니다. |
 | V11 | github 필수인데 `type: github`, `required: true`인 질문이 없음 | error | `intake.identity.github.required` | GitHub 아이디를 필수로 받는데 github 형식의 필수 질문이 없습니다. | type: github, required: true인 질문을 하나 더해 주세요. |
 | V11 | 동의·증빙 key가 겹치거나 built-in 이름(`privacy`, `age_14_plus`)·금지 이름 | error | `intake.consents[i].key` / `intake.proofs[i].key` | 동의 key "{key}"는 겹치거나 core가 넣는 동의와 같습니다. | 다른 key로 바꿔 주세요. |
@@ -2306,7 +2306,7 @@ export interface CheckedFile { config: ResolvedConfig | null; files: SourceFile[
 | V14 | planned를 켬 | error | `addons.<id>` | {이름}({id})는 아직 준비 중이라 켤 수 없습니다. | enabled를 지워 주세요. |
 | V14 | beta를 켬 | info | `addons.<id>` | {이름}은(는) beta라 동작이 바뀔 수 있습니다. | |
 | V14 | requires의 module·add-on·설정 섹션이 없음 | error | `addons.<id>` | {이름}({id})를 켜려면 {module judge / add-on github_ops / github 설정}이 있어야 합니다. | 필요한 것을 먼저 켜거나 적어 주세요. |
-| V14 | preset 층(`layers`의 kind preset)이 `addons.<id>.enabled: true`를 씀 | error | `addons.<id>.enabled` (code PRESET_ENABLES_ADDON) | preset({파일})은 add-on을 켤 수 없습니다. | 추천은 recommended_addons에 적고, 켜는 것은 운영진의 추가 확정으로만 합니다. |
+| V14 | preset 층(`layers`의 kind preset)이 `addons.<id>.enabled: true`를 씀 | error | `addons.<id>.enabled` (code PRESET_ENABLES_ADDON) | preset({파일})은 add-on을 켤 수 없습니다. | 추천은 recommended_addons에 적고 켜는 것은 운영진의 추가 확정으로만 합니다. |
 | V14 | `recommended_addons`에 모르는 id | warning | `recommended_addons[i]` | 추천 목록의 add-on {id}를 알 수 없습니다. | 있는 add-on id로 고쳐 주세요. |
 | V15 | 트랙이 여는 부문이 `divisions`에 없음 | error | `tracks.<id>.divisions[i]` | 트랙 {id}가 여는 부문 "{d}"가 divisions에 없습니다. | divisions에 {d}를 정의하거나 트랙의 목록에서 지워 주세요. |
 | V15 | 조건(부문, 자격, 가산점, 상 자격, show_if)의 field가 질문 key, `email`, `email_domain`, `hosted_domain`, `verified.<증빙 key>`가 아님. 부문 추가 질문(`divisions.*.extra_fields`)의 key는 자격·가산점·상 자격 조건과 부문 추가 질문의 show_if는 읽을 수 있지만 부문 판정 조건(`divisions.*.when`)은 읽을 수 없음 **[D112]** | error | `….when….field` | 조건이 읽는 질문 "{field}"가 없습니다. / 부문 판정 조건은 부문 추가 질문 "{field}"를 읽을 수 없습니다. 그 질문은 부문 조건을 만족한 사람에게만 묻기 때문입니다. | 질문 key나 email, email_domain, hosted_domain, verified.<증빙 key>를 적어 주세요. / 부문 판정에 필요한 값은 intake.fields의 질문으로 받아 주세요. |
@@ -2317,7 +2317,7 @@ export interface CheckedFile { config: ResolvedConfig | null; files: SourceFile[
 | V16 | `division_as_of: team_lock`인데 `schedule.team_lock`이 없음 | info | `tracks.<id>.division_as_of` | 팀 잠금 시각이 없어 운영진이 팀을 잠글 때 부문을 고정합니다. | |
 | V16 | 트랙의 마지막 부문이 늘 참이 아님. 늘 참 = `when`이 `{}`나 `{ all: [] }`이고 team_rule이 all_members, any_member, majority, ratio, `at_least: k`(k ≤ team_size.min), `at_most: k`(k ≥ team_size.max) 중 하나(team_size.min ≥ 1이라 빈 팀은 없다고 봄). `leader`, `pick`, `no_member`는 늘 참으로 보지 않음(조장이 없는 팀, 기준 값이 있는 팀원이 없는 팀). individual은 `when`만 봄 | warning | `tracks.<id>.divisions` | 어느 부문에도 들어가지 못하는 팀이 생길 수 있습니다. | 마지막 부문을 when: {}, team_rule: all_members로 두면 모든 팀이 들어갑니다. |
 | V16 | `unit: individual`인데 team_size가 {1,1}이 아님 | error | `tracks.<id>.team_size` | 개인 단위 트랙의 팀 인원은 1명입니다. | team_size를 지우거나 { min: 1, max: 1 }로 적어 주세요. |
-| V17 | 단계 id가 Ident가 아니거나 변수 이름(`judge`, `judges`, `max_total`, `crit`, `critmax`, `bonus`, `votes`, `total_votes`, `avg_votes`, `max_votes`, `team_count`, `popular`, `peer`, `ai`)이거나 겹침 | error | `scoring.stages[i].id` | 단계 id "{id}"는 쓸 수 없습니다. / 단계 id "{id}"가 겹칩니다. | 영문 소문자나 _로 시작해 소문자·숫자·_로 32자까지 적고, 변수 이름({목록})과 다른 id로 바꿔 주세요. 식에서는 {id}.judge로 읽습니다. |
+| V17 | 단계 id가 Ident가 아니거나 변수 이름(`judge`, `judges`, `max_total`, `crit`, `critmax`, `bonus`, `votes`, `total_votes`, `avg_votes`, `max_votes`, `team_count`, `popular`, `peer`, `ai`)이거나 겹침 | error | `scoring.stages[i].id` | 단계 id "{id}"는 쓸 수 없습니다. / 단계 id "{id}"가 겹칩니다. | 영문 소문자나 _로 시작해 소문자·숫자·_로 32자까지 적고 변수 이름({목록})과 다른 id로 바꿔 주세요. 식에서는 {id}.judge로 읽습니다. |
 | V17 | 단계·덮어쓰기의 `rubric`이 없음 | error | `….rubric` | 단계 {s}가 가리키는 루브릭 "{r}"이 없습니다. | scoring.rubrics의 id({목록}) 중 하나를 적어 주세요. |
 | V17 | `final.stage`가 마지막 단계가 아님 | error | `scoring.final.stage` | final.stage "{s}"는 마지막 단계가 아닙니다. | final.stage를 지우거나(기본: 마지막 단계) 마지막 단계 id({id})를 적어 주세요. |
 | V17 | 마지막 단계에 `advance`가 있음 / `advance`에 `top_n`·`top_percent`·`min_score` 중 정확히 하나가 있지 않음 / 값 범위(top_n 정수 ≥ 1, top_percent (0, 100] 소수 둘째 자리) 밖 | error | `….advance` | 마지막 단계에는 진출 규칙을 둘 수 없습니다. / 진출 규칙은 top_n, top_percent, min_score 중 하나만 적어 주세요. / {키} 값이 범위 밖입니다. | 마지막 단계의 advance를 지우거나, 규칙을 하나만 남기고 범위 안의 값을 적어 주세요. |
@@ -2351,8 +2351,8 @@ export interface CheckedFile { config: ResolvedConfig | null; files: SourceFile[
 
 **V21: 주민등록번호** **[D59]**. 질문(`intake.fields`, `submit.extra_fields`, `divisions.*.extra_fields`, `intake.proofs`)마다 `key`, `label`·`help`·`placeholder`·`section`의 모든 언어 값, 보기 라벨을 모아 **정리 문자열**을 만듭니다: 소문자로 바꾸고 공백, `-`, `_`, `·`, `.`, `/`를 지웁니다.
 
-- 오류: 정리 문자열이 `주민등록`, `주민번호`, `주민앞자리`, `주민뒷자리`, `residentregistration`, `jumin` 중 하나를 포함하거나, `key`를 `[^a-z0-9]`로 나눈 낱말 중 `rrn`이 있거나, 원래 문자열(공백 정리 전)에 마스크 `[0-9#*xX○]{6}-[0-9#*xX○]{7}` 또는 `-[1-4][#*xX○]{6}`가 있음. 메시지: "주민등록번호를 받는 것으로 보이는 질문입니다({어디}). 법령 근거 없이 주민등록번호를 받을 수 없습니다(개인정보 보호법 제24조의2)." fix: "질문을 지우고, 나이가 필요하면 연령대(age_band)를, 본인 확인은 Google 로그인을 쓰세요."
-- 경고: `외국인등록`, `여권번호`, `운전면허번호`, `passport`를 포함. "고유식별정보를 받는 것으로 보이는 질문입니다. 별도 동의와 법적 근거가 필요합니다(개인정보 보호법 제24조)." fix: "꼭 필요한지 확인하고, 필요하면 근거와 별도 동의를 마련해 주세요."
+- 오류: 정리 문자열이 `주민등록`, `주민번호`, `주민앞자리`, `주민뒷자리`, `residentregistration`, `jumin` 중 하나를 포함하거나, `key`를 `[^a-z0-9]`로 나눈 낱말 중 `rrn`이 있거나, 원래 문자열(공백 정리 전)에 마스크 `[0-9#*xX○]{6}-[0-9#*xX○]{7}` 또는 `-[1-4][#*xX○]{6}`가 있음. 메시지: "주민등록번호를 받는 것으로 보이는 질문입니다({어디}). 법령 근거 없이 주민등록번호를 받을 수 없습니다(개인정보 보호법 제24조의2)." fix: "질문을 지우고 나이가 필요하면 연령대(age_band)를, 본인 확인은 Google 로그인을 쓰세요."
+- 경고: `외국인등록`, `여권번호`, `운전면허번호`, `passport`를 포함. "고유식별정보를 받는 것으로 보이는 질문입니다. 별도 동의와 법적 근거가 필요합니다(개인정보 보호법 제24조)." fix: "꼭 필요한지 확인하고 필요하면 근거와 별도 동의를 마련해 주세요."
 
 **V22: 사이트 이미지** **[D58]**. 값의 형식(scheme)은 8.3의 이미지 칸 규칙(SCHEMA)이 먼저 봅니다. `ctx.assets`의 값마다(키는 `IMAGE_KEYS`: `site.theme.logo`, `site.theme.hero`, `org.logo`, `site.sponsors[i].logo`):
 

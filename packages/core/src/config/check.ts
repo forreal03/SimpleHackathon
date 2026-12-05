@@ -888,7 +888,7 @@ function checkIdentifiers(c: ResolvedConfig): Diagnostic[] {
     const words = f.key.toLowerCase().split(/[^a-z0-9]/);
     const at = `intake.fields[${i}]`;
     if (RRN_WORDS.some((w) => clean.includes(w)) || words.includes("rrn") || RRN_MASKS.some((re) => re.test(raw))) {
-      out.push(error("V21", at, `주민등록번호를 받는 것으로 보이는 질문입니다(질문 "${f.key}"). 법령 근거 없이 주민등록번호를 받을 수 없습니다(개인정보 보호법 제24조의2). 질문을 지우고, 나이가 필요하면 연령대를, 본인 확인은 Google 로그인을 쓰세요.`));
+      out.push(error("V21", at, `주민등록번호를 받는 것으로 보이는 질문입니다(질문 "${f.key}"). 법령 근거 없이 주민등록번호를 받을 수 없습니다(개인정보 보호법 제24조의2). 질문을 지우고 나이가 필요하면 연령대를, 본인 확인은 Google 로그인을 쓰세요.`));
     } else if (OTHER_ID_WORDS.some((w) => clean.includes(w))) {
       out.push(warning("V21", at, `고유식별정보를 받는 것으로 보이는 질문입니다(질문 "${f.key}"). 별도 동의와 법적 근거가 필요합니다(개인정보 보호법 제24조). 꼭 필요한지 확인해 주세요.`));
     }
