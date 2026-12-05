@@ -1027,7 +1027,7 @@ core 엔진은 2026-11-17에 `docs/design/core-engines.md`(v1) 기준으로 1차
 | --- | --- | --- | --- |
 | **1** · clasp 자동(기본) | 비개발자·개발자 | MCP가 `npx -y @google/clasp@3.4.1`을 프로비저닝할 때만 실행합니다(의존성에 넣지 않음). `create-script --type sheets` → 코드 push → 버전 → 웹 앱 배포 → 익명 health 확인 | Apps Script API 켜기(계정당 1회), clasp 로그인 승인(PC당 1회), 백엔드 권한 승인(대회당 1회) |
 | **0** · 템플릿 복사(폴백) | 비개발자, 정책에 막힌 조직 | 키트 템플릿 시트의 `/copy` 링크로 복사 → 편집기에서 웹 앱 배포 → 시트 메뉴 "연결"로 승인 → 일회용 연결 코드를 마법사에 입력 | 복사, 배포 메뉴 클릭(웹 앱, 실행: 나, 액세스: 모든 사용자), 권한 승인, 연결 코드 입력 |
-| **2** · 직접 OAuth + REST | 개발자, CI, 사내 Workspace | 조직의 Google Cloud 프로젝트에 Desktop OAuth 클라이언트를 만들고, 마법사가 refresh token을 한 번 받습니다. 그 뒤로는 Node 내장 `fetch`로 Drive·Apps Script API를 부릅니다. | Cloud 프로젝트와 OAuth 클라이언트 만들기(1회), Apps Script API 켜기(계정당 1회), 동의(1회), 백엔드 권한 승인(대회당 1회) |
+| **2** · 직접 OAuth + REST | 개발자, CI, 사내 Workspace | 조직의 Google Cloud 프로젝트에 Desktop OAuth 클라이언트를 만들고 마법사가 refresh token을 한 번 받습니다. 그 뒤로는 Node 내장 `fetch`로 Drive·Apps Script API를 부릅니다. | Cloud 프로젝트와 OAuth 클라이언트 만들기(1회), Apps Script API 켜기(계정당 1회), 동의(1회), 백엔드 권한 승인(대회당 1회) |
 
 **Tier 1이 기본인 이유.** 사람이 하는 일이 가장 적고 업그레이드도 자동입니다. clasp를 처음 실행할 때 약 263 MB(패키지 약 300개)를 내려받는 것이 단점입니다. 마법사가 미리 알리고 진행 표시를 보여 줍니다. 이 다운로드를 피하고 싶은 개발자는 Tier 2를 씁니다.
 
@@ -1042,7 +1042,7 @@ core 엔진은 2026-11-17에 `docs/design/core-engines.md`(v1) 기준으로 1차
 | 단계 | 빈도 | 왜 자동화할 수 없나 |
 | --- | --- | --- |
 | GitHub App 만들기·설치(마법사가 연 GitHub 화면에서 버튼 두 번) | 조직당 1회 | GitHub는 사람이 확인할 때만 앱 생성을 허용합니다. 사이트 저장소와 `github_ops`에 필요합니다. |
-| 참가자 로그인용 OAuth 클라이언트 ID 만들기(Google Cloud 콘솔). 동의 화면을 "In production"으로 두고, 승인된 JavaScript 원본에 사이트 주소를 넣고, 공개 값인 클라이언트 ID를 마법사에 붙여 넣습니다. | 조직당 1회 | 콘솔 작업입니다. 어느 Tier든 필요합니다. 동의 화면이 Testing이면 등록한 테스트 사용자만 로그인할 수 있습니다(U25). |
+| 참가자 로그인용 OAuth 클라이언트 ID 만들기(Google Cloud 콘솔). 동의 화면을 "In production"으로 두고 승인된 JavaScript 원본에 사이트 주소를 넣고 공개 값인 클라이언트 ID를 마법사에 붙여 넣습니다. | 조직당 1회 | 콘솔 작업입니다. 어느 Tier든 필요합니다. 동의 화면이 Testing이면 등록한 테스트 사용자만 로그인할 수 있습니다(U25). |
 | `script.google.com/home/usersettings`에서 Google Apps Script API 켜기 | Google 계정당 1회(Tier 1·2) | 프로그램으로 켤 방법이 없습니다. 관리자 콘솔이나 API로도 대신 켤 수 없습니다(확인됨). |
 | clasp 로그인 동의 화면 승인 | PC당 1회(Tier 1) | 사용자 OAuth 동의입니다. 서비스 계정은 Apps Script API에서 동작하지 않습니다(확인됨). |
 | 시트 메뉴 "SimpleHackathon › 연결" → 권한 검토 → 허용 → 대화상자의 10분짜리 연결 코드를 마법사에 입력 | 백엔드당 1회, 권한이 늘면 다시 | 배포자 본인의 권한 승인은 어떤 경로로도 생략할 수 없습니다(확인됨). |
@@ -1098,13 +1098,13 @@ core 엔진은 2026-11-17에 `docs/design/core-engines.md`(v1) 기준으로 1차
 | U7 | 약 7일마다 재승인을 요구받는다는 보고 | 행사 기간 `doctor` 점검 |
 | U8 | Workspace 외부 공유 제한 시 "모든 사용자" 옵션이 사라지는지 | 대회 전용 개인 계정 권장 |
 | U10 | GitHub App manifest flow가 `127.0.0.1`로 돌아오는 주소를 허용하는지 | 막히면 "App을 먼저 만들고 개인 키 파일을 마법사에 올리기" |
-| U12 | Claude Desktop MCPB(확장 묶음)를 실행하는 내장 Node 버전. 2026-11 외부 기사에서 24.22.0(Electron 44.9.3)으로 관찰됐습니다. Desktop의 Code 탭과 Cowork는 내장 Node 대신 PC에 설치된 Node를 쓴다는 사용자 보고가 있습니다(미확인). | MCPB는 Desktop Chat 탭 기준으로 검증(Q1). 내장 Node가 22.13보다 낮거나 Chat 탭도 PC의 Node를 쓰면 MCPB를 M3로 당기지 않고, 비개발자 모드도 Node 22.13 이상을 한 번 설치하게 안내합니다(19.3) |
+| U12 | Claude Desktop MCPB(확장 묶음)를 실행하는 내장 Node 버전. 2026-11 외부 기사에서 24.22.0(Electron 44.9.3)으로 관찰됐습니다. Desktop의 Code 탭과 Cowork는 내장 Node 대신 PC에 설치된 Node를 쓴다는 사용자 보고가 있습니다(미확인). | MCPB는 Desktop Chat 탭 기준으로 검증(Q1). 내장 Node가 22.13보다 낮거나 Chat 탭도 PC의 Node를 쓰면 MCPB를 M3로 당기지 않고 비개발자 모드도 Node 22.13 이상을 한 번 설치하게 안내합니다(19.3) |
 | U15 | Apps Script V8의 ECMAScript 수준 | ES2019 목표, 배포 직후 `selfTest()` |
 | U16 | GitHub Pages 반영 지연(관찰값 최대 10분)과 캐시 재검증 | 엠바고 결과는 Apps Script가 공개 시각 뒤에만 제공 |
 | U20 | 묶인 스크립트가 자기 권한으로 Apps Script API를 불러 스스로 업그레이드하는 방법 | 조사하지 않은 아이디어. v0.6 실험 후보 |
 | U23 | OS 키체인 명령(macOS `security`, Linux `secret-tool`, Windows DPAPI)의 동작 | 실패하면 권한 600 파일 |
 | U25 | 참가자 로그인 클라이언트의 게시 상태(Testing이면 테스트 사용자만) | 마법사가 점검 |
-| U26 | `doPost`에서 요청 헤더를 읽을 수 없음, 메뉴 대화상자의 권한, 메뉴 첫 실행이 승인 화면을 띄움 | 서명은 본문에 넣고, 매니페스트에 권한 포함 |
+| U26 | `doPost`에서 요청 헤더를 읽을 수 없음, 메뉴 대화상자의 권한, 메뉴 첫 실행이 승인 화면을 띄움 | 서명은 본문에 넣고 매니페스트에 권한 포함 |
 
 ---
 
@@ -1149,7 +1149,7 @@ core 엔진은 2026-11-17에 `docs/design/core-engines.md`(v1) 기준으로 1차
 
 1. 환경 점검: Node 22.13 이상, npx. Desktop 확장으로 띄웠고 PC에 Node나 npx가 없으면 Tier 0으로, Tier 0 템플릿을 두지 않기로 했으면(Q4) Node 설치로 안내합니다(19.3)
 2. 운영자 이름, 언어, 시간대, 모드(비개발자/개발자)
-3. GitHub App: org 설정 화면으로 manifest를 보내고 `127.0.0.1`의 임의 포트로 돌아오는 응답을 받아 state(요청을 위조하지 않았다는 표시)를 검증하고, 1시간 안에 코드를 App 정보로 바꿉니다(U10). 이미 App이 있으면 개인 키 파일을 이 페이지에서 올립니다.
+3. GitHub App: org 설정 화면으로 manifest를 보내고 `127.0.0.1`의 임의 포트로 돌아오는 응답을 받아 state(요청을 위조하지 않았다는 표시)를 검증하고 1시간 안에 코드를 App 정보로 바꿉니다(U10). 이미 App이 있으면 개인 키 파일을 이 페이지에서 올립니다.
 4. App 설치: org를 고르면 설치를 감지합니다.
 5. 참가자 로그인 클라이언트 ID: 콘솔 바로가기, "In production"과 승인된 원본 확인
 6. Google 프로비저닝 경로: `google_preflight` 결과에 따라 clasp 로그인, 템플릿, 직접 OAuth 중 하나
@@ -1160,7 +1160,7 @@ core 엔진은 2026-11-17에 `docs/design/core-engines.md`(v1) 기준으로 1차
 
 **링크로 여는 것이 기본입니다.** 클라이언트가 URL 모드 elicitation을 지원하면 그것으로 열고 아니면 링크를 줍니다. 결과의 `opened`가 `accepted`면 클라이언트가 연 것이고 `link`, `declined`, `cancelled`면 모델이 링크를 전합니다. 2026-07-28판에서는 `input_required` 결과로 묻고 클라이언트가 답을 들고 다시 부를 때 이미 열린 같은 페이지를 돌려줍니다(새 페이지를 열면 클라이언트가 연 링크가 죽기 때문입니다).
 
-**Google 부분(action `google`, 5–7번).** 한 페이지에 참가자 로그인 클라이언트 ID 입력, clasp 로그인 명령, 연결 코드 입력이 있습니다. 클라이언트 ID는 공개 값이라 `config.json`의 `google.client_id`에 두고 대회 설정의 `site.google_client_id`에도 넣도록 안내합니다. 연결 코드는 페이지가 백엔드에 `connect`로 보내 운영자 키로 바꾸고 키는 키체인(없으면 `secrets.env`)의 `BACKEND_OPERATOR_KEY.<대회>.<운영자 id>`에 둡니다. `binding.json`에는 운영자 이름과 백엔드의 운영자 id만 적습니다. 바인딩에 웹 앱 주소가 없으면(Tier 0) 페이지가 주소도 받고 그 주소의 배포 ID와 `connect` 응답의 스크립트 ID로 바인딩을 적습니다. 이미 다른 스크립트 ID에 묶인 대회의 코드는 거절합니다. elicitation 지원이 클라이언트마다 달라서 링크를 기본으로 둡니다. Claude Desktop의 Code 탭처럼 Agent SDK로 Claude Code를 쓰는 클라이언트는 입력 창을 띄우지 않고 거절을 돌려주는 버그가 2026-11 현재 열려 있고(#89858), VS Code Copilot은 Autopilot에서 elicitation을 취소합니다(확인됨).
+**Google 부분(action `google`, 5–7번).** 한 페이지에 참가자 로그인 클라이언트 ID 입력, clasp 로그인 명령, 연결 코드 입력이 있습니다. 클라이언트 ID는 공개 값이라 `config.json`의 `google.client_id`에 두고 대회 설정의 `site.google_client_id`에도 넣도록 안내합니다. 연결 코드는 페이지가 백엔드에 `connect`로 보내 운영자 키로 바꾸고 키는 키체인(없으면 `secrets.env`)의 `BACKEND_OPERATOR_KEY.<대회>.<운영자 id>`에 둡니다. `binding.json`에는 운영자 이름과 백엔드의 운영자 id만 적습니다. 바인딩에 웹 앱 주소가 없으면(Tier 0) 페이지가 주소도 받고 그 주소의 배포 ID와 `connect` 응답의 스크립트 ID로 바인딩을 적습니다. 이미 다른 스크립트 ID에 묶인 대회의 코드는 거절합니다. elicitation 지원이 클라이언트마다 달라서 링크를 기본으로 둡니다. Claude Desktop의 Code 탭처럼 Agent SDK로 Claude Code를 쓰는 클라이언트는 입력 창을 띄우지 않고 거절을 돌려주는 버그가 2026-11 현재 열려 있고(#89858) VS Code Copilot은 Autopilot에서 elicitation을 취소합니다(확인됨).
 
 ### 9.5 클라이언트별 보조 경로
 
