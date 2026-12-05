@@ -75,10 +75,10 @@ describe("status_report", () => {
   it("writes a Korean dashboard that says what to do for each issue", async () => {
     const { ctx } = await event("2026-11-14T08:30:00+09:00");
     const html = renderStatusHtml(await statusReport(ctx));
-    expect(html).toContain("02팀: 조장이 GitHub에 지정돼 있지 않아요");
-    expect(html).toContain("03팀: 조장 @erin-gh의 repo 권한이 부족해요");
+    expect(html).toContain("02팀: 조장이 GitHub에 지정돼 있지 않습니다");
+    expect(html).toContain("03팀: 조장 @erin-gh의 repo 권한이 부족합니다");
     expect(html).toContain("고치는 법");
-    expect(html).toContain("<b>hackathon</b> 마감(11. 14. 01:00)까지 <b>1시간 30분</b> 남았어요"); // test config has no timezone, so UTC
+    expect(html).toContain("<b>hackathon</b> 마감(11. 14. 01:00)까지 <b>1시간 30분</b> 남았습니다"); // test config has no timezone, so UTC
   });
 
   it("never returns participants' emails", async () => {

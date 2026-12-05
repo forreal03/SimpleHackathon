@@ -70,7 +70,7 @@ function explainNext(n: HtmlNext, tz: string): string {
     deadline: when(n.deadline, tz),
     left: duration(n.minutes_left ?? 0),
     apps: (n.apps ?? []).map(esc).join(", "),
-    until: n.deadline ? ` (권한은 ${when(n.deadline, tz)}에 끝나요)` : "",
+    until: n.deadline ? ` (권한은 ${when(n.deadline, tz)}에 끝납니다)` : "",
   });
 }
 
@@ -95,7 +95,7 @@ export function renderStatusHtml(r: HtmlReport): string {
       ].join("")
     : "";
 
-  const next = r.next.length ? `<ol class="todo">${r.next.map((n) => `<li>${explainNext(n, tz)}</li>`).join("")}</ol>` : '<p class="muted">지금 따로 할 일이 없어요.</p>';
+  const next = r.next.length ? `<ol class="todo">${r.next.map((n) => `<li>${explainNext(n, tz)}</li>`).join("")}</ol>` : '<p class="muted">지금 따로 할 일이 없습니다.</p>';
 
   const trackRows = r.tracks
     .map((t) => {
@@ -112,7 +112,7 @@ export function renderStatusHtml(r: HtmlReport): string {
           return `<div class="issue"><div class="it">${e.title}</div><dl><dt>무엇</dt><dd>${e.what}</dd><dt>왜 중요</dt><dd>${e.why}</dd><dt>고치는 법</dt><dd>${e.fix}</dd></dl></div>`;
         })
         .join("")
-    : '<p class="muted">문제 없어요.</p>';
+    : '<p class="muted">문제 없습니다.</p>';
 
   const status = (t: HtmlTeam) => (t.issues.length ? t.issues.map((k) => badge("warn", ISSUE_LABEL[k] ?? k)).join(" ") : badge("ok", "정상"));
   const teamRows = r.teams
@@ -154,7 +154,7 @@ ${own.length ? `<dt>확인할 것</dt><dd>${own.map((i) => explainIssue(i, t).ti
   const plans = r.recent_plans
     .map((p) => `<tr><td>${esc(PLAN_KIND[p.kind] ?? p.kind)}</td><td>${when(p.created_at, tz)}</td><td>${esc(PLAN_STATUS[p.status] ?? p.status)}</td><td>${p.done}/${p.changes}</td></tr>`)
     .join("");
-  const invites = r.pending_invitations.length ? `<ul>${r.pending_invitations.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>` : '<p class="muted">없어요.</p>';
+  const invites = r.pending_invitations.length ? `<ul>${r.pending_invitations.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>` : '<p class="muted">없습니다.</p>';
 
   return `<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -162,24 +162,24 @@ ${own.length ? `<dt>확인할 것</dt><dd>${own.map((i) => explainIssue(i, t).ti
 <style>
 ${STATUS_CSS}</style></head><body><main>
 <h1>${esc(r.event)} 현황</h1>
-<p class="muted">${esc(r.org)} · ${when(r.generated_at, tz)} 기준 (${esc(tz)}) · 대회 시작 ${when(r.schedule.start_at, tz)}<br>만든 시점의 스냅샷이에요. 저절로 바뀌지 않으니 최신 상태는 다시 만들어서 보세요. 이 페이지는 GitHub에서 아무것도 바꾸지 않아요.</p>
+<p class="muted">${esc(r.org)} · ${when(r.generated_at, tz)} 기준 (${esc(tz)}) · 대회 시작 ${when(r.schedule.start_at, tz)}<br>만든 시점의 스냅샷입니다. 저절로 바뀌지 않으니 최신 상태는 다시 만들어서 보세요. 이 페이지는 GitHub에서 아무것도 바꾸지 않습니다.</p>
 <div class="cards">${cards}</div>
 <h2>지금 할 일</h2>${next}
 <h2>트랙</h2><div class="wrap"><table><tr><th>트랙</th><th>단계</th><th>마감</th><th>잠긴 repo</th><th>제출 태그</th></tr>${trackRows}</table></div>
 <h2>점검 결과 (${r.issues.length})</h2>${issues}
 <h2>팀 한눈에 보기 (${r.teams.length})</h2><div class="wrap"><table><tr><th>팀</th><th>상태</th><th>repo</th><th>조장 · 조장 repo 권한</th><th>인원</th><th>팀 권한</th><th>잠금</th><th>제출 태그</th><th>마지막 push</th></tr>${teamRows}</table></div>
-<h2>팀별 상세</h2><p class="muted small">확인할 것이 있는 팀은 펼쳐져 있어요.</p>${details}
-<h2>설치된 앱</h2>${apps ? `<div class="wrap"><table><tr><th>앱</th><th>정책 등급</th><th>운영진 결정</th><th>적용 범위</th><th>잠근 뒤 쓰기</th><th></th></tr>${apps}</table></div>` : '<p class="muted">설치된 앱이 없어요.</p>'}
-<p class="muted small">설치 요청 메일 ${r.app_requests.total}건을 읽었어요. 앱은 GitHub이 API로 승인하게 해 주지 않아서 승인·거절은 GitHub 설정 화면에서 직접 해야 해요.</p>
+<h2>팀별 상세</h2><p class="muted small">확인할 것이 있는 팀은 펼쳐져 있습니다.</p>${details}
+<h2>설치된 앱</h2>${apps ? `<div class="wrap"><table><tr><th>앱</th><th>정책 등급</th><th>운영진 결정</th><th>적용 범위</th><th>잠근 뒤 쓰기</th><th></th></tr>${apps}</table></div>` : '<p class="muted">설치된 앱이 없습니다.</p>'}
+<p class="muted small">설치 요청 메일 ${r.app_requests.total}건을 읽었습니다. 앱은 GitHub이 API로 승인하게 해 주지 않아서 승인·거절은 GitHub 설정 화면에서 직접 해야 합니다.</p>
 <h2>멘토·심사위원</h2><p>${r.reviewers.active}명 (멘토 ${r.reviewers.mentors}, 심사위원 ${r.reviewers.judges})${r.schedule.reviewers_expire_at ? ` · 읽기 권한 만료 ${when(r.schedule.reviewers_expire_at, tz)}` : ""}</p>
-<h2>대기 중인 초대 (${r.pending_invitations.length})</h2><p class="muted small">이메일은 앞 두 글자만 보여요.</p>${invites}
-<h2>최근 계획</h2>${plans ? `<div class="wrap"><table><tr><th>종류</th><th>만든 시각</th><th>상태</th><th>적용한 변경</th></tr>${plans}</table></div><p class="muted small">계획은 만든 뒤 15분 안에 확인 코드로 적용해야 해요. 지나면 만료되고 아무것도 바뀌지 않아요.</p>` : '<p class="muted">없어요.</p>'}
+<h2>대기 중인 초대 (${r.pending_invitations.length})</h2><p class="muted small">이메일은 앞 두 글자만 보입니다.</p>${invites}
+<h2>최근 계획</h2>${plans ? `<div class="wrap"><table><tr><th>종류</th><th>만든 시각</th><th>상태</th><th>적용한 변경</th></tr>${plans}</table></div><p class="muted small">계획은 만든 뒤 15분 안에 확인 코드로 적용해야 합니다. 지나면 만료되고 아무것도 바뀌지 않습니다.</p>` : '<p class="muted">없습니다.</p>'}
 <h2>용어</h2><dl class="legend">
-<dt>잠김</dt><dd>마감 잠금으로 팀과 조장 권한이 모두 읽기로 내려간 상태예요(또는 archive). org 소유자와 설치된 앱은 잠금 대상이 아니에요.</dd>
-<dt>팀 권한</dt><dd>GitHub 팀이 자기 repo에 가진 권한이에요. 대회 중에는 쓰기(push), 잠그면 읽기(pull)예요.</dd>
-<dt>조장 repo 권한</dt><dd>조장(팀 maintainer)이 repo에 직접 받은 권한이에요. 보통 maintain이에요.</dd>
-<dt>제출 태그</dt><dd>잠글 때 기본 브랜치 마지막 커밋에 붙이는 표시예요. 마감 시점 코드가 무엇이었는지 남겨요.</dd>
-<dt>마지막 push</dt><dd>GitHub 서버 기록 기준이라 커밋 날짜와 달리 조작할 수 없어요.</dd>
+<dt>잠김</dt><dd>마감 잠금으로 팀과 조장 권한이 모두 읽기로 내려간 상태입니다(또는 archive). org 소유자와 설치된 앱은 잠금 대상이 아닙니다.</dd>
+<dt>팀 권한</dt><dd>GitHub 팀이 자기 repo에 가진 권한입니다. 대회 중에는 쓰기(push), 잠그면 읽기(pull)입니다.</dd>
+<dt>조장 repo 권한</dt><dd>조장(팀 maintainer)이 repo에 직접 받은 권한입니다. 보통 maintain입니다.</dd>
+<dt>제출 태그</dt><dd>잠글 때 기본 브랜치 마지막 커밋에 붙이는 표시입니다. 마감 시점 코드가 무엇이었는지 남깁니다.</dd>
+<dt>마지막 push</dt><dd>GitHub 서버 기록 기준이라 커밋 날짜와 달리 조작할 수 없습니다.</dd>
 </dl>
 </main></body></html>
 `;
