@@ -9,6 +9,7 @@ import { operatorRequest } from "../src/google/backend-client.js";
 import { operatorKey, readBinding, writeBinding } from "../src/google/binding.js";
 import { closeWizard } from "../src/setup/wizard.js";
 import { startGoogleWizard } from "../src/google/wizard.js";
+import { loadV2Event } from "../src/event/source.js";
 import { fakeWebApp, WEB_APP } from "./google-fakes.js";
 import { connectTo, exampleHome } from "./v2-helpers.js";
 
@@ -57,6 +58,11 @@ describe("setup_wizard action google", () => {
     expect((await post(`${page.url}client`, { state, client_id: "not-a-client-id" })).status).toBe(400);
     expect((await post(`${page.url}client`, { state, client_id: CLIENT_ID })).status).toBe(200);
     expect(JSON.parse(readFileSync(path.join(home, "config.json"), "utf8"))).toEqual({ google: { client_id: CLIENT_ID } });
+    // Also into the event's config (comments kept), where event_plan publishes it to _config and event.json (SPEC 9.4).
+    const yaml = readFileSync(path.join(home, "events", EVENT, "event.yaml"), "utf8");
+    expect(yaml).toMatch(new RegExp(`site:[\\s\\S]*google_client_id: ${CLIENT_ID.replace(/\./g, "\\.")}`));
+    expect(yaml).toContain("# 대회 설정 예시");
+    expect(loadV2Event(EVENT).config?.site).toMatchObject({ google_client_id: CLIENT_ID });
     expect((await get(page.url)).status).toBe(200); // still open for the code
   });
 

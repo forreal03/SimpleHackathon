@@ -1,10 +1,11 @@
 // setup_wizard action google (SPEC 9.4 steps 5–7, SET-6): on the same local page as the GitHub part, the participant
 // sign-in client id (a public value), the clasp login hint, and the connection code from the sheet menu, which the
 // page exchanges for an operator key straight into the keychain. The key never reaches the model.
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { editYaml } from "@simple-hackathon/core";
 import path from "node:path";
 import { eventDir } from "../config/load.js";
-import { UserError } from "../lib/util.js";
+import { UserError, writeAtomic } from "../lib/util.js";
 import { esc, openPage, type LocalPage } from "../setup/page.js";
 import { safeSettings, writeSettings } from "../setup/settings.js";
 import { exchangeCode, health, WEB_APP_URL } from "./backend-client.js";
@@ -48,7 +49,10 @@ export async function startGoogleWizard(event: string, operator: string): Promis
       const clientId = (form.get("client_id") ?? "").trim();
       if (!CLIENT_ID.test(clientId)) return p.reply(400, "클라이언트 ID가 아닙니다", `<p>…apps.googleusercontent.com으로 끝나는 클라이언트 ID를 넣어 주세요. 클라이언트 보안 비밀번호는 필요 없습니다.</p>${back}`);
       writeSettings({ google: { ...safeSettings().google, client_id: clientId } });
-      return p.reply(200, "클라이언트 ID를 저장했습니다", `<p>config.json에 저장했습니다. 공개 값이라 대회 설정의 site.google_client_id에도 넣습니다(대화에서 안내합니다).</p>${back}`);
+      // A public value the backend checks ID tokens against: into the event's config, published by event_plan (SPEC 9.4).
+      const file = path.join(eventDir(event), "event.yaml");
+      writeAtomic(file, editYaml(readFileSync(file, "utf8"), [{ path: "site.google_client_id", value: clientId }]));
+      return p.reply(200, "클라이언트 ID를 저장했습니다", `<p>config.json과 이 대회 event.yaml의 site.google_client_id에 저장했습니다. 대화에서 event_plan과 plan_apply로 시트와 사이트에 반영합니다.</p>${back}`);
     }
 
     const url = binding?.web_app_url ?? (form.get("web_app_url") ?? "").trim();

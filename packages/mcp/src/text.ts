@@ -71,9 +71,9 @@ What is set up and what is missing, without values or network. Start here.
 - github: a local one-time page (15 minutes) that creates or connects the org's GitHub App. The private key goes to
   the OS keychain (or a 0600 secrets.env), never through the chat.
 - google (event): a local one-time page for the participant sign-in OAuth client id (a public value saved in
-  config.json; also put it into site.google_client_id) and the sheet menu's 10-minute connection code, which it
-  exchanges for this operator's backend key (keychain, per event and operator). A Tier 0 backend also gives its
-  web app address there. Clients with URL-mode elicitation open the page themselves (opened: accepted).
+  config.json and written into the event's site.google_client_id; event_plan then publishes it) and the sheet
+  menu's 10-minute connection code, which it exchanges for this operator's backend key (keychain, per event and
+  operator). A Tier 0 backend also gives its web app address there. Clients with URL-mode elicitation open the page themselves (opened: accepted).
 - mode: guided or developer (adds JSON Patch, values, file locations); HACKATHON_OPS_MODE wins. With developer,
   export_to (an absolute path to a new or empty folder) copies the work folder there for git: only profiles/,
   policies/ and events/<id>/event.yaml (and assets/) are tracked; secrets.env is not copied. Then point

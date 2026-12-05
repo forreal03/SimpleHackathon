@@ -8,7 +8,7 @@ MCP의 Google 쪽입니다(SPEC 8장, 9.4, 14.4 PROV, M3 H·I). 예산 영역은
 - `preflight.ts`: `google_preflight`입니다. clasp를 내려받지 않고(`npx --no`) 사람이 할 단계를 돌려줍니다. Tier 0 템플릿 주소 `TIER0_TEMPLATE_URL`은 키트 계정이 생길 때까지 `null`이고 그동안 Tier 0은 붙여 넣기 경로로 안내합니다.
 - `backend-client.ts`: 백엔드 요청(health, 연결 코드 교환, HMAC 운영자 요청)입니다. 리디렉션은 손으로 따라가며 `script.googleusercontent.com`이나 같은 출처만 받습니다.
 - `binding.ts`: `events/<id>/binding.json`과 운영자 키(키체인 이름 `BACKEND_OPERATOR_KEY.<대회>.<운영자 id>`)입니다.
-- `wizard.ts`: `setup_wizard` action `google`의 페이지입니다. 페이지 서버(토큰, TTL, Host, CSRF)는 `setup/page.ts`가 맡습니다.
+- `wizard.ts`: `setup_wizard` action `google`의 페이지입니다. 페이지 서버(토큰, TTL, Host, CSRF)는 `setup/page.ts`가 맡습니다. 참가자 로그인 클라이언트 ID는 `config.json`과 그 대회 `event.yaml`의 `site.google_client_id`에 쓰고 시트 `_config`에는 `event_plan`이 반영합니다(SPEC 9.4).
 - `deploy.ts`: tarball의 `dist/backend/`를 `dist/SHA256SUMS`와 맞춰 읽고 clasp 단계(프로젝트, push, 버전, 배포)를 합니다.
 - `doctor.ts`: `doctor` section `backend`입니다.
 - `tools.ts`: `backend_plan`, `backend_check`(`doctor` section `backend`), `participants_status`(`participants_plan` action `status`)를 등록합니다.
