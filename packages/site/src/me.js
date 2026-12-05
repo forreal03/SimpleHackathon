@@ -102,7 +102,7 @@ export async function participant(ctx) {
     const mount = h("div", { class: "login-control" });
     const card = h("div", { class: "message login" }, h("p", {}, t("login.why")), mount);
     main.replaceChildren(head(), h("p", { class: "dim" }, recruitText(ctx)),
-      error && h("p", { class: "feedback", role: "alert" }, errorText(ctx, error)), card);
+      ...(error ? [h("p", { class: "feedback", role: "alert" }, errorText(ctx, error))] : []), card);
     if (page === "apply" && phase() !== "open") {
       card.replaceChildren(h("a", { href: ctx.url("me") }, t("cta.view_application")));
       return;

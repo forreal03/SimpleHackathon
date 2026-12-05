@@ -71,6 +71,8 @@ it("fake Google and HTTP web app: apply, lost response retry, reload, edit, canc
 
   try {
     await participant(ctx);
+    // The signed-out page has no stray text: DOM replaceChildren writes undefined as "undefined" (M3 rehearsal).
+    assert.doesNotMatch(main.textContent, /undefined|null/);
     button("Fake GIS").click();
     await until(() => main.querySelector("form"));
     assert.equal(post("me").length, 1);
