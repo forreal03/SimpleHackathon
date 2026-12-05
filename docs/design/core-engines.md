@@ -2306,7 +2306,7 @@ export interface CheckedFile { config: ResolvedConfig | null; files: SourceFile[
 | V14 | planned를 켬 | error | `addons.<id>` | {이름}({id})는 아직 준비 중이라 켤 수 없습니다. | enabled를 지워 주세요. |
 | V14 | beta를 켬 | info | `addons.<id>` | {이름}은(는) beta라 동작이 바뀔 수 있습니다. | |
 | V14 | requires의 module·add-on·설정 섹션이 없음 | error | `addons.<id>` | {이름}({id})를 켜려면 {module judge / add-on github_ops / github 설정}이 있어야 합니다. | 필요한 것을 먼저 켜거나 적어 주세요. |
-| V14 | preset 층(`layers`의 kind preset)이 `addons.<id>.enabled: true`를 씀 | error | `addons.<id>.enabled` (code PRESET_ENABLES_ADDON) | preset({파일})은 add-on을 켤 수 없습니다. | 추천은 recommended_addons에 적고 켜는 것은 운영진의 추가 확정으로만 합니다. |
+| V14 | preset 층(`layers`의 kind preset)이 `addons.<id>.enabled: true`를 씀 | error | `addons.<id>.enabled` (code PRESET_ENABLES_ADDON) | preset({파일})은 add-on을 켤 수 없습니다. | add-on은 profile이나 event에서 켭니다. |
 | V14 | `recommended_addons`에 모르는 id | warning | `recommended_addons[i]` | 추천 목록의 add-on {id}를 알 수 없습니다. | 있는 add-on id로 고쳐 주세요. |
 | V15 | 트랙이 여는 부문이 `divisions`에 없음 | error | `tracks.<id>.divisions[i]` | 트랙 {id}가 여는 부문 "{d}"가 divisions에 없습니다. | divisions에 {d}를 정의하거나 트랙의 목록에서 지워 주세요. |
 | V15 | 조건(부문, 자격, 가산점, 상 자격, show_if)의 field가 질문 key, `email`, `email_domain`, `hosted_domain`, `verified.<증빙 key>`가 아님. 부문 추가 질문(`divisions.*.extra_fields`)의 key는 자격·가산점·상 자격 조건과 부문 추가 질문의 show_if는 읽을 수 있지만 부문 판정 조건(`divisions.*.when`)은 읽을 수 없음 **[D112]** | error | `….when….field` | 조건이 읽는 질문 "{field}"가 없습니다. / 부문 판정 조건은 부문 추가 질문 "{field}"를 읽을 수 없습니다. 그 질문은 부문 조건을 만족한 사람에게만 묻기 때문입니다. | 질문 key나 email, email_domain, hosted_domain, verified.<증빙 key>를 적어 주세요. / 부문 판정에 필요한 값은 intake.fields의 질문으로 받아 주세요. |
@@ -2352,7 +2352,7 @@ export interface CheckedFile { config: ResolvedConfig | null; files: SourceFile[
 **V21: 주민등록번호** **[D59]**. 질문(`intake.fields`, `submit.extra_fields`, `divisions.*.extra_fields`, `intake.proofs`)마다 `key`, `label`·`help`·`placeholder`·`section`의 모든 언어 값, 보기 라벨을 모아 **정리 문자열**을 만듭니다: 소문자로 바꾸고 공백, `-`, `_`, `·`, `.`, `/`를 지웁니다.
 
 - 오류: 정리 문자열이 `주민등록`, `주민번호`, `주민앞자리`, `주민뒷자리`, `residentregistration`, `jumin` 중 하나를 포함하거나, `key`를 `[^a-z0-9]`로 나눈 낱말 중 `rrn`이 있거나, 원래 문자열(공백 정리 전)에 마스크 `[0-9#*xX○]{6}-[0-9#*xX○]{7}` 또는 `-[1-4][#*xX○]{6}`가 있음. 메시지: "주민등록번호를 받는 것으로 보이는 질문입니다({어디}). 법령 근거 없이 주민등록번호를 받을 수 없습니다(개인정보 보호법 제24조의2)." fix: "질문을 지우고 나이가 필요하면 연령대(age_band)를, 본인 확인은 Google 로그인을 쓰세요."
-- 경고: `외국인등록`, `여권번호`, `운전면허번호`, `passport`를 포함. "고유식별정보를 받는 것으로 보이는 질문입니다. 별도 동의와 법적 근거가 필요합니다(개인정보 보호법 제24조)." fix: "꼭 필요한지 확인하고 필요하면 근거와 별도 동의를 마련해 주세요."
+- 경고: `외국인등록`, `여권번호`, `운전면허번호`, `passport`를 포함. "고유식별정보를 받는 것으로 보이는 질문입니다. 별도 동의와 법적 근거가 필요합니다(개인정보 보호법 제24조)." fix: "꼭 필요한지 확인해 주세요."
 
 **V22: 사이트 이미지** **[D58]**. 값의 형식(scheme)은 8.3의 이미지 칸 규칙(SCHEMA)이 먼저 봅니다. `ctx.assets`의 값마다(키는 `IMAGE_KEYS`: `site.theme.logo`, `site.theme.hero`, `org.logo`, `site.sponsors[i].logo`):
 
