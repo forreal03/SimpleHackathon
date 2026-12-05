@@ -12,6 +12,13 @@ import { FakeSpreadsheet } from "./sheets.mjs";
 /** Apps Script returns bytes as signed numbers (-128..127). */
 const signed = (buf) => [...buf].map((b) => (b > 127 ? b - 256 : b));
 const toBuffer = (v) => (typeof v === "string" ? Buffer.from(v, "utf8") : Buffer.from(v.map((b) => b & 255)));
+/**
+ * A string given to Utilities' digest and HMAC functions without a charset: real Apps Script reads it as ISO-8859-1
+ * and turns every other character into "?" (checked 2026-12-06, M3 step B), so a non-Latin text signs differently
+ * from Node's UTF-8. With Utilities.Charset.UTF_8 it reads UTF-8.
+ */
+const textBytes = (v, charset) =>
+  typeof v !== "string" || charset === "utf8" ? toBuffer(v) : Buffer.from([...v].map((ch) => (ch.charCodeAt(0) < 256 ? ch : "?")).join(""), "latin1");
 
 /**
  * @param {object} o
@@ -233,8 +240,8 @@ export function createGas({ files, fetch = () => ({ status: 404, body: "" }), pr
     Utilities: {
       DigestAlgorithm: { SHA_256: "sha256", SHA_1: "sha1", MD5: "md5" },
       Charset: { UTF_8: "utf8", US_ASCII: "ascii" },
-      computeDigest: (alg, value) => signed(createHash(alg).update(toBuffer(value)).digest()),
-      computeHmacSha256Signature: (value, key) => signed(createHmac("sha256", toBuffer(key)).update(toBuffer(value)).digest()),
+      computeDigest: (alg, value, charset) => signed(createHash(alg).update(textBytes(value, charset)).digest()),
+      computeHmacSha256Signature: (value, key, charset) => signed(createHmac("sha256", textBytes(key, charset)).update(textBytes(value, charset)).digest()),
       base64Encode: (v) => toBuffer(v).toString("base64"),
       base64EncodeWebSafe: (v) => toBuffer(v).toString("base64").replace(/\+/g, "-").replace(/\//g, "_"),
       base64Decode: (s) => signed(Buffer.from(s, "base64")),

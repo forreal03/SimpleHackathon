@@ -1,9 +1,10 @@
 // A fake spreadsheet for the harness: tabs, ranges, number formats, protection and developer metadata.
 //
-// It copies how Sheets treats a written string, because the backend's input rules (BE-11) depend on it: in a cell
-// that is not formatted as plain text ("@"), a string starting with "=" becomes a formula and a string that looks
-// like a number becomes a number ("010" → 10). A leading apostrophe keeps the rest as text and is not part of the
-// value. Real Sheets converts more (dates, percentages, currency); M3 step B checks the backend's writes against it.
+// It copies how Sheets treats a string written with setValues, because the backend's input rules (BE-11) depend on
+// it. Checked against real Sheets on 2026-12-06 (M3 step B): a string starting with "=" becomes a formula even in a
+// cell formatted as plain text ("@"); a leading apostrophe keeps the rest as text and is not part of the value; only
+// outside "@" does a string that looks like a number become a number ("010" → 10). Real Sheets converts more
+// outside "@" (dates, percentages, currency); the backend writes every cell as "@".
 
 const NUMERIC = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
 
@@ -15,7 +16,7 @@ class Cell {
   }
   write(v) {
     this.formula = "";
-    if (typeof v !== "string" || this.format === "@") {
+    if (typeof v !== "string") {
       this.value = v instanceof Date ? new Date(v.getTime()) : v;
       return;
     }
@@ -23,7 +24,7 @@ class Cell {
     else if (v.startsWith("=") && v.length > 1) {
       this.formula = v;
       this.value = "#FORMULA";
-    } else if (NUMERIC.test(v.trim())) this.value = Number(v);
+    } else if (this.format !== "@" && NUMERIC.test(v.trim())) this.value = Number(v);
     else this.value = v;
   }
 }

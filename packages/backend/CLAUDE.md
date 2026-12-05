@@ -39,14 +39,18 @@ Google 계정 없이 돕니다(M3 계획서 4절). `node --test`로 `test/*.test
 
 `_config`는 `["revision", n]`, `["config_hash", h]`, `["public_hash", h]`, `["chunks", k]`, 그리고 `["chunk", 글 40,000자 이하, n]` k줄입니다. 조각을 먼저 쓰고 revision 줄을 마지막에 바꿉니다. 읽을 때 조각의 revision이 다르면 쓰는 중으로 보고 거절합니다. 읽은 설정은 revision을 키로 캐시에 6시간 두고 `config_put`이 바로 비웁니다(BE-2). 모양은 `SHK.readConfigShape`가 봅니다.
 
-## M3 B 단계가 실제 Apps Script로 확인할 가정
+## 실제 Apps Script로 확인한 것과 남은 가정
 
-코드에는 `B:`로 표시했습니다.
+2026-12-06 M3 B 단계에서 키트 시험 계정으로 확인했습니다(SPEC 8.7). 실제 응답의 모양은 `test/fixtures/google-real.json`에 있습니다.
 
-- 셀 서식 `"@"`를 먼저 걸고 `setValues`로 쓴 `=`, `+`, `-`, `@`로 시작하는 글이 수식이 되지 않는지(BE-11). 하니스는 그렇게 흉내 냅니다.
-- 익명 웹 앱 실행에서 `ScriptApp.getAuthorizationInfo(FULL).getAuthorizedScopes()`가 배포자의 승인 범위를 돌려주는지. 없으면 승인 상태만으로 `["unknown"]`을 냅니다.
-- 메뉴에서 부른 `ScriptApp.getService().getUrl()`이 배포 주소(`/exec`)를 돌려주는지.
-- `Utilities.computeHmacSha256Signature(문자열, 문자열)`이 둘을 UTF-8로 읽는지(Node `createHmac`과 같은 값).
-- `CacheService`의 값 100 KB, 키 250자, 6시간 한도와 `LockService.tryLock`의 동작.
-- tokeninfo가 위조·만료 토큰에 400을, 유효한 토큰에 `email_verified`를 문자열 `"true"`로, Workspace 계정에 `hd`를 주는지.
-- 시트 보호에서 `removeEditors(getEditors())` 뒤 소유자만 남는지.
+- 셀 서식 `"@"`만으로는 `setValues`로 쓴 `=`로 시작하는 글이 수식이 됩니다. 작은따옴표를 앞에 붙이면 글자로 남고 읽을 때 빠집니다. 그래서 사용자 글은 모두 `putText_`로 씁니다(BE-11). 하니스도 그렇게 흉내 냅니다.
+- `Utilities.computeHmacSha256Signature`와 `computeDigest`는 문자셋을 주지 않으면 글을 ISO-8859-1로 읽고 나머지 글자를 `?`로 바꿉니다. 늘 `Utilities.Charset.UTF_8`을 넘깁니다.
+- 익명 웹 앱 실행에서도 `getAuthorizationInfo(FULL).getAuthorizedScopes()`가 배포자가 승인한 권한을 돌려주고 웹 앱의 `ScriptApp.getService().getUrl()`은 `/exec` 주소입니다.
+- `CacheService`는 값 102,400자, 키 250자까지 받습니다. `LockService.tryLock`은 같은 실행 안에서 다시 불러도 `true`입니다.
+- tokeninfo는 위조 토큰에 400 `invalid_token`을 줍니다.
+
+아직 실제로 보지 못한 가정은 코드에 `B:`로 남겼습니다.
+
+- 메뉴에서 부른 `ScriptApp.getService().getUrl()`이 배포 주소를 돌려주는지.
+- 유효한 토큰에 tokeninfo가 `email_verified`를 문자열 `"true"`로, Workspace 계정에 `hd`를 주는지.
+- 다른 편집자가 있는 시트에서 `removeEditors(getEditors())` 뒤 소유자만 남는지(시험 계정이 하나라 보지 못함).

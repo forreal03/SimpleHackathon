@@ -37,13 +37,15 @@ describe("harness", () => {
     const gas = gasWith(`function write() {
       var s = SpreadsheetApp.getActiveSpreadsheet().insertSheet('t');
       s.getRange(1, 1, 1, 4).setValues([['=1+1', '010', "'=1+1", 'text']]);
-      s.getRange(2, 1, 1, 2).setNumberFormat('@').setValues([['=HYPERLINK("x")', '010']]);
+      s.getRange(2, 1, 1, 3).setNumberFormat('@').setValues([['=HYPERLINK("x")', '010', "'=1+1"]]);
     }`);
     gas.run("write");
     const t = gas.sheets.get("t");
     assert.deepEqual(t.getRange(1, 1, 1, 4).getFormulas()[0], ["=1+1", "", "", ""]);
     assert.deepEqual(t.cells[0].slice(1), [10, "=1+1", "text"]);
-    assert.deepEqual(t.cells[1], ['=HYPERLINK("x")', "010", "", ""]);
+    // Real Sheets (2026-12-06): "@" keeps "010" but not "=" from becoming a formula; the apostrophe does.
+    assert.deepEqual(t.getRange(2, 1, 1, 3).getFormulas()[0], ['=HYPERLINK("x")', "", ""]);
+    assert.deepEqual(t.cells[1].slice(1, 3), ["010", "=1+1"]);
   });
 
   it("signs HMAC-SHA256 like Node, as signed bytes", () => {
@@ -51,6 +53,10 @@ describe("harness", () => {
     const bytes = gas.evaluate("Utilities.computeHmacSha256Signature('payload', 'key')");
     assert.deepEqual(Buffer.from(bytes.map((b) => b & 255)).toString("hex"), createHmac("sha256", "key").update("payload").digest("hex"));
     assert.ok(bytes.some((b) => b < 0));
+    // Without a charset real Apps Script reads strings as ISO-8859-1 with "?" for the rest (2026-12-06).
+    const hex = (expr) => Buffer.from(gas.evaluate(expr).map((b) => b & 255)).toString("hex");
+    assert.equal(hex("Utilities.computeHmacSha256Signature('본문 ✓', '키')"), createHmac("sha256", "?").update("?? ?").digest("hex"));
+    assert.equal(hex("Utilities.computeHmacSha256Signature('본문 ✓', '키', Utilities.Charset.UTF_8)"), createHmac("sha256", "키").update("본문 ✓").digest("hex"));
   });
 
   it("records menus, dialogs and prompt answers", () => {

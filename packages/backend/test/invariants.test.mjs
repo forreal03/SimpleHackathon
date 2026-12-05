@@ -26,7 +26,7 @@ function open() {
   const token = (email, sub) => google.sign(claims(email, sub, {}, gas.clock.now));
   let n = 0;
   const ask = (action, tok, payload) => gas.post({ action, id_token: tok, nonce: `invariant-nonce-${String(++n).padStart(4, "0")}`, payload }).json;
-  return { gas, token, ask };
+  return { gas, token, ask, op };
 }
 const ANSWERS = { 성함: "김예시", 연락처: "010-0000-0000", 사번: "E-1001", 부서: "개발문화팀", "고용 형태": "정직원" };
 const ACCEPTED = { age_14_plus: "1", 개인정보: "v1" };
@@ -56,7 +56,7 @@ describe("locked invariants of participant requests", () => {
   });
 
   it("=HYPERLINK(...)와 <script> 입력이 글자 그대로 남는다", () => {
-    const { gas, token, ask } = open();
+    const { gas, token, ask, op } = open();
     const answers = { ...ANSWERS, 성함: '=HYPERLINK("https://example.com","x")', 부서: "<script>alert(1)</script>", 사번: "+1-0" };
     const res = ask("apply", token("kim@example.com", "sub-kim"), { answers, accepted: ACCEPTED });
     assert.equal(res.ok, true, JSON.stringify(res));
@@ -66,6 +66,14 @@ describe("locked invariants of participant requests", () => {
     assert.equal(stored.성함, '=HYPERLINK("https://example.com","x")');
     assert.equal(stored.부서, "<script>alert(1)</script>");
     assert.equal(ask("me", token("kim@example.com", "sub-kim")).application.answers.사번, "+1-0");
+    // A value that fills a cell by itself: real Sheets makes "=..." a formula even under "@" (2026-12-06).
+    const req = (body) => gas.post(signed(op, body, { ts: gas.clock.now })).json;
+    const team = { team: "01", track: "main", name: '=HYPERLINK("https://example.com","x")', members: [{ email: "kim@example.com", role: "leader" }] };
+    assert.equal(req({ type: "teams_put", teams: [team], expect: req({ type: "roster_get" }).teams_hash }).teams, 1);
+    const teams = gas.sheets.get("teams").getRange(2, 1, 1, 3);
+    assert.deepEqual(teams.getFormulas()[0], ["", "", ""]);
+    assert.equal(teams.getValues()[0][2], team.name);
+    assert.equal(req({ type: "roster_get" }).teams[0].name, team.name);
   });
 
   it("마감 1초 뒤 신청을 서버가 거절한다", () => {

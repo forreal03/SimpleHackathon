@@ -157,12 +157,25 @@ function sheet_(name) {
   return SpreadsheetApp.getActive().getSheetByName(name);
 }
 
-/** Appends one row as plain text: the row is formatted "@" first, so "=..." stays text (BE-11). B: "@" before setValues. */
+/**
+ * Writes rows as plain text (BE-11). The "@" format keeps "010" and dates as written, but real Sheets still turns a
+ * string starting with "=" into a formula, so such strings get a leading apostrophe, which Sheets keeps out of the
+ * value (checked in M3 step B).
+ */
+function putText_(range, rows) {
+  range.setNumberFormat("@").setValues(rows.map(function (r) {
+    return r.map(function (v) {
+      var s = v === null || v === undefined ? "" : String(v);
+      return /^[=+\-@']/.test(s) ? "'" + s : s;
+    });
+  }));
+  return range;
+}
+
+/** Appends one row as plain text (BE-11). */
 function appendText_(sheet, values) {
   var row = sheet.getLastRow() + 1;
-  var range = sheet.getRange(row, 1, 1, values.length);
-  range.setNumberFormat("@");
-  range.setValues([values.map(function (v) { return v === null || v === undefined ? "" : String(v); })]);
+  putText_(sheet.getRange(row, 1, 1, values.length), [values]);
   return row;
 }
 
@@ -201,7 +214,7 @@ function health_() {
   };
 }
 
-/** Manifest scopes the deployer has not granted yet. B: getAuthorizedScopes() in an anonymous web app execution. */
+/** Manifest scopes the deployer has not granted yet; getAuthorizedScopes() works in an anonymous run (M3 step B). */
 function missingScopes_() {
   var info = ScriptApp.getAuthorizationInfo(ScriptApp.AuthMode.FULL);
   if (typeof info.getAuthorizedScopes !== "function") return info.getAuthorizationStatus() === ScriptApp.AuthorizationStatus.REQUIRED ? ["unknown"] : [];
@@ -244,7 +257,7 @@ function setup() {
   var url = ScriptApp.getService().getUrl();
   var setupTab = ss.getSheetByName(TAB.setup);
   var rows = [["script_id", ScriptApp.getScriptId()], ["web_app_url", url || ""], ["kit", build_().kit], ["backend", String(build_().backend)]];
-  setupTab.getRange(2, 1, rows.length, 2).setNumberFormat("@").setValues(rows);
+  putText_(setupTab.getRange(2, 1, rows.length, 2), rows);
   setMetadata_(ss, "shk.script_id", ScriptApp.getScriptId());
   if (url) setMetadata_(ss, "shk.web_app_url", url);
   return { created: created, script_id: ScriptApp.getScriptId(), web_app_url: url || null };
@@ -376,7 +389,8 @@ function operatorRequest_(r) {
   }
   var op = operators_()[r.operator];
   if (!op) fail_("unauthorized", SHK_TEXT.operator_unknown);
-  var want = b64url_(Utilities.computeHmacSha256Signature(signedText_(r), op.key));
+  // Strings without a charset are read as ISO-8859-1 there, so a Korean body would not match Node's UTF-8 signature.
+  var want = b64url_(Utilities.computeHmacSha256Signature(signedText_(r), op.key, Utilities.Charset.UTF_8));
   if (!sameText_(want, r.sig)) fail_("unauthorized", SHK_TEXT.signature);
   if (typeof r.ts !== "number" || Math.abs(Date.now() - r.ts) > CLOCK_SKEW_MS) fail_("clock", SHK_TEXT.clock);
   var nonceKey = "nonce:" + r.operator + ":" + r.nonce;
@@ -438,8 +452,8 @@ function putConfig_(tab, operator, expect) {
     );
     var last = sheet.getLastRow();
     if (last > rows.length + 2) sheet.getRange(rows.length + 3, 1, last - rows.length - 2, 3).clearContent();
-    sheet.getRange(3, 1, rows.length, 3).setNumberFormat("@").setValues(rows);
-    sheet.getRange(2, 1, 1, 3).setNumberFormat("@").setValues([["revision", String(shaped.revision), ""]]);
+    putText_(sheet.getRange(3, 1, rows.length, 3), rows);
+    putText_(sheet.getRange(2, 1, 1, 3), [["revision", String(shaped.revision), ""]]);
     cache_().remove("cfg:meta");
     log_(operator, "config_put", { revision: shaped.revision, config_hash: shaped.config_hash });
     return { ok: true, revision: shaped.revision };
@@ -521,7 +535,7 @@ function replaceRows_(name, rows) {
   var last = sheet.getLastRow();
   var width = HEADERS[name].length;
   if (last > 1) sheet.getRange(2, 1, last - 1, width).clearContent();
-  if (rows.length) sheet.getRange(2, 1, rows.length, width).setNumberFormat("@").setValues(rows.map(function (r) { return r.map(String); }));
+  if (rows.length) putText_(sheet.getRange(2, 1, rows.length, width), rows);
 }
 
 function rosterGet_() {
@@ -549,7 +563,7 @@ function statusPut_(body, operator) {
       var i = at[String(c.email).toLowerCase()];
       tab.values[i][P.status] = c.to;
       tab.values[i][P.updated_at] = now;
-      tab.sheet.getRange(i + 2, 1, 1, HEADERS.participants.length).setNumberFormat("@").setValues([tab.values[i]]);
+      putText_(tab.sheet.getRange(i + 2, 1, 1, HEADERS.participants.length), [tab.values[i]]);
     });
     log_(operator, "status_put", { count: changes.length });
     return { ok: true, changed: changes.length };
@@ -742,7 +756,7 @@ function apply_(config, who, payload, nonce, action) {
   var now = new Date().toISOString();
   var row = [who.email, action === "update" ? found.values[P.status] : "applied", track, JSON.stringify(check.values), JSON.stringify(consents), action === "update" ? found.values[P.applied_at] : now, now, nonce, who.sub];
   if (found.row) {
-    found.sheet.getRange(found.row, 1, 1, row.length).setNumberFormat("@").setValues([row.map(String)]);
+    putText_(found.sheet.getRange(found.row, 1, 1, row.length), [row]);
   } else {
     appendText_(found.sheet, row);
   }
@@ -759,7 +773,7 @@ function cancel_(config, who, payload, nonce) {
   row[P.status] = "cancelled";
   row[P.updated_at] = new Date().toISOString();
   row[P.nonce] = nonce;
-  found.sheet.getRange(found.row, 1, 1, row.length).setNumberFormat("@").setValues([row]);
+  putText_(found.sheet.getRange(found.row, 1, 1, row.length), [row]);
   log_("participant", "cancel", {});
   return { ok: true, application: mine_(row) };
 }
