@@ -1065,7 +1065,7 @@ core 엔진은 2026-11-17에 `docs/design/core-engines.md`(v1) 기준으로 1차
 - 계획(`backend_plan`)에서 코드 diff와 권한 diff를 보여 줍니다. 권한이 늘면 다시 승인해야 한다고 미리 알립니다.
 - 적용은 코드 전체 교체 → 새 버전 → 같은 배포 ID를 갱신하는 순서입니다. 덕분에 웹 앱 주소가 바뀌지 않고 사이트를 다시 설정할 필요가 없습니다.
 - 이전 버전 번호로 롤백할 수 있습니다. 프로젝트당 버전은 200개가 상한이고 API로 지울 수 없으므로 개수를 감시합니다.
-- 같은 배포를 새 버전으로 갱신하면 약 2분 동안 요청마다 옛 버전과 새 버전이 번갈아 답합니다(2026-12-06 확인). 그래서 갱신 직후의 health가 옛 sha256을 내도 실패로 보지 않고 그동안 다시 확인합니다.
+- 같은 배포를 새 버전으로 갱신하면 약 2분 동안 요청마다 옛 버전과 새 버전이 번갈아 답합니다(2026-12-06 확인). 그래서 갱신 직후의 health가 옛 sha256을 내도 실패로 보지 않고 그동안 다시 확인합니다. 배포를 옮긴 시각은 `binding.json`의 `deployed_at`에 적습니다. 그 뒤 150초 동안 health가 이 키트의 코드(키트 버전과 파일별 sha256)와 다르면 10초마다 다시 묻습니다. `backend_plan`의 health 단계는 적용을 시작한 지 225초까지만 기다리고(도구 호출 한도 240초, MCP-4) 그때도 옛 버전이면 실패 대신 아직 바뀌는 중이라고 알립니다. `doctor`는 그 150초 안이면 문제로 세지 않고 잠시 뒤 다시 확인하라고 안내합니다. 롤백처럼 이 키트의 코드가 아닌 버전으로 옮겼을 때는 기다리지 않습니다.
 - 템플릿으로 만든 백엔드는 health 응답의 스크립트 ID를 써서 Tier 1·2로 승격한 뒤 같은 주소로 업그레이드합니다.
 - 계획은 `events/<id>/binding.json`에서 계산합니다. 단계(프로젝트 만들기, 코드 넣기, 버전, 배포, health)마다 끝나면 바인딩에 적으므로 오류나 240초 한도로 멈춘 적용은 같은 계획 ID로 다시 부르면 남은 단계만 합니다(MCP-4). 한 번의 적용은 200초가 지나면 새 단계를 시작하지 않습니다. 코드 diff는 파일별 sha256, 권한 diff는 바인딩에 적은 권한과 새 매니페스트의 차이이고 권한이 늘면 계획의 경고에 "높은 영향"으로 적습니다. 롤백은 바인딩에 적힌 버전만 고를 수 있습니다. 버전 수는 바인딩으로 미리 경고하고(180개부터) 버전을 만들기 직전에 clasp의 버전 목록으로 다시 셉니다. Tier 0 백엔드를 clasp로 올릴 때는 바인딩의 스크립트 ID로 `.clasp.json`을 만들고 웹 앱 주소에 든 배포 ID를 그대로 갱신합니다.
 - clasp 작업 폴더는 `events/<id>/backend/`(`.clasp.json`과 넣을 파일)입니다. 넣을 파일은 tarball의 `dist/backend/`를 `dist/SHA256SUMS`와 파일마다 맞춰 본 뒤에만 쓰고 하나라도 다르면 넣지 않습니다. 매니페스트는 켠 add-on에 맞춰 만듭니다. 배포 결과에 웹 앱 주소가 없으면 주소를 만들지 않고 `setup_wizard` action `google`에서 편집기의 주소를 받습니다.
@@ -1188,7 +1188,7 @@ core 엔진은 2026-11-17에 `docs/design/core-engines.md`(v1) 기준으로 1차
 
 **링크로 여는 것이 기본입니다.** 클라이언트가 URL 모드 elicitation을 지원하면 그것으로 열고 아니면 링크를 줍니다. 결과의 `opened`가 `accepted`면 클라이언트가 연 것이고 `link`, `declined`, `cancelled`면 모델이 링크를 전합니다. 2026-07-28판에서는 `input_required` 결과로 묻고 클라이언트가 답을 들고 다시 부를 때 이미 열린 같은 페이지를 돌려줍니다(새 페이지를 열면 클라이언트가 연 링크가 죽기 때문입니다).
 
-**Google 부분(action `google`, 5–7번).** 한 페이지에 참가자 로그인 클라이언트 ID 입력, clasp 로그인 명령, 연결 코드 입력이 있습니다. 클라이언트 ID는 공개 값이라 `config.json`의 `google.client_id`에 두고 대회 설정의 `site.google_client_id`에도 넣도록 안내합니다. 연결 코드는 페이지가 백엔드에 `connect`로 보내 운영자 키로 바꾸고 키는 키체인(없으면 `secrets.env`)의 `BACKEND_OPERATOR_KEY.<대회>.<운영자 id>`에 둡니다. `binding.json`에는 운영자 이름과 백엔드의 운영자 id만 적습니다. 바인딩에 웹 앱 주소가 없으면(Tier 0) 페이지가 주소도 받고 그 주소의 배포 ID와 `connect` 응답의 스크립트 ID로 바인딩을 적습니다. 이미 다른 스크립트 ID에 묶인 대회의 코드는 거절합니다. elicitation 지원이 클라이언트마다 달라서 링크를 기본으로 둡니다. Claude Desktop의 Code 탭처럼 Agent SDK로 Claude Code를 쓰는 클라이언트는 입력 창을 띄우지 않고 거절을 돌려주는 버그가 2026-11 현재 열려 있고(#89858) VS Code Copilot은 Autopilot에서 elicitation을 취소합니다(확인됨).
+**Google 부분(action `google`, 5–7번).** 한 페이지에 참가자 로그인 클라이언트 ID 입력, clasp 로그인 명령, 연결 코드 입력이 있습니다. 클라이언트 ID는 공개 값이라 `config.json`의 `google.client_id`에 두고 페이지가 그 대회의 `event.yaml`에 `site.google_client_id`로도 써 넣습니다. 시트의 `_config`와 사이트의 `event.json`에는 다음 `event_plan`과 `plan_apply`가 같은 revision으로 반영합니다. 연결 코드는 페이지가 백엔드에 `connect`로 보내 운영자 키로 바꾸고 키는 키체인(없으면 `secrets.env`)의 `BACKEND_OPERATOR_KEY.<대회>.<운영자 id>`에 둡니다. `binding.json`에는 운영자 이름과 백엔드의 운영자 id만 적습니다. 바인딩에 웹 앱 주소가 없으면(Tier 0) 페이지가 주소도 받고 그 주소의 배포 ID와 `connect` 응답의 스크립트 ID로 바인딩을 적습니다. 이미 다른 스크립트 ID에 묶인 대회의 코드는 거절합니다. elicitation 지원이 클라이언트마다 달라서 링크를 기본으로 둡니다. Claude Desktop의 Code 탭처럼 Agent SDK로 Claude Code를 쓰는 클라이언트는 입력 창을 띄우지 않고 거절을 돌려주는 버그가 2026-11 현재 열려 있고(#89858) VS Code Copilot은 Autopilot에서 elicitation을 취소합니다(확인됨).
 
 ### 9.5 클라이언트별 보조 경로
 
