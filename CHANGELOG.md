@@ -16,27 +16,32 @@ npm 패키지 [`simple-hackathon-ops-mcp`](https://www.npmjs.com/package/simple-
 
 `repo_activity`나 `apps_review_plan`을 쓰는 대회는 그 대회의 `event.yaml`에서 add-on `integrity_check`나 `apps_review`를 켭니다(`addons: { integrity_check: { enabled: true } }`). 0.4.0부터 두 도구는 켠 대회가 있을 때만 보입니다. 0.1.0 형식 `event.yaml`은 변환본에서 `integrity_check`가 켜지고 `app_policy`가 있으면 `apps_review`도 켜집니다.
 
-M3에 앞서 코드를 정리했습니다. 이 정리만으로 사용자가 보는 동작은 바뀌지 않습니다. 도구 14개의 이름, 입력 스키마, 출력 모양, `event.json`과 결과는 0.3.0과 같습니다.
+설정 검사(V16)가 두 가지를 더 막습니다. 개인 단위 트랙(`unit: individual`)에 `team_size`를 `{ min: 1, max: 1 }`이 아닌 값으로 적었으면 오류이므로 `team_size`를 지우거나 `{ min: 1, max: 1 }`로 고칩니다. `team_size.max`는 50을 넘을 수 없습니다(D85). 부문 조건 `at_least`는 이제 그 부문을 여는 팀 트랙의 `team_size.max`(적지 않으면 10)와 견줍니다.
+
+GitHub 쪽 설정과 달리 Google 쪽은 새로 하는 일입니다. 대회마다 대회 시트와 백엔드를 만들고(`event_init_plan`이나 `backend_plan` action create) 참가자 로그인 클라이언트 ID를 마법사에 넣습니다. 사람이 할 단계는 `google_preflight`와 [MCP README의 Google 백엔드 절](packages/mcp/README.md#3-google-백엔드와-참가자-로그인)에 있습니다.
+
+M3에 앞서 코드를 정리했습니다. 이 정리만으로 사용자가 보는 동작은 바뀌지 않습니다. 0.3.0에 있던 도구의 이름, 입력 스키마, 출력 모양, `event.json`과 결과는 정리 전과 같습니다.
 
 - 도구 설명(description)과 인자 설명을 줄였습니다(MCP-7). 줄인 사용법은 새 resource `hackathon://guide/tools`에 있고 서버 instructions가 그 resource를 가리킵니다.
 - MCP 소스의 중복과 쓰지 않는 코드를 걷어 냈습니다. 번들은 조금 작아졌습니다.
 
-M3(신청 시트 백엔드, 구글 자동 설치, 사이트)는 만드는 중이고 아래 항목이 지금까지 바뀌었습니다.
+M3(신청 시트 백엔드, 구글 자동 설치, 사이트)로 아래 항목이 바뀌었습니다. 기본 도구는 16개이고 add-on 도구를 켠 대회가 있으면 18개입니다.
 
 - 참가자 사이트에서 대회 안내, 규칙, 개인정보 고지와 공지를 볼 수 있습니다. 로그인하면 신청서를 작성하고 모집 기간에 수정하거나 취소할 수 있습니다. 공개 데모는 예제 대회와 브라우저에 저장한 신청 내역을 씁니다.
 - 설정에 `site.google_client_id`(참가자 로그인 클라이언트 ID, 공개 값)와 `intake.identity.hosted_domains`(Google Workspace 도메인 제한)를 적을 수 있습니다. 둘 다 선택 값이라 지금 설정은 그대로 통과합니다.
 - 모든 신청서에 "만 14세 이상" 동의(`age_14_plus`)가 키트에서 들어갑니다(SPEC 15.1). 설정의 동의 key로 `age_14_plus`를 쓰면 V11 오류입니다.
 - `event.json`의 `intake.identity`에 `hosted_domains: []`가 생겨 `config_hash`가 바뀝니다. 그래서 0.3.0에서 반영한 대회에 `event_plan`을 부르면 설정을 고치지 않았어도 이 한 칸의 차이가 계획에 나옵니다.
-- add-on 도구 `repo_activity`(`integrity_check`)와 `apps_review_plan`(`apps_review`)은 작업 폴더의 어느 대회든 그 add-on을 켰을 때만 등록합니다(ADD-6). 기본 도구는 12개이고 켜거나 끄면 서버가 `notifications/tools/list_changed`를 보냅니다. 알림을 무시하는 클라이언트에서는 add-on을 켠 뒤 서버를 다시 띄웁니다.
+- add-on 도구 `repo_activity`(`integrity_check`)와 `apps_review_plan`(`apps_review`)은 작업 폴더의 어느 대회든 그 add-on을 켰을 때만 등록합니다(ADD-6). 켜거나 끄면 서버가 `notifications/tools/list_changed`를 보냅니다. 알림을 무시하는 클라이언트에서는 add-on을 켠 뒤 서버를 다시 띄웁니다.
 - `decisions_plan`이 조직 공통 설정(개인정보 고지, 연락처, 로그인 도메인, 시간대)을 대회가 상속하는 작업 폴더의 profile에 씁니다(CFG-3). 그 profile을 쓰는 다른 대회를 함께 검사하고 하나라도 오류가 늘면 계획을 만들지 않습니다. 계획의 `info.layer`와 편집마다의 `layer`가 어느 파일에 쓰는지 알려 줍니다.
 - npm 패키지에 범용 백엔드 파일이 함께 들어갑니다. `dist/backend/`(`Core.gs`, `Rules.gs`, `Build.gs`, `appsscript.json`)와 그 sha256 목록 `dist/SHA256SUMS`이고 `backend_plan`이 이 파일들을 목록과 맞춰 본 뒤에만 Apps Script에 넣습니다.
 - 새 읽기 도구 `google_preflight`가 이 PC와 Google 계정으로 어느 Tier를 쓸지 알려 줍니다. Node와 npx, clasp 로그인, Apps Script API, Workspace 정책 차단을 보고 사람이 할 단계를 빈도·이유·바로가기와 함께 돌려줍니다. 정책에 막혔으면 Workspace 관리자에게 보낼 요청서 문안을 줍니다. clasp는 내려받지 않고 이미 받은 것만 봅니다.
-- `setup_wizard`에 action `google`(인자 `event`)이 생겼습니다. 내 PC의 일회용 페이지에서 참가자 로그인 클라이언트 ID를 저장하고 시트 메뉴 "SimpleHackathon › 연결"이 보여 준 연결 코드를 넣으면 그 대회의 운영자 키가 키체인(또는 권한 0600 `secrets.env`)에 저장됩니다. 키는 대화와 도구 결과에 나오지 않습니다. 대회 폴더의 `binding.json`에는 웹 앱 주소, 스크립트 ID, 시트 ID, 운영자 id처럼 비밀이 아닌 값만 적습니다. `setup_status`는 대회마다 백엔드 바인딩과 운영자 키가 있는지 알려 줍니다.
+- `setup_wizard`에 action `google`(인자 `event`)이 생겼습니다. 내 PC의 일회용 페이지에서 참가자 로그인 클라이언트 ID를 `config.json`과 그 대회 `event.yaml`의 `site.google_client_id`에 저장하고(다음 `event_plan`·`plan_apply`가 시트와 사이트에 반영) 시트 메뉴 "SimpleHackathon › 연결"이 보여 준 연결 코드를 넣으면 그 대회의 운영자 키가 키체인(또는 권한 0600 `secrets.env`)에 저장됩니다. 키는 대화와 도구 결과에 나오지 않습니다. 대회 폴더의 `binding.json`에는 웹 앱 주소, 스크립트 ID, 시트 ID, 운영자 id처럼 비밀이 아닌 값만 적습니다. `setup_status`는 대회마다 백엔드 바인딩과 운영자 키가 있는지 알려 줍니다.
 - 새 계획 도구 `backend_plan`이 대회의 Google 백엔드를 만들고 올리고 되돌립니다. action `create`는 clasp로 대회 시트와 거기 묶인 Apps Script를 만들고 키트의 백엔드 코드를 넣은 뒤 버전을 만들어 웹 앱으로 배포하고 로그인 없이 health를 확인합니다(Tier 1). `tier: 0`이면 템플릿 복사 안내를 주는데 키트의 템플릿 시트가 아직 없어 지금은 빈 시트에 코드를 붙여 넣는 방법을 안내합니다. `upgrade`·`addons`는 같은 배포 ID를 새 버전으로 옮겨 웹 앱 주소를 지키고 권한이 늘면 다시 승인해야 한다고 경고합니다. `rollback`은 기록된 이전 버전으로 되돌립니다. 적용은 `plan_apply`가 하고 단계마다 `binding.json`에 적으므로 중간에 멈추면 같은 계획으로 이어 합니다. 이 키트 버전에 없는 add-on(예: `popular_vote`)을 켠 대회는 백엔드를 만들지 않습니다.
 - `doctor`에 section `backend`가 생겼습니다. 백엔드의 health, 배포된 코드가 이 키트와 같은지(sha256), 빠진 권한, 다시 승인하라는 요구, 이 운영자의 키가 아직 통하는지를 알려 줍니다.
+- 배포를 새 버전으로 옮긴 뒤 약 2분 동안은 옛 버전과 새 버전이 번갈아 답합니다. 그래서 `backend_plan`의 health 단계와 `doctor`(section backend)는 그동안 옛 코드의 답을 실패로 세지 않고 10초마다 다시 묻습니다. 계획 적용은 시작한 지 225초까지만 기다리고 그 뒤에는 아직 바뀌는 중이라고 알리며 `doctor`는 잠시 뒤 다시 확인하라고 안내합니다. 배포를 옮긴 시각은 `binding.json`의 `deployed_at`에 적습니다.
 - 백엔드에 묶인 대회에서 `event_plan`과 `decisions_plan`의 반영은 대회 시트의 `_config`와 참가자 사이트의 `event.json`을 같은 revision으로 씁니다(CFG-6). 사이트 커밋이 실패하면 시트를 이전 revision으로 되돌리고 같은 계획으로 다시 적용하라고 알립니다. 운영자가 여럿이면 시트의 revision이 기준이라 다른 PC에서 반영한 뒤에도 계획이 맞게 나옵니다. 백엔드가 없는 대회는 지금처럼 대회 폴더의 `applied/`에만 씁니다.
 - 새 계획 도구 `event_init_plan`이 대회를 한 번에 엽니다. 사이트 저장소(공개)와 GitHub Pages를 만들고 `backend_plan` create와 같은 단계로 백엔드를 만든 뒤 첫 설정을 시트와 사이트에 씁니다. 중간에 시트 메뉴 "SimpleHackathon › 연결" 승인과 `setup_wizard` action `google`의 코드 입력이 끼고 그 뒤 같은 계획을 다시 적용하면 남은 단계만 합니다. `from_event`로 지난 대회의 설정을 새 대회로 복사해 시작할 수 있습니다.
-- 새 계획 도구 `notice_plan`이 사이트의 공지(`notices.json`)를 올리고 고치고 내립니다. 메일은 보내지 않습니다. action `draft`는 앞으로 남은 단계 전환(모집 시작, 모집 마감 3일 전, 일정 전날, 제출 마감 3일 전, 결과 발표)의 공지 초안과 올릴 시각을 돌려줍니다. 기본 도구는 16개가 됩니다.
+- 새 계획 도구 `notice_plan`이 사이트의 공지(`notices.json`)를 올리고 고치고 내립니다. 메일은 보내지 않습니다. action `draft`는 앞으로 남은 단계 전환(모집 시작, 모집 마감 3일 전, 일정 전날, 제출 마감 3일 전, 결과 발표)의 공지 초안과 올릴 시각을 돌려줍니다.
 - `doctor`에 section `drift`가 생겼습니다. 설정 원본, 시트의 `_config`, 사이트의 `event.json`이 같은 revision인지 보고 어긋나면 고치는 방법을 알려 줍니다.
 - GitHub App이 사이트 저장소의 Pages를 켜도록 권한 `pages: write`를 더했습니다. 이미 만든 App은 GitHub의 App 설정에서 이 권한을 더하고 org가 새 권한을 승인해야 합니다. `doctor`가 빠진 권한을 알려 줍니다.
 - 백엔드에 묶인 대회의 명단은 대회 시트 하나입니다(BE-3). 팀·저장소 도구가 시트의 `participants`·`teams` 탭에서 명단을 읽고 신청을 취소했거나 대기·불합격인 사람은 넣지 않습니다. 시트가 없는 대회에서 시트가 필요한 호출은 `event_init_plan`을 가리키고 GitHub 일과 로컬 계획은 지금처럼 됩니다(SET-1).
