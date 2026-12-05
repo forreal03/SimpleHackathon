@@ -52,5 +52,5 @@ Google 계정 없이 돕니다(M3 계획서 4절). `node --test`로 `test/*.test
 아직 실제로 보지 못한 가정은 코드에 `B:`로 남겼습니다.
 
 - 메뉴에서 부른 `ScriptApp.getService().getUrl()`이 배포 주소를 돌려주는지.
-- 유효한 토큰에 tokeninfo가 `email_verified`를 문자열 `"true"`로, Workspace 계정에 `hd`를 주는지.
+- Workspace 계정의 토큰에 tokeninfo가 `hd`를 주는지(유효한 토큰의 `email_verified`가 글 `"true"`인 것은 확인함).
 - 다른 편집자가 있는 시트에서 `removeEditors(getEditors())` 뒤 소유자만 남는지(시험 계정이 하나라 보지 못함).
