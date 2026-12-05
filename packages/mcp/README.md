@@ -2,7 +2,7 @@
 
 [SimpleHackathon-ops](https://github.com/forreal03/SimpleHackathon)의 MCP 서버입니다.
 해커톤을 GitHub에서 운영할 때 반복되는 일을 Claude 같은 MCP 클라이언트에게 말로 시킵니다.
-참가 신청은 같은 저장소의 [참가자 사이트](../site)이 받고 이 서버는 그 결과(구글 시트 또는 로컬 CSV)를 읽어 GitHub org를 관리합니다.
+참가 신청은 같은 저장소의 [참가자 사이트](../site)가 받고 이 서버는 그 결과(구글 시트 또는 로컬 CSV)를 읽어 GitHub org를 관리합니다.
 
 - 명단의 팀 배정을 읽어 GitHub Team을 만들고 참가자를 초대·배정합니다. 조장은 팀 maintainer로 둡니다.
 - 팀마다 트랙별 템플릿으로 private repo를 만들고 그 팀에만 쓰기 권한을 줍니다.
@@ -24,7 +24,7 @@
 | 장치 | 내용 |
 | --- | --- |
 | Plan → Apply | GitHub을 바꾸는 툴은 먼저 변경 목록을 돌려주고 사람이 승인해야 실행됩니다. plan은 15분 뒤 만료되고 그사이 GitHub이나 시트가 바뀌면 실행을 거부합니다. |
-| 서버가 직접 묻는 승인 | MCP 클라이언트가 elicitation을 지원하면 적용 단계에서 서버가 바뀔 내용을 담은 승인 창을 사람에게 직접 띄웁니다. 모델은 이 창에 답할 수 없고 계획 결과에 `confirm_code`도 싣지 않습니다. 지원하지 않는 클라이언트에서는 계획 결과에 `confirm_code`가 함께 오고 그 코드가 있어야 실행되지만, 모델도 코드를 보므로 사람이 승인했는지 서버가 확인하지 못합니다. 그 사실을 결과의 `approval: "confirm_code_unverified"`와 감사 기록에 남깁니다. 적용 툴에는 클라이언트가 매번 사람에게 묻도록 `anthropic/requiresUserInteraction` 표시를 붙였지만 "항상 허용"이나 자동 승인 모드에서는 이 표시의 보장이 약해집니다. |
+| 서버가 직접 묻는 승인 | MCP 클라이언트가 elicitation을 지원하면 적용 단계에서 서버가 바뀔 내용을 담은 승인 창을 사람에게 직접 띄웁니다. 모델은 이 창에 답할 수 없고 계획 결과에 `confirm_code`도 싣지 않습니다. 지원하지 않는 클라이언트에서는 계획 결과에 `confirm_code`가 함께 오고 그 코드가 있어야 실행되지만 모델도 코드를 보므로 사람이 승인했는지 서버가 확인하지 못합니다. 그 사실을 결과의 `approval: "confirm_code_unverified"`와 감사 기록에 남깁니다. 적용 툴에는 클라이언트가 매번 사람에게 묻도록 `anthropic/requiresUserInteraction` 표시를 붙였지만 "항상 허용"이나 자동 승인 모드에서는 이 표시의 보장이 약해집니다. |
 | 멱등·재개 | 이미 된 것은 건너뜁니다. 중간에 실패하면 같은 plan으로 다시 호출해 남은 것만 실행합니다. |
 | 삭제 없음 | 팀·repo를 지우는 툴이 없습니다. 마감은 권한을 낮추고 보관(archive)합니다. |
 | 시트는 읽기만 | Google Sheets는 `spreadsheets.readonly`로 읽고 툴 응답에는 이메일을 내보내지 않습니다. |
@@ -73,7 +73,7 @@ GitHub → Settings → Developer settings → GitHub Apps → New GitHub App
   | Repository → Metadata | Read-only | 기본 |
 
 - Private key를 만들어 안전한 곳에 저장하고 App ID를 적어 둡니다.
-- 대회 org에 설치합니다. 이 앱은 모든 repo를 관리해야 하므로 **All repositories**로 설치합니다. 이 앱 자신은 앱 정책 점검에서 빠집니다.
+- 대회 org에 설치합니다. 이 앱은 모든 repo를 관리해야 하므로 All repositories로 설치합니다. 이 앱 자신은 앱 정책 점검에서 빠집니다.
 
 **어디에 만드나?** 비공개(private) GitHub App은 그 앱을 소유한 계정에만 설치할 수 있습니다. 그래서 둘 중 하나를 고릅니다.
 
@@ -91,7 +91,7 @@ MCP 서버 자체는 org에 등록하지 않습니다. 서버는 운영진 PC에
 | 방식 | 언제 | 준비 |
 | --- | --- | --- |
 | `local` | 명단을 파일로 받았거나 클라우드 설정 없이 쓰고 싶을 때 | `setup_wizard`(action roster_source, source local)가 대회 폴더에 헤더가 들어간 `participants.csv`, `assignment.csv`를 만들어 줍니다. 채우기만 하면 됩니다. |
-| `google_sheets` | [참가자 사이트](../site)이 쓰는 시트를 바로 읽을 때 | 아래 Google 인증 |
+| `google_sheets` | [참가자 사이트](../site)가 쓰는 시트를 바로 읽을 때 | 아래 Google 인증 |
 
 `event.yaml`의 `roster.spreadsheet`에 Drive나 브라우저에서 복사한 시트 링크를 그대로 넣습니다.
 `doctor`(section roster)가 그 시트의 탭과 열을 읽어 설정과 무엇이 다른지와 누구에게 공유해야 하는지 알려 줍니다.
@@ -199,7 +199,7 @@ claude mcp add simple-hackathon-ops --scope user \
 
 ## 도구 14개
 
-0.3.0의 도구입니다. 한 도구가 여러 일을 하면 `action`이나 `section`으로 고르고 0.2.0 이름과의 대응은 아래 "0.2.0 도구 이름"에 있습니다.
+0.3.0의 도구입니다. 한 도구가 여러 일을 하면 `action`이나 `section`으로 고릅니다. 0.2.0 이름과의 대응은 아래 "0.2.0 도구 이름"에 있습니다.
 
 | 툴 | 하는 일 | 바꾸는가 |
 | --- | --- | --- |
@@ -261,7 +261,7 @@ GitHub에는 org에 들어온 앱 설치 요청을 읽는 API가 없습니다. �
 
 Gmail 커넥터가 연결된 클라이언트에서 "앱 요청 확인해줘"라고 하면 Claude가
 `from:noreply@github.com subject:"Request to install"` 메일을 찾아 원문을 `apps_review_plan`(action ingest)에 넘깁니다.
-서버에는 메일 권한이 없습니다. 메일함 전체 읽기 권한을 서버에 주지 않기 위해서입니다.
+메일함 전체를 읽는 권한을 서버에 주지 않으려고 서버에는 메일 권한을 두지 않았습니다.
 
 판정 기준(가장 위험한 권한 하나로 결정):
 
@@ -305,11 +305,11 @@ Gmail 커넥터가 연결된 클라이언트에서 "앱 요청 확인해줘"라�
 
 ## 알아 둘 점
 
-- **2FA 강제**: GitHub API로는 켜고 끌 수 없어 사람이 설정 화면에서 바꿉니다. 켜는 순간 2FA가 없는 멤버와 협업자는 org에서 **빠집니다**. `repos_plan`(action org_settings)에 `require_two_factor: true`를 주면 빠질 사람 목록과 설정 링크를 보여 줍니다. 참가자를 초대하기 전에 정하세요.
+- **2FA 강제**: GitHub API로는 켜고 끌 수 없어 사람이 설정 화면에서 바꿉니다. 켜는 순간 2FA가 없는 멤버와 협업자는 org에서 빠집니다. `repos_plan`(action org_settings)에 `require_two_factor: true`를 주면 빠질 사람 목록과 설정 링크를 보여 줍니다. 참가자를 초대하기 전에 정하세요.
 - **Rulesets**: 무료 org의 private repo에는 ruleset을 걸 수 없습니다. 이 경우 자동으로 건너뛰고 경고만 남깁니다.
 - **잠금의 한계**: org owner는 GitHub 규칙상 모든 repo에 admin이라 잠가도 push할 수 있고 설치된 앱도 push할 수 있습니다. 제출 태그가 마감 시점의 코드를 표시합니다. 완전히 막으려면 보관(archive)합니다.
 - **잠금 대상 찾기**: 잠금·공개·활동 점검·멘토 권한은 명단 없이 `repo.name_pattern`(예: `team{team_no}`)으로 GitHub에서 팀 repo를 찾고 트랙은 `tracks.<트랙>.teams` 범위로 정합니다.
-- **준비 기간과 마감 토글**: 준비 기간을 켜면 `prep_from`부터 시작 전까지의 커밋은 정상으로 보고 그보다 이른 커밋만 짚습니다(시작일 없이 켜면 시작 전 커밋 전부 허용). 마감을 끄면 그 트랙은 마감 이후 push를 판정하지 않지만 잠금은 그대로 할 수 있습니다. 마감 전에 잠그면 경고가 나옵니다. 마감이 꺼져 있거나 없는 트랙은 마감이 지났는지 알 수 없어 public 전환을 막고, 그런 트랙이 하나라도 있으면 다른 트랙의 public 전환도 막습니다. 그래도 공개하려면 `allow_while_running`을 줍니다. 마감을 끄거나 지우거나 앞당기는 `event_plan`(action schedule)은 바로 쓰지 않고 계획을 돌려주며 사람이 승인한 뒤 `plan_apply`로 적용해야 저장됩니다. 늦은 push 판정과 public 전환 시점이 바뀌는 변경이기 때문입니다.
+- **준비 기간과 마감 토글**: 준비 기간을 켜면 `prep_from`부터 시작 전까지의 커밋은 정상으로 보고 그보다 이른 커밋만 짚습니다(시작일 없이 켜면 시작 전 커밋 전부 허용). 마감을 끄면 그 트랙은 마감 이후 push를 판정하지 않지만 잠금은 그대로 할 수 있습니다. 마감 전에 잠그면 경고가 나옵니다. 마감이 꺼져 있거나 없는 트랙은 마감이 지났는지 알 수 없어 public 전환을 막고 그런 트랙이 하나라도 있으면 다른 트랙의 public 전환도 막습니다. 그래도 공개하려면 `allow_while_running`을 줍니다. 마감을 끄거나 지우거나 앞당기는 `event_plan`(action schedule)은 바로 쓰지 않고 계획을 돌려주며 사람이 승인한 뒤 `plan_apply`로 적용해야 저장됩니다. 늦은 push 판정과 public 전환 시점이 바뀌는 변경이기 때문입니다.
 - **커밋 시각과 push 시각**: 커밋 시각은 커밋한 사람이 정할 수 있어 위조가 가능하지만 `repo_activity`의 push 기록은 GitHub 서버 시각입니다. 둘 다 판정이 아니라 심사위원이 볼 곳을 짚어 주는 참고 자료입니다.
 - **멘토·심사위원과 public repo**: public repo는 누구나 읽을 수 있어 권한을 추가하지 않고 이미 준 권한도 그대로 둡니다.
 - **public 전환**: 공개된 동안 누가 clone·fork한 것은 다시 private으로 바꿔도 회수되지 않습니다. 참가자에게 미리 알리세요.

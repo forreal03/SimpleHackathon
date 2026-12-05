@@ -6,6 +6,7 @@
 
 - 첫 줄은 `영역: 요약` 꼴입니다. 영역은 `core`, `mcp`, `forms`, `site`, `backend`, `docs`, `examples`, `ci`, `build`, `test`, `chore`, `release` 가운데 하나입니다. 요구사항 ID가 있으면 같이 적습니다(예: `core: DIV-3 팀 정량자 추가`, `mcp: ship as a single-file bundle (M1/D1)`). 검사는 `영역(범위): 요약`과 영역 없는 `요구사항 ID: 요약`도 통과시키고 git이 만드는 merge·revert·`fixup!` 커밋은 첫 줄을 보지 않습니다.
 - 첫 줄 다음에는 빈 줄을 두고 본문에 무엇을 왜 바꿨는지 씁니다.
+- 커밋 메시지도 아래 "문서 문체" 절을 따릅니다. 첫 줄 요약은 지금처럼 명사형으로 짧게 쓰고 본문은 합니다체로 씁니다. main에 이미 올라간 커밋의 메시지는 문체를 맞추려고 고치지 않습니다(아래 "소유자 승인이 필요한 일"의 이력 재작성).
 - Claude가 만든 커밋은 마지막 문단에 `Co-Authored-By: Claude ... <noreply@anthropic.com>`를 붙입니다.
 - 커밋 작성자는 저장소에 설정된 git 사용자입니다. 소유자의 구현 작업에서는 소유자 계정입니다.
 - 실제 이메일 주소, 참가자 이름, 시트·Drive ID 같은 개인정보와 조직 고유 정보는 커밋 메시지에도 파일에도 넣지 않습니다. 예시와 테스트에는 `example.com` 같은 가짜 주소를 씁니다. 커밋 메시지의 이메일은 noreply 주소와 예시 도메인만 검사를 통과합니다.
@@ -16,7 +17,7 @@
 - 소유자의 구현 작업은 main에 바로 push합니다(SPEC 18.5, 소유자 결정). 다른 기여자는 PR을 엽니다.
 - push 전에 로컬에서 brand scan(`node scripts/brand-scan.mjs`), 대회 값 lint(`node scripts/runtime-lint.mjs`), `npm run typecheck`, `npm test`, `npm run build`, `npm run smoke`가 모두 통과해야 합니다. 문서만 바꾼 커밋도 같습니다. `.githooks/pre-push`가 이 순서로 돌리고 하나라도 실패하면 push하지 않습니다. 검사는 작업 트리에서 돌므로, push할 커밋을 체크아웃하고 커밋하지 않은 변경이 없을 때만 push가 됩니다.
 - CI가 실패하면 다음 작업보다 먼저 고칩니다.
-- hook은 `npm install`이 켭니다. `scripts/install-hooks.mjs`가 이 clone의 git 폴더(`.git/shk-hooks/`)에 `commit-msg`와 `pre-push` wrapper만 만들고 `core.hooksPath`를 그곳으로 둡니다. 다른 이름의 hook은 실행되지 않습니다. clone을 옮기면 `npm install`을 다시 합니다. 기본 PATH에 Node가 없으면 hook이 멈추므로 먼저 PATH에 Node를 넣고 커밋하고 push합니다. 개발용 Node는 22.22.2 이상(24는 24.15 이상)이고 `pre-push`가 이 버전을 확인합니다. 신청 폼 테스트의 jsdom이 이 버전을 요구합니다. npm 사용자가 쓰는 런타임 최소는 그대로 22.13이고 CI가 22.13.0에서 core와 mcp를 따로 확인합니다(SPEC 13.3).
+- hook은 `npm install`이 켭니다. `scripts/install-hooks.mjs`가 이 clone의 git 폴더(`.git/shk-hooks/`)에 `commit-msg`와 `pre-push` wrapper만 만들고 `core.hooksPath`를 그곳으로 둡니다. 다른 이름의 hook은 실행되지 않습니다. clone을 옮기면 `npm install`을 다시 합니다. 기본 PATH에 Node가 없으면 hook이 멈추므로 먼저 PATH에 Node를 넣은 뒤 커밋하고 push합니다. 개발용 Node는 22.22.2 이상(24는 24.15 이상)이고 `pre-push`가 이 버전을 확인합니다. 신청 폼 테스트의 jsdom이 이 버전을 요구합니다. npm 사용자가 쓰는 런타임 최소는 그대로 22.13이고 CI가 22.13.0에서 core와 mcp를 따로 확인합니다(SPEC 13.3).
 
 ## 릴리스
 

@@ -17,7 +17,7 @@ Google 계정 없이 돕니다(M3 계획서 4절). `node --test`로 `test/*.test
 
 - `src/Core.gs`: 대회별 코드가 없는 백엔드입니다(BE-1). LEAN-4에 따라 1,000코드줄 이하이고 `test/operator.test.mjs`가 셉니다. Apps Script V8에서 돌지만 내장 함수는 ES2019까지만 씁니다.
 - `src/manifest.mjs`: `appsscript.json` 생성기입니다(PROV-3, ADD-5). 웹 앱은 `USER_DEPLOYING` + `ANYONE_ANONYMOUS`이고 권한은 기본 셋에 켠 add-on의 권한만 더합니다. MCP의 `backend_plan`이 `manifest.d.mts`의 타입으로 가져다 씁니다.
-- `scripts/build.mjs`: `dist/`에 `Core.gs`(소스와 `i18n/ko.json`의 안내 문구), `Rules.gs`(core rules 번들, 전역 `SHK`), `Build.gs`(킷 버전, 두 파일의 sha256, 권한), `appsscript.json`, `SHA256SUMS`를 씁니다. MCP의 `scripts/bundle.mjs`가 같은 함수로 tarball의 `dist/backend/`와 `dist/SHA256SUMS`를 만듭니다(소유자 결정 6). 시험은 빌드 결과를 메모리에서 만들어 씁니다.
+- `scripts/build.mjs`: `dist/`에 `Core.gs`(소스와 `i18n/ko.json`의 안내 문구), `Rules.gs`(core rules 번들, 전역 `SHK`), `Build.gs`(키트 버전, 두 파일의 sha256, 권한), `appsscript.json`, `SHA256SUMS`를 씁니다. MCP의 `scripts/bundle.mjs`가 같은 함수로 tarball의 `dist/backend/`와 `dist/SHA256SUMS`를 만듭니다(소유자 결정 6). 시험은 빌드 결과를 메모리에서 만들어 씁니다.
 
 ## 요청 형식
 
@@ -37,7 +37,7 @@ Google 계정 없이 돕니다(M3 계획서 4절). `node --test`로 `test/*.test
 
 `setup()`(메뉴 "연결"이 부름)이 탭 `Setup`, `participants`, `teams`, `staff`, `_config`, `_results`, `_log`를 만들고 머리글을 씁니다. `_config`·`_results`·`_log`·`Setup`은 소유자만 고칠 수 있게, 데이터 탭은 경고만 하게 보호합니다(BE-13). 두 번 불러도 같습니다.
 
-`_config`는 `["revision", n]`, `["config_hash", h]`, `["public_hash", h]`, `["chunks", k]`, 그리고 `["chunk", 글 40,000자 이하, n]` k줄입니다. 조각을 먼저 쓰고 revision 줄을 마지막에 바꾸며 읽을 때 조각의 revision이 다르면 쓰는 중으로 보고 거절합니다. 읽은 설정은 revision을 키로 캐시에 6시간 두고 `config_put`이 바로 비웁니다(BE-2). 모양은 `SHK.readConfigShape`가 봅니다.
+`_config`는 `["revision", n]`, `["config_hash", h]`, `["public_hash", h]`, `["chunks", k]`, 그리고 `["chunk", 글 40,000자 이하, n]` k줄입니다. 조각을 먼저 쓰고 revision 줄을 마지막에 바꿉니다. 읽을 때 조각의 revision이 다르면 쓰는 중으로 보고 거절합니다. 읽은 설정은 revision을 키로 캐시에 6시간 두고 `config_put`이 바로 비웁니다(BE-2). 모양은 `SHK.readConfigShape`가 봅니다.
 
 ## M3 B 단계가 실제 Apps Script로 확인할 가정
 

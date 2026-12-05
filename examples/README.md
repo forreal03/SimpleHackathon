@@ -17,6 +17,6 @@ node packages/core/dist/cli.js build examples/reference-2track/events/example-20
 
 `reference-2track`은 reference case를 그대로 재현하려고 인기투표(`popular_vote`)를 켜 둡니다. 인기투표 add-on은 키트 0.4.0에 아직 들어 있지 않아서 이 설정을 그대로 시트와 사이트로 배포하면 `backend_plan`과 배포 계획이 거절합니다(D99). 로컬 `check`와 `build`는 그대로 통과하고 MCP의 `event_plan`은 경고만 합니다. 0.4.0으로 실제 대회를 열려면 대회 설정에서 두 곳을 고칩니다. `addons.popular_vote`를 `{ enabled: false }`로 바꾸고 `scoring.formula`에서 투표를 쓰는 항(`votes`, `avg_votes`)을 빼서 예를 들어 `formula: "judge"`로 둡니다. MCP에서는 `event_plan`으로 이렇게 고쳐 달라고 하면 승인을 받아 씁니다.
 
-`reference-2track`의 `roster` 칸(0.3.0의 명단 시트 위치)도 같은 이유로 남겨 둡니다. 0.4.0의 `check`는 이 칸에 경고(`ROSTER_DEPRECATED`)를 하나 냅니다. 대회 시트(백엔드)에 묶인 대회는 명단을 시트의 `participants`·`teams` 탭에서 읽고 이 칸을 무시하며 0.5.0에서 이 칸은 없어집니다.
+`reference-2track`의 `roster` 칸(0.3.0의 명단 시트 위치)도 같은 이유로 남겨 둡니다. 0.4.0의 `check`는 이 칸에 경고(`ROSTER_DEPRECATED`)를 하나 냅니다. 대회 시트(백엔드)에 묶인 대회는 명단을 시트의 `participants`·`teams` 탭에서 읽고 이 칸을 무시합니다. 이 칸은 0.5.0에서 없어집니다.
 
 `profile:<이름>`은 이벤트 파일이 `<home>/events/<id>/event.yaml`에 있으면 `<home>/profiles/<이름>.yaml`에서 찾습니다. 다른 곳에 두었다면 `--home <home>`을 줍니다. 두 예제의 `event.json`은 [`packages/core/test/__snapshots__`](../packages/core/test/__snapshots__)에 있습니다.
