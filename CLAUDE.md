@@ -4,9 +4,11 @@
 
 ## 커밋
 
-- 첫 줄은 `영역: 요약` 꼴입니다. 영역은 `core`, `mcp`, `forms`, `site`, `backend`, `docs`, `examples`, `ci`, `build`, `test`, `chore`, `release` 가운데 하나입니다. 요구사항 ID가 있으면 같이 적습니다(예: `core: DIV-3 팀 정량자 추가`, `mcp: ship as a single-file bundle (M1/D1)`). 검사는 `영역(범위): 요약`과 영역 없는 `요구사항 ID: 요약`도 통과시키고 git이 만드는 merge·revert·`fixup!` 커밋은 첫 줄을 보지 않습니다.
-- 첫 줄 다음에는 빈 줄을 두고 본문에 무엇을 왜 바꿨는지 씁니다.
-- 커밋 메시지도 아래 "문서 문체" 절을 따릅니다. 첫 줄 요약은 지금처럼 명사형으로 짧게 쓰고 본문은 합니다체로 씁니다. main에 이미 올라간 커밋의 메시지는 문체를 맞추려고 고치지 않습니다(아래 "소유자 승인이 필요한 일"의 이력 재작성).
+- 커밋 메시지는 영어로 씁니다(SPEC 18.5). 문서는 계속 한국어이고 아래 "문서 문체" 절은 커밋 메시지에 쓰지 않습니다.
+- 첫 줄은 `area: summary` 꼴입니다. area는 `scripts/check-commit-msg.mjs`의 `AREAS`를 따르고 지금은 `core`, `mcp`, `forms`, `site`, `backend`, `docs`, `examples`, `ci`, `build`, `test`, `chore`, `release` 가운데 하나입니다. 요구사항 ID가 있으면 같이 적습니다(예: `core: add team quantifier (DIV-3)`, `mcp: ship as a single-file bundle (M1/D1)`). 검사는 `area(scope): summary`와 area 없는 `요구사항 ID: summary`도 통과시키고 git이 만드는 merge·revert·`fixup!` 커밋은 첫 줄을 보지 않습니다.
+- summary는 영어 명령형으로 쓰고 소문자로 시작하며 마침표 없이 72자 이내입니다(예: `docs: align SPEC test-account decision with chapter 17`). hook은 이 summary 규칙을 검사하지 않으므로 쓰는 사람이 지킵니다.
+- 본문이 필요하면 첫 줄 다음에 빈 줄을 두고 무엇을 왜 바꿨는지 영어로 씁니다.
+- main에 이미 올라간 커밋의 메시지는 소유자 승인 없이 고치지 않습니다(아래 "소유자 승인이 필요한 일"의 이력 재작성). 2026-12-06 전에 한국어로 쓴 커밋도 그대로 둡니다.
 - Claude가 만든 커밋은 마지막 문단에 `Co-Authored-By: Claude ... <noreply@anthropic.com>`를 붙입니다.
 - 커밋 작성자는 저장소에 설정된 git 사용자입니다. 소유자의 구현 작업에서는 소유자 계정입니다.
 - 실제 이메일 주소, 참가자 이름, 시트·Drive ID 같은 개인정보와 조직 고유 정보는 커밋 메시지에도 파일에도 넣지 않습니다. 예시와 테스트에는 `example.com` 같은 가짜 주소를 씁니다. 커밋 메시지의 이메일은 noreply 주소와 예시 도메인만 검사를 통과합니다.
