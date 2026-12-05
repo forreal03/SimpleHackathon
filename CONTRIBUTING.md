@@ -37,7 +37,9 @@ PATH="$HOME/.simplehackathon-kit/noopen:$PATH" npx -y @google/clasp@3.4.1 login
 
 M3의 완료 조건(실제 Google 계정으로 신청까지 e2e)은 `npm run rehearsal:google`이 확인합니다(SPEC 17장 M3 M 단계). 빌드한 MCP 번들을 MCP 클라이언트로 띄워 운영자처럼 부르고 계획은 스스로 승인합니다. 상시 리허설 백엔드를 `backend_plan` upgrade로 이번 빌드로 올리고 `event_plan`으로 시트 `_config`와 리허설 사이트 `event.json`을 같은 revision으로 쓴 뒤 Pages 반영을 기다립니다. 이어서 키체인의 refresh token으로 받은 실제 ID 토큰으로 신청, 내 상태, 수정, 취소를 보내고 `participants_plan`으로 선발 상태를 바꾼 다음 `doctor`의 backend, drift, roster를 봅니다. 작업 폴더는 `~/.simplehackathon-kit/rehearsal/home/`이고 한 번 돌 때마다 `logs/rehearsal-google.jsonl`에 주소, ID, 이메일을 자리표시 값으로 바꾼 한 줄을 남깁니다. CI에서는 돌지 않습니다.
 
-새 백엔드 만들기는 사람의 권한 승인이 끼므로 두 번에 나눕니다. `npm run rehearsal:google -- --create`가 새 작업 폴더에서 `backend_plan` create를 적용하고 승인 전 응답(HTTP 403)까지 확인한 뒤 새 시트 주소를 터미널에만 찍습니다. 그 시트의 메뉴 SimpleHackathon › 연결로 승인하고 코드를 받으면 `npm run rehearsal:google -- --connect <작업 폴더> <코드>`가 마법사 페이지에 코드를 넣고 `doctor`로 확인합니다. 확인이 끝난 시트는 키트 계정 Drive에서 휴지통으로 보냅니다.
+새 백엔드 만들기는 사람의 권한 승인이 끼므로 두 번에 나눕니다. `npm run rehearsal:google -- --create`가 새 작업 폴더에서 `backend_plan` create를 적용하고 승인 전 응답(HTTP 403)까지 확인한 뒤 새 시트 주소를 터미널에만 찍습니다. 그 시트의 메뉴 SimpleHackathon › 연결로 승인하고 코드를 받으면 `npm run rehearsal:google -- --connect <작업 폴더> <코드>`가 마법사 페이지에 코드를 넣고 `doctor`로 확인합니다. 확인이 끝난 시트는 시트 편집기의 파일 › 휴지통으로 이동으로 지웁니다. 키트 시험 계정으로 `drive.google.com`을 열면 Google이 전화 인증을 요구하므로 Drive 화면은 쓰지 않습니다. 인증 화면이 나오면 멈추고 소유자에게 알립니다.
+
+Tier 0 템플릿(SPEC 8.2, Q4)은 키트 시험 계정에 있습니다. `npm run rehearsal:google -- --template`이 처음에는 템플릿 시트를 만들어 그 ID를 `kit-google.json`의 `tier0`에 적고 그다음부터는 이번 빌드의 `dist/backend/` 파일을 넣어 `clasp pull`로 되읽어 맞춰 봅니다. 사본은 원본 프로젝트의 지금 파일을 가져가므로 출판할 버전으로 빌드한 뒤 한 번 돌립니다. 이 스크립트는 공유 설정을 바꾸지 않고 링크 공개는 소유자 승인 뒤에 합니다. Tier 0 경로는 사람이 템플릿의 `/copy` 링크로 사본을 만드는 데서 시작합니다. 사본 편집기에서 배포 › 새 배포로 웹 앱을 배포해 권한을 허용합니다. 사본의 메뉴 SimpleHackathon › 연결로 코드를 받은 뒤 `npm run rehearsal:google -- --tier0 <웹 앱 주소> <코드>`로 확인합니다. 새 작업 폴더의 대회가 마법사 페이지로 주소와 코드를 넣고 `doctor`가 sha256과 서명 요청을 봅니다.
 
 ## 커밋 규칙
 

@@ -5,7 +5,7 @@ MCP의 Google 쪽입니다(SPEC 8장, 9.4, 14.4 PROV, M3 H·I). 예산 영역은
 ## 파일
 
 - `clasp.ts`: clasp를 `npx -y @google/clasp@3.4.1`로 부르고 실패를 오류 문구로 나눕니다. Windows에서는 `npx.cmd`를 셸로 부르므로 인자는 `[\w@./:=-]`만 넘깁니다. 이메일과 토큰처럼 보이는 글은 결과에 싣기 전에 가립니다.
-- `preflight.ts`: `google_preflight`입니다. clasp를 내려받지 않고(`npx --no`) 사람이 할 단계를 돌려줍니다. Tier 0 템플릿 주소 `TIER0_TEMPLATE_URL`은 키트 계정이 생길 때까지 `null`이고 그동안 Tier 0은 붙여 넣기 경로로 안내합니다.
+- `preflight.ts`: `google_preflight`입니다. clasp를 내려받지 않고(`npx --no`) 사람이 할 단계를 돌려줍니다. Tier 0 템플릿 주소 `TIER0_TEMPLATE_URL`은 소유자가 템플릿 링크 공개를 승인할 때까지 `null`이고 그동안 Tier 0은 붙여 넣기 경로로 안내합니다. 템플릿 원본은 키트 시험 계정에 있고 `npm run rehearsal:google -- --template`이 만들고 갱신합니다(CONTRIBUTING).
 - `backend-client.ts`: 백엔드 요청(health, 연결 코드 교환, HMAC 운영자 요청)입니다. 리디렉션은 손으로 따라가며 `script.googleusercontent.com`이나 같은 출처만 받습니다.
 - `binding.ts`: `events/<id>/binding.json`과 운영자 키(키체인 이름 `BACKEND_OPERATOR_KEY.<대회>.<운영자 id>`)입니다.
 - `wizard.ts`: `setup_wizard` action `google`의 페이지입니다. 페이지 서버(토큰, TTL, Host, CSRF)는 `setup/page.ts`가 맡습니다. 참가자 로그인 클라이언트 ID는 `config.json`과 그 대회 `event.yaml`의 `site.google_client_id`에 쓰고 시트 `_config`에는 `event_plan`이 반영합니다(SPEC 9.4).

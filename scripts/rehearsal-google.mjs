@@ -8,6 +8,13 @@
 //                                                         that sees it is not approved yet (HTTP 403, SPEC 8.4 #5)
 //   npm run rehearsal:google -- --connect <folder> <code> after approving that backend in its sheet menu 연결:
 //                                                         the connection code on setup_wizard's page, then doctor
+//   npm run rehearsal:google -- --template                the Tier 0 template sheet: made once, then this build's
+//                                                         backend code pushed into it and read back (each release)
+//   npm run rehearsal:google -- --tier0 <address> <code>  after copying the template, deploying the copy from its
+//                                                         editor and running its menu 연결: a new event connects
+//
+// The template's ids go into kit-google.json as tier0.script_id and tier0.sheet_id. Making its /copy link public is
+// the owner's step and this script never changes sharing.
 //
 // What it reads, none of which goes into the repository (CONTRIBUTING "키트 시험 계정"):
 //   ~/.simplehackathon-kit/kit-google.json   the rehearsal backend's address and ids, the sign-in client id
@@ -19,7 +26,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -433,31 +440,42 @@ async function create() {
   }
 }
 
-/** After the sheet menu 연결: the code on setup_wizard's page, then doctor section backend passes. */
-async function connect(home, code) {
-  const event = 'create-check';
-  must(existsSync(path.join(home, 'events', event, 'binding.json')), `${home} has no ${event} backend`);
-  const b = JSON.parse(readFileSync(path.join(home, 'events', event, 'binding.json'), 'utf8'));
+/** The connection code on setup_wizard's page (with the web app address for Tier 0), then doctor section backend. */
+async function connectSteps(server, event, code, url) {
+  await step('연결 코드(setup_wizard google 페이지)', async () => {
+    const page = await server.call('setup_wizard', { action: 'google', event });
+    const html = await fetch(page.url).then((r) => r.text());
+    const state = html.match(/name="state" value="([\w-]+)"/)?.[1];
+    must(!url || html.includes('name="web_app_url"'), 'the page did not ask for the web app address');
+    const res = await fetch(`${page.url}connect`, { method: 'POST', body: new URLSearchParams({ state, code, ...(url ? { web_app_url: url } : {}) }) });
+    const body = await res.text();
+    must(res.status === 200, `connect: HTTP ${res.status} ${body.replace(/<[^>]+>/g, ' ').slice(0, 300)}`);
+    return body.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+  });
+  await step('doctor backend', async () => {
+    const d = await server.call('doctor', { event, section: 'backend' });
+    must(!d.problems?.length && d.sha256?.match && d.operator_request === 'ok', `doctor backend: ${JSON.stringify(d)}`);
+    return { health: d.health, sha256: d.sha256.match, operator_request: d.operator_request };
+  });
+}
+function hideBinding(home, event) {
+  const file = path.join(home, 'events', event, 'binding.json');
+  if (!existsSync(file)) return;
+  const b = JSON.parse(readFileSync(file, 'utf8'));
   hide(b.web_app_url, '<new web app>');
   hide(b.script_id, '<new script>');
   hide(b.sheet_id, '<new sheet>');
   hide(b.deployment_id, '<new deployment>');
+}
+
+/** After the sheet menu 연결 of the --create backend: the code on setup_wizard's page, then doctor passes. */
+async function connect(home, code) {
+  const event = 'create-check';
+  must(existsSync(path.join(home, 'events', event, 'binding.json')), `${home} has no ${event} backend`);
+  hideBinding(home, event);
   const server = await startServer(home);
   try {
-    await step('연결 코드(setup_wizard google 페이지)', async () => {
-      const page = await server.call('setup_wizard', { action: 'google', event });
-      const html = await fetch(page.url).then((r) => r.text());
-      const state = html.match(/name="state" value="([\w-]+)"/)?.[1];
-      const res = await fetch(`${page.url}connect`, { method: 'POST', body: new URLSearchParams({ state, code }) });
-      const body = await res.text();
-      must(res.status === 200, `connect: HTTP ${res.status} ${body.replace(/<[^>]+>/g, ' ').slice(0, 300)}`);
-      return body.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
-    });
-    await step('doctor backend', async () => {
-      const d = await server.call('doctor', { event, section: 'backend' });
-      must(!d.problems?.length && d.sha256?.match && d.operator_request === 'ok', `doctor backend: ${JSON.stringify(d)}`);
-      return { health: d.health, sha256: d.sha256.match, operator_request: d.operator_request };
-    });
+    await connectSteps(server, event, code);
   } catch {
     // the failed step is in the record
   } finally {
@@ -466,9 +484,110 @@ async function connect(home, code) {
   }
 }
 
+// ---------------------------------------------------------------- Tier 0 (SPEC 8.2, 8.3, PROV-6, Q4)
+
+const TEMPLATE_DIR = path.join(KIT, 'tier0-template');
+const TEMPLATE_TITLE = 'SimpleHackathon 템플릿';
+const clasp = (args, cwd) => execFileSync('npx', ['-y', '@google/clasp@3.4.1', ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+const sha256 = (text) => createHash('sha256').update(text).digest('hex');
+const copyUrl = () => `https://docs.google.com/spreadsheets/d/${conf.tier0.sheet_id}/copy`;
+
+/** dist/backend/ as this build ships it, each file checked against dist/SHA256SUMS (BE-8). */
+function backendFiles() {
+  const sums = new Map(readFileSync(path.join(DIST, 'SHA256SUMS'), 'utf8').split('\n').filter(Boolean).map((l) => [l.slice(66).trim(), l.slice(0, 64)]));
+  return ['Core.gs', 'Rules.gs', 'Build.gs', 'appsscript.json'].map((name) => {
+    const source = readFileSync(path.join(DIST, 'backend', name), 'utf8');
+    must(sha256(source) === sums.get(`backend/${name}`), `backend/${name} does not match dist/SHA256SUMS`);
+    return { name, source };
+  });
+}
+
+/**
+ * The template sheet in the kit account: made once, then each release puts that build's backend code into its bound
+ * project and reads it back. A /copy of the sheet takes the project's current files with it. Making the link public
+ * is the owner's step (CLAUDE.md "소유자 승인이 필요한 일"), so this never touches sharing.
+ */
+async function template() {
+  mkdirSync(path.join(TEMPLATE_DIR, 'src'), { recursive: true });
+  try {
+    await step('템플릿 시트(키트 계정)', () => {
+      if (conf.tier0?.script_id) {
+        writeFileSync(path.join(TEMPLATE_DIR, '.clasp.json'), JSON.stringify({ scriptId: conf.tier0.script_id, rootDir: 'src' }));
+        return 'already there';
+      }
+      clasp(['create-script', '--type', 'sheets', '--title', TEMPLATE_TITLE, '--rootDir', 'src'], TEMPLATE_DIR);
+      const made = JSON.parse(readFileSync(path.join(TEMPLATE_DIR, '.clasp.json'), 'utf8'));
+      conf.tier0 = { script_id: made.scriptId, sheet_id: Array.isArray(made.parentId) ? made.parentId[0] : made.parentId };
+      must(conf.tier0.script_id && conf.tier0.sheet_id, 'clasp made no sheet-bound project');
+      writeFileSync(path.join(KIT, 'kit-google.json'), `${JSON.stringify(conf, null, 2)}\n`);
+      return 'created';
+    });
+    hide(conf.tier0.script_id, '<template script>');
+    hide(conf.tier0.sheet_id, '<template sheet>');
+    const files = backendFiles();
+    const kit = /"kit":\s*"([^"]+)"/.exec(files.find((f) => f.name === 'Build.gs').source)?.[1];
+    await step(`코드 넣기(Build.gs kit ${kit})`, () => {
+      must(kit === KIT_VERSION, `Build.gs says kit ${kit}, the package is ${KIT_VERSION}: npm run build`);
+      const src = path.join(TEMPLATE_DIR, 'src');
+      for (const f of readdirSync(src)) rmSync(path.join(src, f), { recursive: true });
+      for (const f of files) writeFileSync(path.join(src, f.name), f.source);
+      return clasp(['push', '--force'], TEMPLATE_DIR).trim().split('\n').at(-1);
+    });
+    await step('되읽기(clasp pull, 파일별 sha256)', () => {
+      const back = path.join(TEMPLATE_DIR, 'pulled');
+      rmSync(back, { recursive: true, force: true });
+      mkdirSync(path.join(back, 'src'), { recursive: true });
+      writeFileSync(path.join(back, '.clasp.json'), JSON.stringify({ scriptId: conf.tier0.script_id, rootDir: 'src' }));
+      clasp(['pull'], back);
+      const got = new Map(readdirSync(path.join(back, 'src')).map((f) => [f.replace(/\.js$/, '.gs'), readFileSync(path.join(back, 'src', f), 'utf8')]));
+      must(got.size === files.length, `the project has ${[...got.keys()].join(', ')}`);
+      for (const f of files) {
+        const same = f.name.endsWith('.json') ? JSON.stringify(JSON.parse(got.get(f.name) ?? 'null')) === JSON.stringify(JSON.parse(f.source)) : got.get(f.name) === f.source;
+        must(same, `${f.name} in the template differs from dist/backend/${f.name}`);
+      }
+      return Object.fromEntries(files.map((f) => [f.name, sha256(f.source).slice(0, 12)]));
+    });
+    console.log(`\n  템플릿 복사 링크(공개는 소유자 승인 뒤): ${copyUrl()}`);
+  } catch {
+    // the failed step is in the record
+  } finally {
+    save('template');
+  }
+}
+
+/**
+ * The Tier 0 path after a person did its steps (SPEC 8.3): made a copy with the template's /copy link, deployed the
+ * copy as a web app from its editor (Execute as: Me, Who has access: Anyone) and ran the copy's sheet menu 연결.
+ * A new event takes the address and the code on setup_wizard's page, and doctor checks the copy runs this build.
+ */
+async function tier0(url, code) {
+  const home = path.join(KIT, 'rehearsal', `tier0-${new Date().toISOString().slice(0, 10)}-${randomBytes(3).toString('hex')}`);
+  const event = 'tier0-check';
+  hide(url, '<new web app>');
+  mkdirSync(home, { recursive: true });
+  const server = await startServer(home);
+  try {
+    await step('대회 설정(setup_wizard init)', () => writeEvent(server, home, event, SITE_REPO.split('/')[0]).then(() => 'event.yaml'));
+    await connectSteps(server, event, code, url);
+    hideBinding(home, event);
+    await step('바인딩(provisioning_mode tier0)', () => {
+      const b = JSON.parse(readFileSync(path.join(home, 'events', event, 'binding.json'), 'utf8'));
+      must(b.provisioning_mode === 'tier0' && b.script_id && b.sheet_id && b.deployment_id, `binding: ${JSON.stringify(Object.keys(b))}`);
+      return { provisioning_mode: b.provisioning_mode, kit: b.kit };
+    });
+  } catch {
+    // the failed step is in the record
+  } finally {
+    await server.close();
+    save('tier0');
+  }
+}
+
 const [mode, ...rest] = process.argv.slice(2);
 if (!mode) await standing();
 else if (mode === '--create') await create();
 else if (mode === '--connect' && rest.length === 2) await connect(path.resolve(rest[0]), rest[1]);
-else fail('usage: npm run rehearsal:google [-- --create | -- --connect <folder> <code>]');
+else if (mode === '--template') await template();
+else if (mode === '--tier0' && rest.length === 2) await tier0(rest[0], rest[1]);
+else fail('usage: npm run rehearsal:google [-- --create | -- --connect <folder> <code> | -- --template | -- --tier0 <web app address> <code>]');
 process.exit(steps.every((s) => s.ok) ? 0 : 1);
