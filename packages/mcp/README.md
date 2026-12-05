@@ -13,6 +13,7 @@
 - public 전환 전에 비밀 파일과 README를 점검합니다. 공개되면 모든 브랜치가 보이므로 비밀 파일 검사도 모든 브랜치에서 합니다(최대 50개).
 - 대회가 끝나면 로컬에 남은 개인정보를 지웁니다.
 - 판정 엔진으로 설정을 검사하고 점수·순위·상을 미리 계산합니다(0.3.0부터, 아래 "판정 엔진").
+- 대회 시트와 거기 묶인 Apps Script 백엔드, 참가자 사이트 저장소를 만들고 설정을 시트와 사이트에 같은 revision으로 반영합니다. 신청자의 선발 상태와 공지도 계획으로 바꿉니다(0.4.0(아직 출판 전), 아래 "3. Google 백엔드와 참가자 로그인").
 
 대회마다 바뀌는 값은 작업 폴더(`HACKATHON_OPS_HOME`)의 `events/<대회>/event.yaml` 하나에 있고 코드는 대회마다 고치지 않습니다.
 처음 사용한 대회는 [ENDPoinT 2026](https://2026endpoint.github.io)입니다.
@@ -27,7 +28,7 @@
 | 서버가 직접 묻는 승인 | MCP 클라이언트가 elicitation을 지원하면 적용 단계에서 서버가 바뀔 내용을 담은 승인 창을 사람에게 직접 띄웁니다. 모델은 이 창에 답할 수 없고 계획 결과에 `confirm_code`도 싣지 않습니다. 지원하지 않는 클라이언트에서는 계획 결과에 `confirm_code`가 함께 오고 그 코드가 있어야 실행되지만 모델도 코드를 보므로 사람이 승인했는지 서버가 확인하지 못합니다. 그 사실을 결과의 `approval: "confirm_code_unverified"`와 감사 기록에 남깁니다. 적용 툴에는 클라이언트가 매번 사람에게 묻도록 `anthropic/requiresUserInteraction` 표시를 붙였지만 "항상 허용"이나 자동 승인 모드에서는 이 표시의 보장이 약해집니다. |
 | 멱등·재개 | 이미 된 것은 건너뜁니다. 중간에 실패하면 같은 plan으로 다시 호출해 남은 것만 실행합니다. |
 | 삭제 없음 | 팀·repo를 지우는 툴이 없습니다. 마감은 권한을 낮추고 보관(archive)합니다. |
-| 시트는 읽기만 | Google Sheets는 `spreadsheets.readonly`로 읽고 툴 응답에는 이메일을 내보내지 않습니다. |
+| 시트는 정해진 요청으로만 | 0.3.0 방식의 명단 시트는 `spreadsheets.readonly`로 읽기만 합니다. 0.4.0(아직 출판 전)의 대회 시트에는 백엔드가 받는 운영자 서명 요청(설정 `_config`, 선발 상태, 팀·스태프 탭)으로만 쓰고 그 요청도 계획을 승인한 뒤에만 보냅니다. 툴 응답에는 이메일을 내보내지 않습니다. |
 | 리뷰어는 읽기 전용 | 멘토·심사위원은 org 멤버가 아니라 repo 단위 outside collaborator, 권한은 `pull` 고정입니다(설정으로 못 올림). org owner로 올리는 기능은 일부러 없습니다. |
 | 잠금은 되돌릴 수 있게 | 잠그기 직전 팀·개인·초대의 권한을 저장하고 잠금 풀기는 그 값으로만 복원합니다. |
 | 메일은 데이터 | 앱 요청 메일에서는 정해진 형식의 필드만 뽑고 보낸 사람·링크 형식·org ID를 검증합니다. 본문을 지시로 따르지 않습니다. |
@@ -71,6 +72,7 @@ GitHub → Settings → Developer settings → GitHub Apps → New GitHub App
   | Repository → Administration | Read and write | repo 생성, 팀·협업자 권한, ruleset, 공개 전환, 보관 |
   | Repository → Contents | Read and write | 제출 태그, README·파일 목록·커밋 읽기 |
   | Repository → Metadata | Read-only | 기본 |
+  | Repository → Pages | Read and write | 참가자 사이트 저장소의 GitHub Pages 켜기(0.4.0(아직 출판 전)) |
 
 - Private key를 만들어 안전한 곳에 저장하고 App ID를 적어 둡니다.
 - 대회 org에 설치합니다. 이 앱은 모든 repo를 관리해야 하므로 All repositories로 설치합니다. 이 앱 자신은 앱 정책 점검에서 빠집니다.
@@ -80,13 +82,32 @@ GitHub → Settings → Developer settings → GitHub Apps → New GitHub App
 - 대회 org 안에서 만듭니다(org Settings → Developer settings → GitHub Apps). 대회마다 새로 만들지만 범위가 가장 좁습니다.
 - 개인 계정에 하나 만들고 public으로 둡니다. 여러 대회 org에 같은 앱을 설치할 수 있습니다. 다른 사람이 설치해도 private key 없이는 아무것도 할 수 없습니다.
 
-MCP 서버 자체는 org에 등록하지 않습니다. 서버는 운영진 PC에서 돌고(아래 4번) org에는 이 GitHub App만 설치합니다.
+MCP 서버 자체는 org에 등록하지 않습니다. 서버는 운영진 PC에서 돌고(아래 5번) org에는 이 GitHub App만 설치합니다.
 
 시험해 볼 때는 GitHub App 대신 `GITHUB_TOKEN`(테스트 org의 owner 토큰)도 됩니다. GitHub CLI에 로그인돼 있다면 `HACKATHON_OPS_GITHUB_FROM_GH=1`로 `gh auth token`을 빌려 쓸 수 있어 설정 파일에 토큰을 적지 않아도 됩니다.
 
-### 3. 명단: 로컬 CSV 또는 구글 시트
+### 3. Google 백엔드와 참가자 로그인
 
-명단을 어디에 둘지는 대회마다 고릅니다. `setup_wizard`(action init)에서 정하거나, 나중에 `setup_wizard`(action roster_source)로 바꿉니다.
+0.4.0(아직 출판 전)부터 대회마다 Google 시트 하나와 거기 묶인 Apps Script 백엔드가 신청을 받습니다. 키트가 만들 수 있는 것은 키트가 하고 Google이 사람에게만 허락하는 단계는 `google_preflight`가 빈도, 이유, 바로가기와 함께 알려 줍니다. 어느 길로 갈지(Tier)도 이 도구가 고릅니다. PC에 Node 22.13 이상과 npx가 있으면 Tier 1, 없거나 Workspace 정책이 clasp를 막으면 Tier 0입니다.
+
+사람이 하는 단계는 아래 표에 있습니다. 순서대로 하면 되고 `setup_status`와 `google_preflight`가 끝난 단계를 표시합니다.
+
+| 단계 | 빈도 | 어디서 |
+| --- | --- | --- |
+| 참가자 로그인용 OAuth 클라이언트 ID 만들기. 동의 화면은 외부·"In production"으로 두고 웹 클라이언트의 승인된 JavaScript 원본에 사이트 주소를 넣습니다. 공개 값인 클라이언트 ID를 `setup_wizard`(action google, 인자 `event`)의 페이지에 붙여 넣으면 `event.yaml`의 `site.google_client_id`에 들어가고 다음 `event_plan`·`plan_apply`가 시트와 사이트에 반영합니다. | 조직당 1회 | [Google Cloud 콘솔](https://console.cloud.google.com/auth/clients) |
+| (Tier 1) Google Apps Script API 켜기 | Google 계정당 1회 | [script.google.com/home/usersettings](https://script.google.com/home/usersettings) |
+| (Tier 1) `npx -y @google/clasp@3.4.1 login`을 터미널에서 실행하고 브라우저에서 허용 | PC당 1회 | 터미널. 브라우저에는 Google 계정 하나만 로그인한 창을 씁니다. |
+| (Tier 0) 시트와 코드 준비: 빈 시트의 확장 프로그램 › Apps Script에 키트의 `dist/backend/` 파일을 붙여 넣습니다(`google_preflight`가 자세한 순서를 줍니다). 이어서 편집기의 배포 › 새 배포를 누르면 키트의 매니페스트가 웹 앱, 실행 계정 "나", 액세스 "모든 사용자"를 미리 골라 둡니다. 배포를 누르고 "액세스 승인"에서 허용한 뒤 `/exec`로 끝나는 웹 앱 주소를 복사합니다. | 백엔드당 1회 | 시트의 Apps Script 편집기 |
+| 시트 메뉴 SimpleHackathon › 연결을 누르고 권한을 검토해 허용합니다. 대화상자에 나온 10분짜리 연결 코드를 `setup_wizard`(action google)의 페이지에 넣습니다. Tier 0이면 웹 앱 주소도 같이 넣습니다. | 백엔드당 1회, 권한이 늘면 다시 | 대회 시트 |
+| 계획 승인 | 변경마다 | MCP 클라이언트의 승인 창 |
+
+Tier 1에서는 "대회 열어줘"라고 하면 `event_init_plan`이 사이트 저장소(공개)와 Pages, 시트와 백엔드(clasp로 만들기, 코드 넣기, 버전, 웹 앱 배포), 첫 revision을 한 계획으로 묶습니다. 적용은 시트 메뉴 "연결"에서 멈추고 코드를 넣은 뒤 같은 계획을 다시 적용하면 남은 단계만 합니다. 백엔드만 만들 때는 `backend_plan`(action create)을 씁니다. 동의 화면은 "확인되지 않은 앱" 경고 문장과 함께 키트의 권한 세 개(설치된 시트, 외부 서비스, 시트 안 대화상자)를 보여 줍니다. 시트 메뉴에서 동의 창이 열리지 않으면 웹 앱 주소를 브라우저에서 열어 권한 검토를 눌러도 됩니다. Tier 0으로 만든 백엔드도 나중에 Node를 설치하면 `backend_plan`(action upgrade)으로 같은 주소를 유지한 채 올립니다.
+
+키트를 올린 뒤에는 `backend_plan`(action upgrade)이 같은 배포를 새 버전으로 옮깁니다. 웹 앱 주소는 그대로이고 권한이 늘면 계획이 다시 승인하라고 미리 알립니다. 배포를 옮긴 뒤 약 2분 동안은 옛 버전과 새 버전이 번갈아 답하므로 `doctor`(section backend)가 잠시 뒤 다시 확인하라고 안내할 수 있습니다. 백엔드의 상태와 코드가 이 키트와 같은지는 `doctor`(section backend), 설정 원본과 시트·사이트의 revision이 맞는지는 `doctor`(section drift)가 봅니다.
+
+### 4. 명단: 로컬 CSV 또는 구글 시트
+
+0.3.0까지의 명단 방식입니다. 대회 시트(위 3번)에 묶인 대회는 시트의 `participants`·`teams` 탭에서 명단을 읽고 이 설정을 무시합니다. 0.4.0(아직 출판 전)은 `roster` 칸이 있으면 경고하고 0.5.0에서 없앱니다(CHANGELOG 0.4.0). 명단을 어디에 둘지는 대회마다 고릅니다. `setup_wizard`(action init)에서 정하거나, 나중에 `setup_wizard`(action roster_source)로 바꿉니다.
 
 | 방식 | 언제 | 준비 |
 | --- | --- | --- |
@@ -108,7 +129,7 @@ MCP 서버 자체는 org에 등록하지 않습니다. 서버는 운영진 PC에
 
 로컬 CSV로 운영하면 Google 인증은 필요 없습니다(`roster.source: local`).
 
-### 4. MCP 클라이언트에 등록
+### 5. MCP 클라이언트에 등록
 
 Claude Desktop (`claude_desktop_config.json`, Windows 예시):
 
@@ -192,31 +213,40 @@ claude mcp add simple-hackathon-ops --scope user \
 | --- | --- |
 | `event_get` | 설정을 검사하고 트랙·부문별 기준의 실효 비중과 만점, 점수 식, 동점 규칙, 부문 규칙, 일정, 켠 add-on을 보여 줍니다. 읽기 전용입니다. |
 | `event_plan` | 설정 파일과 반영본의 차이(JSON Patch)로 계획을 만듭니다. `sample`에 팀, 심사위원별 원점수, 득표를 주면 새 설정으로 점수·순위·상을 계산하고 반영본 설정과 비교합니다. 아무것도 바꾸지 않습니다. |
-| `decisions_plan` | 회의록이나 공문에서 뽑은 결정 패치(resource `hackathon://schema/decision-patch`)로 `event.yaml` 편집과 새 revision을 계획합니다. 결정마다 원문 인용이 문서에 그대로 있는지 확인하고 인용은 해시로만 남깁니다. 상금 합계와 예산, 높은 영향 결정(add-on 켜기, 심사위원·멘토 추가)을 따로 보여 줍니다. 명단(팀, 운영진) 결정은 검사만 하고 시트가 생기는 0.4.0에서 반영합니다. 문서를 읽는 절차는 prompt `import_decisions`가 안내합니다. |
-| `plan_apply` | 모든 계획을 위 "안전장치"의 승인 흐름으로 적용합니다. `event_plan`의 계획은 대회 시트와 참가자 사이트가 생기기 전까지 대회 폴더의 `applied/_config.json`과 `applied/event.json`을 같은 revision으로 씁니다. |
+| `decisions_plan` | 회의록이나 공문에서 뽑은 결정 패치(resource `hackathon://schema/decision-patch`)로 `event.yaml` 편집과 새 revision을 계획합니다. 결정마다 원문 인용이 문서에 그대로 있는지 확인하고 인용은 해시로만 남깁니다. 상금 합계와 예산, 높은 영향 결정(add-on 켜기, 심사위원·멘토 추가)을 따로 보여 줍니다. 명단(팀, 스태프) 결정은 0.3.0에서는 검사만 하고 0.4.0(아직 출판 전)부터 대회 시트의 `teams`·`staff` 탭에 씁니다. 문서를 읽는 절차는 prompt `import_decisions`가 안내합니다. |
+| `plan_apply` | 모든 계획을 위 "안전장치"의 승인 흐름으로 적용합니다. `event_plan`의 계획은 대회 시트에 묶이지 않은 대회에서 대회 폴더의 `applied/_config.json`과 `applied/event.json`을 같은 revision으로 쓰고 묶인 대회(0.4.0(아직 출판 전))에서는 시트의 `_config`와 사이트의 `event.json`에 씁니다. |
 
 `sample`의 팀과 심사위원은 이름이나 이메일이 아니라 id(영문자, 숫자, `_`, `-`)로 적습니다. 미채점 팀, 제출하지 않은 팀, 상 경계의 동점은 SPEC 7.4의 규칙대로 다루고 결과의 `blocking`과 `publishable`이 공개를 막는 이유를 알려 줍니다. 동점 순서, 수동 상, 빈 상은 `sample.decisions`로 정해 볼 수 있습니다.
 
-## 도구 14개
+## 도구 16개
 
-0.3.0의 도구입니다. 한 도구가 여러 일을 하면 `action`이나 `section`으로 고릅니다. 0.2.0 이름과의 대응은 아래 "0.2.0 도구 이름"에 있습니다.
+0.4.0(아직 출판 전)의 도구입니다. npm의 0.3.0에는 14개가 있고 `google_preflight`, `event_init_plan`, `notice_plan`, `backend_plan`이 없습니다. 한 도구가 여러 일을 하면 `action`이나 `section`으로 고릅니다. 0.2.0 이름과의 대응은 아래 "0.2.0 도구 이름"에 있습니다.
 
 | 툴 | 하는 일 | 바꾸는가 |
 | --- | --- | --- |
-| `setup_status` | 작업 폴더, 모드, GitHub 자격의 출처와 유효성, 대회 목록과 설정 오류 수, 다음에 할 일. 값은 보여 주지 않습니다 | 아니오 |
-| `setup_wizard` | action init(대회 폴더와 v2 `event.yaml` 만들기, 기본), github(GitHub App 마법사 링크), mode(guided·developer), roster_source(명단 출처) | 작업 폴더만 |
-| `doctor` | org 설정과 App 설치를 온라인으로 점검합니다. section roster는 명단 연결 | 아니오 |
+| `setup_status` | 작업 폴더, 모드, GitHub 자격의 출처와 유효성, 대회 목록과 설정 오류 수, 대회마다 백엔드 바인딩과 운영자 키, 다음에 할 일. 값은 보여 주지 않습니다 | 아니오 |
+| `setup_wizard` | action init(대회 폴더와 v2 `event.yaml` 만들기, 기본), github(GitHub App 마법사 링크), google(참가자 로그인 클라이언트 ID와 연결 코드를 넣는 페이지), mode(guided·developer), roster_source(명단 출처) | 작업 폴더만 |
+| `doctor` | org 설정과 App 설치를 온라인으로 점검합니다. section roster는 명단 연결, backend는 백엔드 health와 코드 sha256·권한·운영자 키, drift는 설정 원본과 시트·사이트의 revision | 아니오 |
 | `status` | 지금 상황 요약. section teams, github, audit. `html: true`면 `status.html` 현황판 | 아니오 |
 | `event_get` | v2 설정 검사와 기준 비중, 점수 식, 부문, 일정, add-on. section schedule | 아니오 |
-| `event_plan` | 설정 변경 계획과 점수 시뮬레이션(`sample`). action schedule은 마감·준비 기간 | 계획만 |
-| `decisions_plan` | 회의록 결정 패치를 `event.yaml` 편집으로 계획 | 계획만 |
-| `participants_plan` | 명단의 GitHub 아이디 점검 | 계획만 |
+| `google_preflight` | 이 PC와 Google 계정에 맞는 Tier와 사람이 할 단계. clasp는 내려받지 않습니다 | 아니오 |
+| `event_init_plan` | 대회 열기: 사이트 저장소와 Pages, 백엔드, 첫 revision. `from_event`로 지난 대회 설정을 복사 | 계획만 |
+| `event_plan` | 설정 변경 계획과 점수 시뮬레이션(`sample`). 묶인 대회는 시트 `_config`와 사이트 `event.json`에 같은 revision으로 반영. action schedule은 마감·준비 기간 | 계획만 |
+| `decisions_plan` | 회의록 결정 패치를 `event.yaml` 편집과 시트의 `teams`·`staff` 탭 쓰기로 계획 | 계획만 |
+| `notice_plan` | 사이트 공지 올리기·고치기·내리기. action draft는 단계 전환 공지 초안과 올릴 시각 | 계획만 |
+| `participants_plan` | 명단의 GitHub 아이디 점검. action status는 신청자의 선발 상태(접수, 합격, 대기, 불합격) | 계획만 |
 | `teams_plan` | 팀 만들기와 초대. action roster_sync, move_member | 계획만 |
 | `repos_plan` | 팀 repo 만들기. action org_settings, freeze, visibility, reviewers, reviewer_set, reviewer_remove | 계획만 |
-| `repo_activity` | 마감 이후 push, force push, 대회 전 작업 | 아니오 |
-| `apps_review_plan` | 앱 설치 요청. action list(기본), review, decide, drift, ingest | 계획만 |
+| `backend_plan` | Apps Script 백엔드. action create(Tier 1은 clasp로 만들기, `tier: 0`은 사람 단계 안내), upgrade, addons, rollback | 계획만 |
 | `privacy_plan` | 대회가 끝난 뒤 로컬 개인정보 정리 | 계획만 |
 | `plan_apply` | 모든 계획을 승인 흐름으로 적용 | 예 |
+
+add-on 도구 두 개는 작업 폴더의 어느 대회든 그 add-on을 켰을 때만 보입니다(0.4.0(아직 출판 전), 0.3.0에서는 늘 보임). 켜거나 끄면 서버가 `notifications/tools/list_changed`를 보내고 알림을 무시하는 클라이언트에서는 서버를 다시 띄웁니다.
+
+| 툴 | add-on | 하는 일 | 바꾸는가 |
+| --- | --- | --- | --- |
+| `repo_activity` | `integrity_check` | 마감 이후 push, force push, 대회 전 작업 | 아니오 |
+| `apps_review_plan` | `apps_review` | 앱 설치 요청. action list(기본), review, decide, drift, ingest | 계획만 |
 
 ## 대회 흐름
 
@@ -225,7 +255,14 @@ claude mcp add simple-hackathon-ops --scope user \
 | 처음 (0.3.0부터) | "뭐가 아직 안 됐어?" | `setup_status` |
 | 처음 (0.3.0부터) | "GitHub App 만들어줘(org는 my-hack-org)" | `setup_wizard`(action github) → 링크를 열어 App 만들기·설치 → `setup_status` |
 | 처음 (0.3.0부터) | "계획에 JSON Patch까지 보여줘" | `setup_wizard`(action mode, developer) |
+| 처음 (0.4.0부터 예정) | "구글 쪽 뭐 해야 해?" | `google_preflight` → 사람 단계(위 "3. Google 백엔드와 참가자 로그인") |
+| 처음 (0.4.0부터 예정) | "대회 열어줘, 사이트 저장소는 my-hack-2027" | `event_init_plan` → `plan_apply` → 시트 메뉴 "연결" → `setup_wizard`(action google)에 코드 → 같은 계획 다시 `plan_apply` |
+| 처음 (0.4.0부터 예정) | "참가자 로그인 클라이언트 ID 넣을게" | `setup_wizard`(action google) → `event_plan` → `plan_apply` |
 | 준비 | "org 설정 점검해줘" | `doctor` |
+| 언제나 (0.4.0부터 예정) | "백엔드 괜찮아?", "시트랑 사이트 설정 맞아?" | `doctor`(section backend, drift) |
+| 모집 (0.4.0부터 예정) | "모집 시작 공지 올려줘", "남은 공지 초안 만들어줘" | `notice_plan`(action post, draft) → `plan_apply` |
+| 모집 후 (0.4.0부터 예정) | "이 사람들 합격으로 바꿔줘" | `participants_plan`(action status) → `plan_apply` |
+| 키트를 올린 뒤 (0.4.0부터 예정) | "백엔드 새 버전으로 올려줘" | `backend_plan`(action upgrade) → `plan_apply` → `doctor`(section backend) |
 | 준비 | "멤버 repo 생성 꺼줘", "2FA 강제하면 누가 빠져?" | `repos_plan`(action org_settings) → `plan_apply` |
 | 준비 | "명단은 로컬 CSV로 할게" / "명단은 이 시트로: <링크>" | `setup_wizard`(action roster_source) |
 | 준비 | "시트 연결 확인해줘" | `doctor`(section roster) |
@@ -323,7 +360,7 @@ npm run typecheck
 npm run build     # 번들 dist/index.js, config/·LICENSE 복사, THIRD_PARTY_LICENSES와 dist/sbom.cdx.json 생성
 npm run smoke     # 빌드된 서버를 stdio로 띄워 툴 목록과 오프라인 툴 확인. 같은 확인을 node_modules가 없는
                   # 임시 폴더의 패키지 복사본으로 한 번 더 하고, 출판물(의존성 0, 번들 크기, 파일 목록, 라이선스)을 검사
-npm run smoke:e2e # 빌드된 번들을 SDK 클라이언트(stdio)로 띄우는 end-to-end 시험(test/e2e): 도구 14개와 입력 스키마,
+npm run smoke:e2e # 빌드된 번들을 SDK 클라이언트(stdio)로 띄우는 end-to-end 시험(test/e2e): 도구 16개와 입력 스키마,
                   # setup_status, setup_wizard 페이지(시계를 앞당기고 GitHub은 가짜 서버), 승인 세 경로, import_decisions,
                   # 두 모드, npm pack tarball을 빈 폴더에 설치해 npx로 띄우기. 먼저 build가 필요합니다
 node scripts/bundle.mjs --compare   # minify 방식별 번들 크기(raw, gzip) 비교
@@ -342,7 +379,7 @@ src/
   ops/        읽기 전용 툴과 앱 툴
   state/      대회별 SQLite (plan, 감사 로그, 앱 결정, 요청)
   tools/      영역별 작업 정의(설정, 현황, 대회 설정, GitHub, 앱)
-  server.ts   instructions, 작업을 도구 14개로 묶는 표, 승인 묻기(input_required)
+  server.ts   instructions, 작업을 도구 16개로 묶는 표, add-on 도구 등록, 승인 묻기(input_required)
 scripts/
   bundle.mjs         src/index.ts → dist/index.js (esbuild, Node 내장 모듈만 밖에 두는 ESM 파일 하나)
   third-party.mjs    번들의 metafile(build/metafile.json) → THIRD_PARTY_LICENSES, dist/sbom.cdx.json
