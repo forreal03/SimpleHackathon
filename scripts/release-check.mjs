@@ -103,13 +103,15 @@ record(4, 'secret scan', secretHits.length ? 'fail' : 'ok',
 // 4b. Brand scan (18.3): the same script CI runs.
 const branded = run('brand scan', process.execPath, [path.join(root, 'scripts/brand-scan.mjs')]);
 const runtimeClean = run('runtime configuration lint', process.execPath, [path.join(root, 'scripts/runtime-lint.mjs')]);
-record(4, 'brand scan · 런타임 대회 값 검사', branded && runtimeClean ? 'ok' : 'fail', branded && runtimeClean ? '조직 흔적과 런타임 대회 값 검사 통과' : 'brand-scan.mjs와 runtime-lint.mjs 출력 참고');
-record(4, '대회 값 lint(LEAN-7)', 'todo', '사이트와 백엔드를 다시 쓰는 M3에 그 코드와 함께 더합니다.');
+record(4, 'brand scan', branded ? 'ok' : 'fail', branded ? '조직 흔적(18.3) 없음' : 'brand-scan.mjs 출력 참고');
+record(4, '대회 값 lint(LEAN-7)', runtimeClean ? 'ok' : 'fail',
+  runtimeClean ? '사이트와 백엔드의 런타임 코드에 ISO 날짜, Google 밖 주소, 문자열 표 밖 한국어 없음' : 'runtime-lint.mjs 출력 참고');
 record(4, 'npm 번들 크기 예산, 런타임 의존성 0', 'ok', '1번의 smoke 안에서 check-package가 확인');
-const budgetTest = existsSync(path.join(root, 'packages/core/test/budget.test.ts'));
-record(4, '코드줄 예산(13.4)', budgetTest ? 'ok' : 'fail',
-  budgetTest ? '1번의 core 테스트(budget.test.ts)가 상한으로 막음. 수식 엔진과 부문 판정은 SPEC 값, 사이트 core JS 1,272/1,200은 사이트를 다시 쓰는 M3에서 내림'
-    : 'packages/core/test/budget.test.ts가 없습니다');
+const budgetTests = ['packages/core/test/budget.test.ts', 'packages/mcp/test/budget.test.ts', 'packages/site/test/site.test.mjs'];
+const missingBudget = budgetTests.filter((f) => !existsSync(path.join(root, f)));
+record(4, '코드줄 예산(13.4)', missingBudget.length ? 'fail' : 'ok',
+  missingBudget.length ? `없음: ${missingBudget.join(', ')}`
+    : '1번의 테스트가 상한으로 막음: core budget.test.ts(수식 엔진, 부문 판정, rules 번들), mcp budget.test.ts(MCP 소스), site.test.mjs(사이트 JS 1,200줄·45 KB, CSS, 셸, 첫 화면)');
 
 // 4c. Security advisories for the packages inside the bundle (REL-9).
 const audited = run('npm audit (번들에 든 패키지)', process.execPath, [path.join(root, 'packages/mcp/scripts/audit-bundle.mjs')]);
