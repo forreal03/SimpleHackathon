@@ -45,7 +45,8 @@ github:
   invite_by_email: false
   leader_team_role: maintainer
 
-# 명단 위치는 0.4.0에서 대회 시트로 옮겨 갑니다. 그때까지 팀·저장소 도구가 읽습니다.
+# 명단 위치(roster)는 0.4.0부터 경고(ROSTER_DEPRECATED)와 함께 읽고 0.5.0에서 없어집니다.
+# 대회 시트(백엔드)에 묶인 대회는 시트의 participants·teams 탭에서 명단을 읽고 이 칸을 무시합니다. 묶이지 않은 대회는 그때까지 팀·저장소 도구가 이 칸을 읽습니다.
 # local은 이 폴더의 CSV 파일입니다. Google 시트로 바꾸려면 setup_wizard(action roster_source)에 시트 링크를 줍니다.
 roster:
   source: local
