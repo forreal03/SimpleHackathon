@@ -274,7 +274,7 @@ export const ISSUE_TEXT: Record<string, { title: string; what: string; why: stri
   several_maintainers: {
     title: "{t}: maintainer가 {count}명이에요",
     what: "{logins}가 모두 팀 maintainer예요.",
-    why: "maintainer는 누구나 팀원을 넣고 뺄 수 있어서, 조장이 아닌 사람도 팀 구성을 바꿀 수 있어요.",
+    why: "maintainer는 누구나 팀원을 넣고 뺄 수 있어서 조장이 아닌 사람도 팀 구성을 바꿀 수 있어요.",
     fix: "조장 한 명만 maintainer로 남기고 나머지는 일반 팀원으로 바꾸세요. 시트가 맞으면 teams_plan이 그렇게 맞춰 줘요.",
   },
   leader_without_repo_access: {
@@ -286,7 +286,7 @@ export const ISSUE_TEXT: Record<string, { title: string; what: string; why: stri
   team_without_repo: {
     title: "{t}: 팀은 있는데 repo가 없어요",
     what: "같은 번호의 repo를 찾지 못했어요.",
-    why: "팀이 push할 곳이 없고, 마감 잠금·공개 전환도 이 팀 작업을 찾지 못해요.",
+    why: "팀이 push할 곳이 없고 마감 잠금·공개 전환도 이 팀 작업을 찾지 못해요.",
     fix: "<code>repos_plan</code>으로 만들거나 repo 이름을 규칙에 맞게 바꾸세요.",
   },
   repo_without_team: {
