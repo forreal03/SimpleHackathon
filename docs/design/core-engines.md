@@ -2389,7 +2389,7 @@ SPEC 6.3, 5.3, CFG-5·6, MODE-2·3.
 
 `buildNormalizedConfig(resolved)`는 `ResolvedConfig`를 아래처럼 바꿉니다. 실패하면(식이 컴파일되지 않음) `BuildError`를 던집니다(`class BuildError extends Error { readonly issues: { path: string; message: string }[] }`, Node). check를 통과한 설정은 실패하지 않습니다.
 
-1. `normalizeShape(resolved): ShapeConfig`로 수식 칸에 원문만 담은 정규형을 만듭니다 **[D117]**: 기준의 척도·weight 해석(4.1), anchors 배열, 보기 `{ value, label }`, built-in 동의(7.9), `privacy.version`, `submit.fields`(8.3, `modules.submit: false`면 `[]`), `intake.division_fields`(7.9), `pick`의 `kind`·`rank`(7.4), 상 `scope` 정규화(`{ track }` → `{ track, division: null }`), 상의 `ladder` 기본값(6.4)과 `source`(설정 경로), 시각의 정규형(0.2), 선택 값의 `null` 채우기(빠진 선택 키는 언제나 `null`, 목록은 `[]`, 맵은 `{}`). `ShapeConfig`는 `NormalizedConfig`에서 모든 `Formula`를 `{ source: string; ast: null }`로 바꾼 타입입니다. 이 함수는 schema를 통과한 설정에서 던지지 않고, 없는 루브릭·단계·트랙을 가리키는 참조도 그대로 둡니다. check(10.1)도 이 함수를 씁니다.
+1. `normalizeShape(resolved): ShapeConfig`로 수식 칸에 원문만 담은 정규형을 만듭니다 **[D117]**: 기준의 척도·weight 해석(4.1), anchors 배열, 보기 `{ value, label }`, built-in 동의(7.9), `privacy.version`, `submit.fields`(8.3, `modules.submit: false`면 `[]`), `intake.division_fields`(7.9), `pick`의 `kind`·`rank`(7.4), 상 `scope` 정규화(`{ track }` → `{ track, division: null }`), 상의 `ladder` 기본값(6.4)과 `source`(설정 경로), 시각의 정규형(0.2), 선택 값의 `null` 채우기(빠진 선택 키는 언제나 `null`, 목록은 `[]`, 맵은 `{}`). `ShapeConfig`는 `NormalizedConfig`에서 모든 `Formula`를 `{ source: string; ast: null }`로 바꾼 타입입니다. 이 함수는 schema를 통과한 설정에서 던지지 않고 없는 루브릭·단계·트랙을 가리키는 참조도 그대로 둡니다. check(10.1)도 이 함수를 씁니다.
 2. 수식 칸마다 `compileFormula(source, variableSet(정규형, 장소))`(V4와 같은 장소 규칙, 0.2의 장소 목록)로 `{ source, ast }`를 채웁니다.
 
 ```ts
@@ -2537,7 +2537,7 @@ export function publicProjection(config: NormalizedConfig, revision?: number): E
 - 빼는 것: `github`, `repo`, `reviewers`, `app_policy`, `recommended_addons`, `schedule.extensions`(팀별 연장), 꺼진 add-on과 비공개 옵션(`voter_domains`, `github_ops.templates` 등), 수식 AST, 상의 `source`, 배정 규칙, `teams.one_per_person`(상수), `config_hash`(11.4).
 - 사이트의 rules 번들은 `event.json`의 `divisions`, `tracks`, `intake`, `scoring`, `schedule`, `submit`, `prizes`를 그대로 받습니다(`stageSettings`, `trackWindows`, `validateApplication`, `validateSubmission`. 어댑터 없음).
 - V23이 이 투영을 훑습니다(check 때).
-- **`buildEventJson`의 재검사** **[D95]**: `buildEventJson`은 만든 결과 전체(문자열 값과 맵 키)를 V8의 비밀 패턴과 V23의 이메일 모양으로 한 번 더 훑고(예외는 `org.contact`, `privacy.contact`) 걸리면 `BuildError`를 던집니다(값은 되풀이하지 않음). 비공개 `_config`(11.2의 buildConfigTab)보다 공개 파일의 방어가 약하지 않게 하려는 것입니다. event.json을 쓰는 모든 경로(CLI `build`, MCP의 `plan_apply`)는 이 함수를 거칩니다. `publicProjection`은 V23이 경로별 진단을 만들 때 쓰므로 던지지 않습니다.
+- **`buildEventJson`의 재검사** **[D95]**: `buildEventJson`은 만든 결과 전체(문자열 값과 맵 키)를 V8의 비밀 패턴과 V23의 이메일 모양으로 한 번 더 훑고(예외는 `org.contact`, `privacy.contact`) 걸리면 `BuildError`를 던집니다(값은 되풀이하지 않음). 그래야 공개 파일의 방어가 비공개 `_config`(11.2의 buildConfigTab)보다 약하지 않습니다. event.json을 쓰는 모든 경로(CLI `build`, MCP의 `plan_apply`)는 이 함수를 거칩니다. `publicProjection`은 V23이 경로별 진단을 만들 때 쓰므로 던지지 않습니다.
 
 ### 11.4 hash와 revision
 
@@ -2558,7 +2558,7 @@ simple-hackathon migrate <file> --from 0.1.0 --out <dir>
 ```
 
 - **`check`**: 진단을 한 줄씩 `{ERROR|WARN |INFO } {id 10칸} {path}: {message}`로 찍고 `fix`가 있으면 다음 줄에 `           고칠 방법: {fix}`. 끝에 "검사 결과: 오류 {n}개, 경고 {n}개, 정보 {n}개". `--json`이면 `{ "diagnostics": [...], "summary": { "errors", "warnings", "infos" } }` 하나만 찍습니다.
-- **`build`** **[D91]**: check를 통과하면 `--site <dir>`에는 `event.json`만 쓰고 `_config.json`은 `--config <file>`을 준 때만 씁니다. `--config`의 경로(파일이 아직 없으면 부모 폴더의 realpath)가 `--site` 폴더(realpath) 안이면 인자 오류(exit 2): "비공개 설정(_config.json)은 사이트 폴더에 쓸 수 없습니다." 사이트 폴더를 그대로 Pages에 올리는 CI가 비공개 설정을 공개하지 않게 하려는 것입니다(SPEC 6.3). 두 파일은 메모리에서 모두 만든 뒤 폴더를 만들고 임시 이름으로 쓴 다음 이름을 바꿉니다. 하나라도 실패하면 둘 다 남기지 않습니다. `--revision` 기본 0. 1차 구현의 `--out`은 받지 않고 "--out은 --site(event.json)와 --config(_config.json)로 바뀌었습니다" 인자 오류입니다(1차 구현은 배포된 적이 없음, 14장).
+- **`build`** **[D91]**: check를 통과하면 `--site <dir>`에는 `event.json`만 쓰고 `_config.json`은 `--config <file>`을 준 때만 씁니다. `--config`의 경로(파일이 아직 없으면 부모 폴더의 realpath)가 `--site` 폴더(realpath) 안이면 인자 오류(exit 2): "비공개 설정(_config.json)은 사이트 폴더에 쓸 수 없습니다." 그래야 사이트 폴더를 그대로 Pages에 올리는 CI가 비공개 설정을 공개하지 않습니다(SPEC 6.3). 두 파일은 메모리에서 모두 만든 뒤 폴더를 만들고 임시 이름으로 쓴 다음 이름을 바꿉니다. 하나라도 실패하면 둘 다 남기지 않습니다. `--revision` 기본 0. 1차 구현의 `--out`은 받지 않고 "--out은 --site(event.json)와 --config(_config.json)로 바뀌었습니다" 인자 오류입니다(1차 구현은 배포된 적이 없음, 14장).
 - **`plan`**(CFG-5, MODE-3) **[D91]**: `--base`의 `_config.json`을 `loadConfigTab`으로 읽고 `<file>`을 check한 뒤 오류가 없으면 아래 계획을 씁니다(`--out`이 없으면 stdout). 오류가 있으면 진단만 찍고 exit 1입니다. 비개발자 모드의 MCP `event_plan`도 같은 `diffConfigs`를 씁니다.
 
 ```ts
@@ -2619,7 +2619,7 @@ export function planHash(plan: PlanFile): string;     // hashOf(plan)
 | `schedule.freeze_enabled` | `addons.integrity_check.late_push.enabled` | 위 행과 같음. 값이 `false`면 같은 info를 냄 |
 | `schedule.prep_enabled`, `prep_from` | `addons.integrity_check.prep` | 꺼져 있으면 `null`, 켜져 있으면 `{ from: prep_from ?? null }` |
 
-- 0.1.0은 GitHub 기능을 늘 켜 두었으므로 `addons.github_ops`와 `addons.integrity_check`에 `enabled: true`를 적고 원문에 `app_policy`가 있으면 `addons.apps_review`도 켭니다. 켜는 것은 그 층을 처음 반영하는 계획의 확정 섹션(9.4)에서 운영진이 승인합니다(ADD-3). 다만 MCP는 `since`가 null인 add-on을 켜는 계획을 거절하고(D99) 지금 이 add-on들은 모두 `since: null`입니다(9.1). 그대로면 0.1.0 사용자가 변환한 설정의 첫 계획이 거절되므로, `migrate`를 내는 릴리스(0.3.0) 전에 둘 중 하나를 정합니다. 하나는 그 릴리스에서 이 add-on들의 `since`를 채우는 것입니다. 그러려면 그 릴리스에 이 add-on들이 더하는 도구가 들어 있어야 합니다(`release:check`). SPEC GH-1(P0)이 0.1.0의 GitHub 기능을 유지하라고 하므로 이쪽이 SPEC에 맞습니다. 다른 하나는 `since`를 채우기 전까지 `migrate`가 이 add-on들을 켜지 않고, 켜야 할 add-on을 info로 알리는 것입니다.
+- 0.1.0은 GitHub 기능을 늘 켜 두었으므로 `addons.github_ops`와 `addons.integrity_check`에 `enabled: true`를 적고 원문에 `app_policy`가 있으면 `addons.apps_review`도 켭니다. 켜는 것은 그 층을 처음 반영하는 계획의 확정 섹션(9.4)에서 운영진이 승인합니다(ADD-3). 다만 MCP는 `since`가 null인 add-on을 켜는 계획을 거절하고(D99) 지금 이 add-on들은 모두 `since: null`입니다(9.1). 그대로면 0.1.0 사용자가 변환한 설정의 첫 계획이 거절되므로, `migrate`를 내는 릴리스(0.3.0) 전에 둘 중 하나를 정합니다. 하나는 그 릴리스에서 이 add-on들의 `since`를 채우는 것입니다. 그러려면 그 릴리스에 이 add-on들이 더하는 도구가 들어 있어야 합니다(`release:check`). SPEC GH-1(P0)이 0.1.0의 GitHub 기능을 유지하라고 하므로 이쪽이 SPEC에 맞습니다. 다른 하나는 `since`를 채우기 전까지 `migrate`가 이 add-on들을 켜지 않고 켜야 할 add-on을 info로 알리는 것입니다.
 - 시각은 0.2의 정규형으로 씁니다. 원문의 주석은 옮기지 않습니다.
 
 ---
@@ -2663,7 +2663,7 @@ SPEC 16장. 테스트는 vitest(SPEC 13.3의 의존성 단계 D3에서 `node:tes
 | `prizes.test.ts` | 6.6의 단계마다: 사다리 기본값(`rank:<pool>`, sponsor·special·opt_in·eligible은 사다리 없음)과 직접 적은 사다리, 스폰서 상끼리 소비하지 않음, opt_in 사다리 단위 지원, 건너뛰기 이유 순서, max_per_team, exclusive, opt_in·eligible 거르기가 등수를 바꾸지 않음, share와 manual(결정 전 pending_tie, 결정 뒤 수상), pending_tie 상의 경계 앞 수상 팀이 `held`에 들어가 뒤 상의 max_per_team에 걸림(D80), `unresolved.teams`에 걸러진 팀 포함, 식형 상의 pool 키(사다리 `best_ai`와 사다리 없는 상 `best_ai`가 서로 다른 순위를 씀), pending_upstream(같은 사다리, max_per_team, exclusive, 영향 없는 상은 그대로), vacate, allow_vacant 거짓의 PRIZE_UNFILLED, vote(득표 0 제외, 동률), formula 상(덮어쓰기 전 precision), manual 상의 검사(빈 목록, count 초과, pool 밖, 게이트 탈락, 미지원 opt_in → stale)와 정책 충돌 경고, 미채점 팀 건너뛰기, 축약형 변환(6.7) |
 | `results.test.ts` | computeResults의 단계 사슬(서면 예선 → 본선, 부록 D 게이트 예시), exclude(all/prizes)와 exclude(all) 팀의 모양, 상태 우선순위(4.5), 부문이 빠진 팀(DIVISION_MISSING 막음, 결과 표 제외, `<track>` 상 후보, 부문마다 루브릭을 덮어써 그 팀의 장소에 없는 기준을 읽는 tie_break이면 던지지 않고 FORMULA_UNAVAILABLE로 pool에서 빠짐), 결정의 충돌(DECISION_CONFLICT)과 같은 결정 두 번, stale 사유 코드마다 하나, 막는 문제 코드와 상 상태의 대응(6.8), publishable, VOTES_MISSING, `modules.judge: false`(UNSCORED 경고 없음, manual 상만), `epoch`가 없는 행은 0, 경고와 결정의 정렬 순서 |
 | `conditions.test.ts` | op마다, 특별 field 넷, 답 없음 규칙(모든 op × 공백 값), 여러 답, email_domain·hosted_domain 소문자, domain_in 라벨 경계(`cs.example.ac.kr` 참, `badexample.ac.kr` 거짓), boolean eq, 한도(E_COND_LIMIT), `matches`는 E_COND_MALFORMED, 실패 경로 |
-| `divisions.test.ts` | 7.4 표의 정량자마다(빈 팀, ratio 0.3 × 10, at_most 0, pick 동률·값 없음·아무도 없음·single 보기 순서), unit individual(팀원 수가 1이 아니면 E_INPUT)·organization, 팀원 51명 E_INPUT, auto·declared와 DivisionProblem, override 우선, 닫힌 부문의 override는 OVERRIDE_NOT_OPEN(던지지 않음), 사유가 비면 E_INPUT, 근거 구조(`k`, `ratio_ppm`, `pick`), **결과에 남의 답·이메일·덮어쓰기 사유가 없음**, freezeDivision(ok 거짓도 고정, members, override_reason), divisionNeedsReview 사실마다(구성만 바뀐 경우, 덮어쓴 팀의 구성 변경 포함) |
+| `divisions.test.ts` | 7.4 표의 정량자마다(빈 팀, ratio 0.3 × 10, at_most 0, pick 동률·값 없음·아무도 없음·single 보기 순서), unit individual(팀원 수가 1이 아니면 E_INPUT)·organization, 팀원 51명 E_INPUT, auto·declared와 DivisionProblem, override 우선, 닫힌 부문의 override는 OVERRIDE_NOT_OPEN(던지지 않음), 사유가 비면 E_INPUT, 근거 구조(`k`, `ratio_ppm`, `pick`), 결과에 남의 답·이메일·덮어쓰기 사유가 없음, freezeDivision(ok 거짓도 고정, members, override_reason), divisionNeedsReview 사실마다(구성만 바뀐 경우, 덮어쓴 팀의 구성 변경 포함) |
 | `intake.test.ts` | 7.10 형식별 정리 표의 행마다(폼 문자열 숫자, `"true"`는 TYPE, multi 중복·원소 수·순서, 달력에 없는 날짜, 제어 문자, textarea 줄바꿈), 검사 순서(필수 → 타입 → 정리 전 길이 상한 → 정리 → 필수 → 길이 → 형식), 정리 전 길이 상한(공백 401개 + `x`는 LENGTH), 입력 상한(13.4), format 프리셋 경계, show_if 숨김과 답 버림, 설정 밖 답 버림(dropped), built-in 동의(privacy version, age_14_plus), `required`를 적지 않은 동의는 필수, 본인 확인 도메인, 증빙(선택 증빙의 잘못된 링크도 PROOF), 개인 자격 덮어쓰기(`overridden`, ok, 계산한 failed는 그대로, 사유는 결과에 없음, reason이 비면 E_INPUT), 부문 추가 질문(`when`이 참인 사람만 검사, 거짓이면 답 버림, 앞선 답으로 판정), event.json의 intake로도 같은 결과 |
 | `submit.test.ts` | 7.11의 단계마다: 제출 질문 검사(신청서와 같은 정리·순서), `repo_link`에 따른 `repo`·`repo_sha` 필수 여부, `allowed_hosts`(라벨 경계, 대소문자, `badexample.com` 거절), opt_in이 아닌 상·모르는 상은 OPT_IN, 같은 id 두 번은 한 번, 사다리를 하나로 세는 OPT_IN_LIMIT, 설정 밖 답 버림, 입력 상한, event.json의 submit·prizes로도 같은 결과(`test/vectors/submit.json`) |
 | `i18n.test.ts` | `rules.ko.json`과 `rules.en.json`의 키 집합이 같음, 모든 rule·DivisionProblem·FieldErrorCode·ScoreEntryCode에 틀이 있음, `describe*`의 문장, `{pct}` 넣기(0.07 → 7, 0.29 → 29, 0.333333 → 33.3333) |
@@ -2678,24 +2678,24 @@ SPEC 16장. 테스트는 vitest(SPEC 13.3의 의존성 단계 D3에서 `node:tes
 | `public.test.ts` | publicResults의 level마다 모양, 허용 목록 밖 칸이 없음(reason·by·judge·warnings·inputs), publishable 거짓은 E_INPUT, names 규칙, 결과에 이메일 모양이 있으면 E_INPUT |
 | `cli.test.ts` | check 출력·`--json`·fix 줄, build의 `--site`(event.json 하나만)와 `--config`, `--config`가 `--site` 안이면 exit 2, `--out`은 인자 오류, `--revision`, 실패 시 아무것도 남지 않음, plan(patch 모양과 경로 순서, base 읽기 실패), export --dev(폴더 구조, 층의 `extends` 다시 쓰기, 덮어쓰기 거절), migrate(출력 위치, 덮어쓰기 거절), 종료 코드 |
 | `migrate.test.ts` | 11.6 표의 행마다, `write_delay_ms` < 1000 → 1000과 경고, TrackId가 아닌 트랙 key, template이 event.json에 없음, `roster`는 그대로 옮기고 info, 결과가 `layerSchema`를 통과, MIGRATE_TODO 목록, apps_review는 app_policy가 있을 때만, 0.1.0 스키마로 못 읽는 파일 |
-| `runtime-guard.test.ts` | **[D106]** 두 검사를 따로 합니다. 대상은 `src/runtime/**/*.ts` 전부와 번들 결과물(`rules.gs.js`, `engine.gs.js`)입니다. ① 코드 토큰: 주석과 문자열·template 리터럴의 내용을 빼고 `eval(`, `Function(`, `with (`, `Date.now`, `new Date(`, `Math.random`, `Intl.`, `localeCompare`, `RegExp(`, 0.1 #2의 ES2020 이후 API가 없음. ② 대회 값(SPEC 13.4, LEAN-7): 주석만 빼고 문자열·template 리터럴 **안까지** 보고 `YYYY-MM-DDT` 꼴 시각 문자열, `googleapis.com`·`google.com` 밖의 `http(s)://` 주소, 한글 음절이 없음. 대회 값은 리터럴 안에만 나오므로, 리터럴을 빼면 이 검사가 아무것도 잡지 못하기 때문입니다. ②의 예외는 이름으로 정한 데이터 파일 둘뿐입니다: `runtime/messages.ts`(한글만 허용), `runtime/selftest-vectors.ts`(시각 문자열만 허용). 번들에서는 이 두 파일의 문자열 값과 글자까지 같은 리터럴만 같은 예외를 받습니다(테스트가 두 파일을 import해 문자열 집합을 만듦). ③ 심은 리터럴: runtime 파일 하나의 사본(메모리)에 `"2027-04-04T10:00:00+09:00"`, `"https://example.com"`, `"학생"`을 넣으면 ②가 실패하고 주석에 `Date.now`를 적은 사본은 ①이 통과함 |
+| `runtime-guard.test.ts` | **[D106]** 두 검사를 따로 합니다. 대상은 `src/runtime/**/*.ts` 전부와 번들 결과물(`rules.gs.js`, `engine.gs.js`)입니다. ① 코드 토큰: 주석과 문자열·template 리터럴의 내용을 빼고 `eval(`, `Function(`, `with (`, `Date.now`, `new Date(`, `Math.random`, `Intl.`, `localeCompare`, `RegExp(`, 0.1 #2의 ES2020 이후 API가 없음. ② 대회 값(SPEC 13.4, LEAN-7): 주석만 빼고 문자열·template 리터럴 안까지 보고 `YYYY-MM-DDT` 꼴 시각 문자열, `googleapis.com`·`google.com` 밖의 `http(s)://` 주소, 한글 음절이 없음. 대회 값은 리터럴 안에만 나오므로, 리터럴을 빼면 이 검사가 아무것도 잡지 못하기 때문입니다. ②의 예외는 이름으로 정한 데이터 파일 둘뿐입니다: `runtime/messages.ts`(한글만 허용), `runtime/selftest-vectors.ts`(시각 문자열만 허용). 번들에서는 이 두 파일의 문자열 값과 글자까지 같은 리터럴만 같은 예외를 받습니다(테스트가 두 파일을 import해 문자열 집합을 만듦). ③ 심은 리터럴: runtime 파일 하나의 사본(메모리)에 `"2027-04-04T10:00:00+09:00"`, `"https://example.com"`, `"학생"`을 넣으면 ②가 실패하고 주석에 `Date.now`를 적은 사본은 ①이 통과함 |
 | `spec-examples.test.ts` | 13.2의 SPEC 예시 fixture와 기대 진단 |
 | `v1-compat.test.ts` | 14.2의 v1 기준 벡터 |
 | `budget.test.ts` | 12장의 예산, messages.ts·types.ts·selftest-vectors.ts에 코드가 없음, `dist/rules.min.js`의 gzip 크기 10,000 B 이하(D115) |
 
 ### 13.2 골든 (JDG-9, 부록 C·D)
 
-- **ENDPoinT 식**: 부록 C의 가드 있는 식 `0.85 * judge + if(avg_votes > 0, 15 * sqrt(min(1, votes / (2 * avg_votes))), 0)`, 10팀·60명×3표·180표·평균 18에서 득표 80/36/27/18/9/3/0의 인기투표 부분이 15.00/15.00/**12.99**/10.61/7.50/4.33/0.00, `judge 80 + 27표` → **80.99**, `judge 70 + 3표` → **63.83**. 모든 팀의 평균 득표가 0인 묶음에서 득표 부분 0이고 DIV0 경고가 없음(가드), 가드 없는 식은 같은 값에 팀마다 DIV0 경고.
+- **ENDPoinT 식**: 부록 C의 가드 있는 식 `0.85 * judge + if(avg_votes > 0, 15 * sqrt(min(1, votes / (2 * avg_votes))), 0)`, 10팀·60명×3표·180표·평균 18에서 득표 80/36/27/18/9/3/0의 인기투표 부분이 15.00/15.00/12.99/10.61/7.50/4.33/0.00, `judge 80 + 27표` → 80.99, `judge 70 + 3표` → 63.83. 모든 팀의 평균 득표가 0인 묶음에서 득표 부분 0이고 DIV0 경고가 없음(가드), 가드 없는 식은 같은 값에 팀마다 DIV0 경고.
 - **예제 끝까지**(`test/golden.test.ts`): `examples/reference-2track`을 불러 검사(정보 진단만), 빌드, 아래 고정 입력으로 `computeResults`.
 
 | 팀 | 득표 | 심사위원 총점(각 리프 = 총점/4) | judge | S |
 | --- | --- | --- | --- | --- |
 | 01 | 80 | 60, 60 | 60 | 66.00 |
 | 02 | 36 | 60, 60 | 60 | 66.00 |
-| 03 | 27 | 76, 84 | 80 | **80.99** |
+| 03 | 27 | 76, 84 | 80 | 80.99 |
 | 04 | 18 | 76 | 76 | 75.21 |
 | 05 | 9 | 50 | 50 | 50.00 |
-| 06 | 3 | 70, 90(ux 빈칸 → 빠짐) | 70 | **63.83** |
+| 06 | 3 | 70, 90(ux 빈칸 → 빠짐) | 70 | 63.83 |
 | 07 | 0 | 40 | 40 | 34.00 |
 | 08 | 4 | 30 | 30 | 30.50 |
 | 09 | 2 | 20 | 20 | 20.54 |
@@ -2717,7 +2717,7 @@ SPEC 16장. 테스트는 vitest(SPEC 13.3의 의존성 단계 D3에서 `node:tes
 ### 13.4 보안 코퍼스
 
 - 수식 원문: `constructor`, `__proto__`, `prototype`, `crit.__proto__`, `a.constructor`, `__definegetter__`, `toString`(대문자 → F_NAME_CASE), 키릴 문자 `сrit`, 전각 `１`, NUL 문자, `1e999`, `0x10`, `.5`, `1_000`, `${x}`, `eval(1)`, `Function(1)`, `this`, `a[0]`, 따옴표, 백틱, 길이 10^6의 입력(길이 검사가 먼저라 즉시 거절: 10 ms 안), 괄호 400겹.
-- 조작된 AST: 모르는 `k`·`o`·`f`, `f`가 `constructor`·`hasOwnProperty`, 키가 더 있는 노드, `v`가 문자열·NaN·1e10, `^`의 `b`가 변수·5·2.5, 17인자 `sum`, 깊이 100,000(재귀 없이 만든 것), 노드 10,000개, `n`이 4마디·대문자. **원문과 다른 유효 AST**(source는 `0.85 * judge + …`인데 ast는 `crit.arch * 4`): readConfigTab은 통과하고 loadConfigTab은 F_SOURCE_MISMATCH.
+- 조작된 AST: 모르는 `k`·`o`·`f`, `f`가 `constructor`·`hasOwnProperty`, 키가 더 있는 노드, `v`가 문자열·NaN·1e10, `^`의 `b`가 변수·5·2.5, 17인자 `sum`, 깊이 100,000(재귀 없이 만든 것), 노드 10,000개, `n`이 4마디·대문자. 원문과 다른 유효 AST(source는 `0.85 * judge + …`인데 ast는 `crit.arch * 4`): readConfigTab은 통과하고 loadConfigTab은 F_SOURCE_MISMATCH.
 - 조건: `matches`(E_COND_MALFORMED), `field: "__proto__"`·`"constructor"`(답을 prototype에서 읽지 않음), 깊이 100,000의 `not`(E_COND_LIMIT, 재귀 전), 길이 10^5 목록.
 - **금지 이름**: 설정의 트랙·부문·상·루브릭·단계·가산점·사다리 id, 질문·동의·증빙 key, add-on id, `site.strings`·`upload.kinds`의 키에 `__proto__`, `constructor`, `prototype`, `toString`, `valueOf`, `hasOwnProperty`를 넣으면 SCHEMA, 입력의 팀 id·심사위원 id·팀원 id·`by`에 같은 이름과 이메일을 넣으면 E_INPUT. `divisions: [toString]`인 트랙은 V15.
 - **링크와 이미지**: 링크·이미지 칸마다 `javascript:alert(1)`, `JaVaScRiPt:`, 앞에 공백·탭·NUL이 붙은 `javascript:`, `data:text/html,…`, `data:image/svg+xml;base64,…`, `//evil.example/x.png`, `vbscript:` → SCHEMA.
