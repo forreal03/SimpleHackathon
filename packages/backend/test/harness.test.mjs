@@ -1,6 +1,7 @@
 // The fakes' contract: what the backend may rely on from them, and the ES2019 surface.
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { claims, fakeGoogle } from "./fake-google.mjs";
 import { startFakeWebapp, UNAUTHORIZED_PAGE } from "./fake-webapp.mjs";
@@ -92,12 +93,18 @@ describe("fake web app", () => {
       const raw = await fetch(app.url, { redirect: "manual" });
       assert.equal(raw.status, 302);
       assert.match(raw.headers.get("location"), /\/macros\/echo\?user_content_key=/);
+      // The two PROV-4 states answer like the real web app did in M3 step B (fixtures/google-real.json).
+      const real = JSON.parse(readFileSync(new URL("./fixtures/google-real.json", import.meta.url), "utf8")).web_app;
       app.setState("unauthorized");
-      const page = await fetch(app.url);
-      assert.equal(page.status, 200);
+      const page = await fetch(app.url, { redirect: "manual" });
+      assert.equal(page.status, real.never_approved.status);
+      assert.equal(page.headers.get("content-type"), real.never_approved.content_type);
       assert.equal(await page.text(), UNAUTHORIZED_PAGE);
+      assert.ok(UNAUTHORIZED_PAGE.includes(`<title>${real.never_approved.title}</title>`));
       app.setState("login");
-      assert.match((await fetch(app.url, { redirect: "manual" })).headers.get("location"), /^https:\/\/accounts\.google\.com\//);
+      const login = await fetch(app.url, { redirect: "manual" });
+      assert.equal(login.status, real.access_not_anyone.status);
+      assert.equal(new URL(login.headers.get("location")).pathname, new URL(real.access_not_anyone.location).pathname);
     } finally {
       await app.close();
     }

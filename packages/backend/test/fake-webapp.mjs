@@ -3,12 +3,12 @@
 // A deployed Apps Script web app answers /macros/s/<deployment>/exec with a 302 to script.googleusercontent.com,
 // where the output waits under a one-time key; fetch follows the redirect (and a POST becomes a GET). This fake
 // does the same on one 127.0.0.1 port. Besides "ok" it has two states for PROV-4: "unauthorized" (the owner has not
-// approved the scopes yet: an HTML page with HTTP 200) and "login" (access is not "Anyone": a redirect to the
-// Google sign-in page). The page texts are stand-ins until M3 step B records the real ones.
+// approved the scopes yet: an HTML page with HTTP 403, no redirect) and "login" (access is not "Anyone": a redirect
+// to the Google sign-in page). Both follow what the real web app answered in M3 step B (test/fixtures/google-real.json).
 import { randomUUID } from "node:crypto";
 import http from "node:http";
 
-export const UNAUTHORIZED_PAGE = "<!DOCTYPE html><html><head><title>Error</title></head><body><div>Authorization needed</div></body></html>";
+export const UNAUTHORIZED_PAGE = '<!DOCTYPE html><html lang="ko"><head><title>액세스 거부됨</title></head><body><div>액세스 거부됨</div><div>Drive 액세스 권한 필요</div></body></html>';
 
 /**
  * @param {{ get: Function, postText: Function }} gas  a harness from createGas
@@ -35,8 +35,8 @@ export async function startFakeWebapp(gas, { deployment = "deployment-test-0001"
     }
     const exec = /^\/macros\/s\/([\w-]+)\/exec$/.exec(u.pathname);
     if (!exec || (deployment !== null && exec[1] !== deployment)) return send(res, 404, "text/html", "<html><body>Sorry, unable to open the file at this time.</body></html>");
-    if (state === "login") return redirect(res, `https://accounts.google.com/v3/signin/identifier?continue=${encodeURIComponent(u.href)}`);
-    if (state === "unauthorized") return send(res, 200, "text/html; charset=utf-8", UNAUTHORIZED_PAGE);
+    if (state === "login") return redirect(res, `https://accounts.google.com/ServiceLogin?passive=1209600&continue=${encodeURIComponent(u.href)}&followup=${encodeURIComponent(u.href)}`);
+    if (state === "unauthorized") return send(res, 403, "text/html; charset=utf-8", UNAUTHORIZED_PAGE);
     let out;
     try {
       out = req.method === "POST" ? gas.postText(body, req.headers["content-type"] ?? "") : gas.get(Object.fromEntries(u.searchParams));

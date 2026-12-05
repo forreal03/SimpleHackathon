@@ -67,7 +67,7 @@ describe("backend_plan create (Tier 1)", () => {
       const done = await apply(p);
       expect(done.status).toBe("done");
       expect(done.applied.at(-1)!.note).toMatch(/Not approved yet[\s\S]*연결/);
-      expect(commands()).toEqual(["create-script", "push", "list-versions", "create-version", "create-deployment"]);
+      expect(commands()).toEqual(["create-script", "push", "list-versions", "create-version", "create-deployment", "open-web-app"]);
 
       const b = readBinding(EVENT)!;
       expect(b).toMatchObject({ provisioning_mode: "tier1", script_id: "script-0001", sheet_id: "sheet-0002", deployed_version: 1, code_sha256: CODE.sha256, pending_health: false });

@@ -1,7 +1,7 @@
 // The kit's backend code and the clasp steps that put it on Google (SPEC 8.4 steps 2–4, 8.5, PROV-2, PROV-3, PROV-7,
 // BE-8). The code comes from the tarball's dist/backend/, checked file by file against dist/SHA256SUMS before any
 // push; the manifest is built for the add-ons that are on. Deployment ids and web app addresses come from clasp's
-// output (never assembled); clasp's exact output is a step B assumption, see test/fake-clasp.mjs.
+// output (never assembled); the output is what the real clasp 3.4.1 printed in M3 step B (test/fake-clasp.mjs).
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -95,8 +95,10 @@ function ensureProject(event: string, b: Binding | null) {
 export async function createProject(s: Steps): Promise<string> {
   mkdirSync(path.join(projectDir(s.event), "src"), { recursive: true });
   const out = await clasp(s, ["create-script", "--type", "sheets", "--title", `SimpleHackathon-${s.event}`, "--rootDir", "src"]);
-  const conf = JSON.parse(readFileSync(path.join(projectDir(s.event), ".clasp.json"), "utf8")) as { scriptId?: string; parentId?: string[] };
-  const sheet = conf.parentId?.[0] ?? /drive\.google\.com\/open\?id=([\w-]+)/.exec(out)?.[1] ?? /spreadsheets\/d\/([\w-]+)/.exec(out)?.[1];
+  const conf = JSON.parse(readFileSync(path.join(projectDir(s.event), ".clasp.json"), "utf8")) as { scriptId?: string; parentId?: string | string[] };
+  // clasp 3.4.1 writes parentId as one string; older versions wrote a list.
+  const parent = Array.isArray(conf.parentId) ? conf.parentId[0] : conf.parentId;
+  const sheet = parent || /drive\.google\.com\/open\?id=([\w-]+)/.exec(out)?.[1] || /spreadsheets\/d\/([\w-]+)/.exec(out)?.[1];
   if (!conf.scriptId) throw new UserError("clasp created a project but .clasp.json has no scriptId.");
   writeBinding(s.event, { provisioning_mode: "tier1", script_id: conf.scriptId, ...(sheet ? { sheet_id: sheet } : {}) });
   return "Created the sheet and its bound Apps Script project.";
@@ -123,6 +125,16 @@ export async function createVersion(s: Steps): Promise<string> {
   return `Created version ${number} (${listed + 1} of ${VERSION_LIMIT}).`;
 }
 
+/**
+ * The deployment's web app address. clasp's deploy commands do not print it; `open-web-app` reads it from the Apps
+ * Script API and, its output not being a terminal, prints it instead of opening a browser (SPEC 8.4 step 4).
+ */
+async function webAppAddress(s: Steps, id: string): Promise<string | undefined> {
+  const out = await clasp(s, ["open-web-app", id]).catch(() => "");
+  const url = out.match(/https:\/\/script\.google\.com\/\S+\/exec/)?.[0];
+  return url && WEB_APP_URL.test(url) ? url : undefined;
+}
+
 /** Creates the web app deployment, or points the existing one at `version` so its address stays (SPEC 8.5). */
 export async function deploy(s: Steps, version: number): Promise<string> {
   const b = readBinding(s.event);
@@ -130,10 +142,10 @@ export async function deploy(s: Steps, version: number): Promise<string> {
   const out = b?.deployment_id
     ? await clasp(s, ["update-deployment", b.deployment_id, "--versionNumber", String(version), "--description", `kit-${s.code.kit}`])
     : await clasp(s, ["create-deployment", "--versionNumber", String(version), "--description", `kit-${s.code.kit}`]);
-  const id = /Deployed (\S+) @\d+/.exec(out)?.[1] ?? b?.deployment_id;
-  const url = out.match(/https:\/\/script\.google\.com\/\S+\/exec/)?.[0];
+  // "Deployed <id> @N" for a new deployment, "Redeployed <id> @N" for an update.
+  const id = /(?:Re)?[Dd]eployed (\S+) @\d+/.exec(out)?.[1] ?? b?.deployment_id;
   if (!id) throw new UserError(`clasp did not say which deployment it made: ${out.slice(0, 200)}`);
-  const address = url && WEB_APP_URL.test(url) ? url : b?.web_app_url;
+  const address = b?.web_app_url ?? (await webAppAddress(s, id));
   writeBinding(s.event, { deployment_id: id, deployed_version: version, pending_health: true, ...(address ? { web_app_url: address } : {}) });
   return address
     ? `Deployment ${id} now serves version ${version}.`

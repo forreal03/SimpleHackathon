@@ -28,7 +28,11 @@ export interface Health {
 /** What the address answered: the backend's JSON, the "Authorization needed" page, a sign-in redirect, or other. */
 export type Reply = { kind: "json"; data: Record<string, unknown> } | { kind: "unauthorized" } | { kind: "login" } | { kind: "other"; status: number; excerpt: string };
 
-/** B: the page Apps Script serves (HTTP 200) while the deployer has not approved the scopes yet. */
+/**
+ * Before the deployer approves the scopes, the web app address itself answers HTTP 403 with an HTML page whose words
+ * follow where the request comes from (2026-12-06, SPEC 8.4 step 5), so the status decides. The words are kept for
+ * the "Authorization needed" page older reports describe.
+ */
 const UNAUTHORIZED = /Authorization needed|Authorisation needed|권한 필요|requires authorization/i;
 const isLogin = (u: URL) => u.hostname === "accounts.google.com" || /\/ServiceLogin|\/signin\//.test(u.pathname);
 
@@ -58,7 +62,7 @@ async function request(url: string, init: { method: "GET" | "POST"; body?: strin
     } catch {
       // not JSON: one of the pages below
     }
-    if (UNAUTHORIZED.test(text)) return { kind: "unauthorized" };
+    if ((res.status === 403 && target.hostname === "script.google.com") || UNAUTHORIZED.test(text)) return { kind: "unauthorized" };
     return { kind: "other", status: res.status, excerpt: text.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 200) };
   }
   return { kind: "other", status: 0, excerpt: "too many redirects" };

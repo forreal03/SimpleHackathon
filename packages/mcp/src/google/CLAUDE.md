@@ -21,12 +21,14 @@ MCP의 Google 쪽입니다(SPEC 8장, 9.4, 14.4 PROV, M3 H·I). 예산 영역은
 - 웹 앱 주소는 clasp 출력이나 운영자가 준 값만 쓰고 배포 ID로 조립하지 않습니다(SPEC 8.4의 4번).
 - `backend_plan`의 계산은 `binding.json`만 보고 하므로 단계가 끝날 때마다 바인딩에 적습니다. 그래야 멈춘 적용을 같은 계획으로 이어 할 수 있습니다.
 
-## M3 B 단계가 실제 Google로 확인할 가정
+## 실제 Google로 확인한 것과 남은 가정
 
-코드에는 `B:`로 표시했습니다.
+2026-12-06 M3 B 단계에서 키트 시험 계정과 실제 clasp 3.4.1로 확인했습니다(SPEC 8.7, `packages/backend/test/fixtures/google-real.json`). 가짜 clasp와 가짜 웹 앱은 이 출력을 따르고 `test/fake-clasp.test.ts`와 백엔드 `test/harness.test.mjs`가 기준 자료와 맞춰 봅니다.
 
-- clasp 3.4.1의 명령 이름과 인자(`create-script --type sheets --title --rootDir`, `push --force`, `create-version <설명>`, `list-versions`, `create-deployment --versionNumber --description`, `update-deployment <id> --versionNumber`), 출력(`Created version N`, `Deployed <id> @N`, `.clasp.json`의 `parentId`)과 오류 문구(`clasp.ts`의 `PATTERNS`).
-- 배포 출력에 웹 앱 주소가 나오는지. 나오지 않으면 운영자가 편집기의 주소를 마법사에 넣습니다.
-- `npx --no`가 내려받지 않은 clasp를 실행하지 않고 "missing packages" 문구로 실패하는지, 이미 받은 clasp는 npx 캐시에서 그대로 쓰는지.
-- 로그인한 계정의 Apps Script API가 꺼졌을 때 `show-authorized-user`도 실패하는지. 실패하지 않으면 `google_preflight`는 첫 `create`까지 API 상태를 "모름"으로 둡니다.
-- 승인 전 페이지(HTTP 200, "Authorization needed")와 로그인 이동(`accounts.google.com`)의 모양, POST가 302로 `script.googleusercontent.com/macros/echo`에 가는지.
+- 명령과 인자는 키트가 쓰는 그대로 됩니다. 출력은 `Created version N`, `Deployed <id> @N`, 갱신 때 `Redeployed <id> @N`이고 `.clasp.json`의 `parentId`는 글 하나입니다. `create-script`는 기본 `appsscript.json`을 rootDir에 받아 두므로 키트는 그 뒤에 파일을 씁니다.
+- 배포 명령은 웹 앱 주소를 내지 않습니다. `deploy.ts`는 이어서 `open-web-app <id>`를 부르고 터미널이 아닌 출력에 찍힌 주소를 씁니다.
+- `npx --no`는 받지 않은 clasp를 "npx canceled due to missing packages"로 거절합니다. 로그인하지 않은 `show-authorized-user`는 "Not logged in."(종료 코드 0)이고 다른 명령은 "No credentials found."(종료 코드 1)입니다.
+- 승인 전 웹 앱은 리디렉션 없이 HTTP 403 HTML("액세스 거부됨")이고 액세스가 "모든 사용자"가 아니면 `accounts.google.com/ServiceLogin`으로 302입니다. 승인 뒤 GET·POST는 302로 `script.googleusercontent.com/macros/echo`에 갑니다.
+- 배포를 갱신하면 약 2분 동안 옛 버전과 새 버전이 번갈아 답합니다(SPEC 8.5).
+
+시험 계정으로 만들 수 없어 아직 보지 못한 것은 API가 꺼졌을 때, Workspace 정책 차단, 버전 200개의 오류 문구입니다(`clasp.ts`의 `PATTERNS`).

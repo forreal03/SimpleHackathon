@@ -2,8 +2,9 @@
 // A stand-in for clasp 3.4.1 (SPEC 8.2 Tier 1) in tests: only the commands the kit runs, with the state in
 // $FAKE_CLASP_HOME/state.json. `push` stores the project's files there, so a test can load the pushed code into
 // the backend harness and serve it with the fake web app. Setting "fail" in the state makes every command fail the
-// way that situation does. The output and error texts are stand-ins; M3 step B replaces them with what the real
-// clasp prints, and the kit's parsing is tested against those.
+// way that situation does. The output follows what the real clasp 3.4.1 printed in M3 step B (2026-12-06,
+// packages/backend/test/fixtures/google-real.json); the failure texts of not_logged_in and not_downloaded are real,
+// the other three are guesses no test account could produce.
 //
 // The e2e preload (test/e2e/preload.mjs) runs this file in place of `npx -y @google/clasp@<version>`.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -12,7 +13,7 @@ import { fileURLToPath } from "node:url";
 
 export const FAILURES = {
   not_downloaded: 'npm error npx canceled due to missing packages and no YES option: ["@google/clasp@3.4.1"]',
-  not_logged_in: "Error: No credentials found. Run clasp login.",
+  not_logged_in: "No credentials found.",
   api_disabled: "User has not enabled the Apps Script API. Enable it by visiting https://script.google.com/home/usersettings then retry.",
   policy: "Error: Access blocked: your organization's policy does not allow this app.",
   version_limit: "Error: Version limit reached (200).",
@@ -45,14 +46,18 @@ export function run(argv, { home, cwd }) {
     return { conf, p };
   };
   try {
-    if (command === "show-authorized-user") out.push(state.user ? `You are logged in as ${state.user}.` : "You are not logged in.");
+    if (command === "show-authorized-user") out.push(state.user ? `You are logged in as ${state.user}.` : "Not logged in.");
     else if (command === "create-script") {
       if (flag("type") !== "sheets") throw new Error("the kit always creates a sheets-bound script");
       const scriptId = id("script-");
       const parentId = id("sheet-");
       state.projects[scriptId] = { parentId, title: flag("title") ?? "Untitled", files: [], versions: [], deployments: [] };
-      writeFileSync(path.join(cwd, ".clasp.json"), JSON.stringify({ scriptId, rootDir: flag("rootDir") ?? ".", parentId: [parentId] }));
-      out.push(`Created new document: https://drive.google.com/open?id=${parentId}`, `Created new script: https://script.google.com/d/${scriptId}/edit`);
+      const rootDir = flag("rootDir") ?? ".";
+      writeFileSync(path.join(cwd, ".clasp.json"), JSON.stringify({ scriptId, rootDir, parentId }));
+      // Like the real one, it clones the new project's default manifest into rootDir.
+      mkdirSync(path.join(cwd, rootDir), { recursive: true });
+      writeFileSync(path.join(cwd, rootDir, "appsscript.json"), JSON.stringify({ timeZone: "America/New_York", dependencies: {}, exceptionLogging: "STACKDRIVER", runtimeVersion: "V8" }, null, 2));
+      out.push(`Created new document: https://drive.google.com/open?id=${parentId}`, `Created new script: https://script.google.com/d/${scriptId}/edit`, `└─ ${rootDir}/appsscript.json`, "Cloned one file..");
     } else if (command === "push") {
       const { conf, p } = project();
       const dir = path.resolve(cwd, conf.rootDir ?? ".");
@@ -60,15 +65,16 @@ export function run(argv, { home, cwd }) {
         .filter((f) => /\.(gs|js|html)$/.test(f) || f === "appsscript.json")
         .sort()
         .map((name) => ({ name, source: readFileSync(path.join(dir, name), "utf8") }));
-      out.push(`Pushed ${p.files.length} files.`);
+      out.push(`Pushed ${p.files.length} files at 3:47:49 AM.`, ...p.files.map((f) => `└─ ${conf.rootDir ?? "."}/${f.name}`));
     } else if (command === "create-version") {
       const { p } = project();
       if (p.versions.length >= 200) return { code: 1, stdout: "", stderr: FAILURES.version_limit };
       p.versions.push({ versionNumber: p.versions.length + 1, description: rest.find((a) => !a.startsWith("--")) ?? "", files: p.files });
-      out.push(`Created version ${p.versions.length}.`);
+      out.push(`Created version ${p.versions.length}`);
     } else if (command === "list-versions") {
       const { p } = project();
-      out.push(...p.versions.map((v) => `${v.versionNumber} - ${v.description}`));
+      const n = p.versions.length;
+      out.push(n ? `Found ${n} version${n === 1 ? "" : "s"}.` : "No deployed versions of script.", ...p.versions.map((v) => `${v.versionNumber} - ${v.description}`));
     } else if (command === "create-deployment" || command === "update-deployment") {
       const { p } = project();
       const deploymentId = command === "update-deployment" ? rest[0] : flag("deploymentId");
@@ -79,11 +85,18 @@ export function run(argv, { home, cwd }) {
       if (!d) p.deployments.push((d = { deploymentId: id("AKfycb-fake-deployment-"), versionNumber, description: "" }));
       d.versionNumber = versionNumber;
       d.description = flag("description") ?? d.description;
-      // B: whether clasp 3.4.1 prints the web app address; the kit only uses an address it is given (SPEC 8.4 step 4).
-      out.push(`Deployed ${d.deploymentId} @${versionNumber}.`, `Web app: https://script.google.com/macros/s/${d.deploymentId}/exec`);
+      // The real clasp prints no web app address here; `open-web-app` gives it (SPEC 8.4 step 4).
+      out.push(`${deploymentId ? "Redeployed" : "Deployed"} ${d.deploymentId} @${versionNumber}`);
     } else if (command === "list-deployments") {
       const { p } = project();
-      out.push(`${p.deployments.length} Deployments.`, ...p.deployments.map((d) => `- ${d.deploymentId} @${d.versionNumber} - ${d.description}`));
+      const n = p.deployments.length + 1;
+      out.push(`Found ${n} deployment${n === 1 ? "" : "s"}.`, "- AKfycb-fake-head @HEAD ", ...p.deployments.map((d) => `- ${d.deploymentId} @${d.versionNumber} - ${d.description}`));
+    } else if (command === "open-web-app") {
+      const { p } = project();
+      const d = p.deployments.find((x) => x.deploymentId === rest[0]);
+      if (!d) throw new Error("No web app entry point found.");
+      // Not a TTY: the real clasp prints the address instead of opening a browser.
+      out.push(`Open https://script.google.com/macros/s/${d.deploymentId}/exec in your browser to continue.`);
     } else throw new Error(`Unknown command "clasp ${command}" (not one the kit runs).`);
   } catch (e) {
     return { code: 1, stdout: "", stderr: `Error: ${e.message}` };
