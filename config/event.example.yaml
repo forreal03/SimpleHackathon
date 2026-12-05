@@ -26,7 +26,7 @@ tracks:
     submit_deadline: "2027-01-02T09:00:00+09:00"
     team_size: { min: 2, max: 6 }
 
-# 신청서에서 받는 항목과 보유기간을 참가자에게 알리는 고지입니다(SPEC 6.2). 실제 대회에 맞게 고쳐 주세요.
+# 신청서에서 받는 항목과 보유 기간을 참가자에게 알리는 고지입니다(SPEC 6.2). 실제 대회에 맞게 고쳐 주세요.
 privacy:
   purpose: "참가 신청 확인, 팀 편성, 심사와 시상 연락"
   items: [email, 성함, 연락처, GitHub 아이디, 팀 보유 여부 및 팀원]
@@ -46,7 +46,7 @@ github:
   leader_team_role: maintainer
 
 # 명단 위치는 0.4.0에서 대회 시트로 옮겨 갑니다. 그때까지 팀·저장소 도구가 읽습니다.
-# local은 이 폴더의 CSV 파일이고 Google 시트로 바꾸려면 setup_wizard(action roster_source)에 시트 링크를 줍니다.
+# local은 이 폴더의 CSV 파일입니다. Google 시트로 바꾸려면 setup_wizard(action roster_source)에 시트 링크를 줍니다.
 roster:
   source: local
   participants_tab: 웹신청
