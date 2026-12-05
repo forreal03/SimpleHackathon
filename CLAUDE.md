@@ -17,7 +17,7 @@
 - 소유자의 구현 작업은 main에 바로 push합니다(SPEC 18.5, 소유자 결정). 다른 기여자는 PR을 엽니다.
 - push 전에 로컬에서 brand scan(`node scripts/brand-scan.mjs`), 대회 값 lint(`node scripts/runtime-lint.mjs`), `npm run typecheck`, `npm test`, `npm run build`, `npm run smoke`가 모두 통과해야 합니다. 문서만 바꾼 커밋도 같습니다. `.githooks/pre-push`가 이 순서로 돌리고 하나라도 실패하면 push하지 않습니다. 검사는 작업 트리에서 돌므로, push할 커밋을 체크아웃하고 커밋하지 않은 변경이 없을 때만 push가 됩니다.
 - CI가 실패하면 다음 작업보다 먼저 고칩니다.
-- hook은 `npm install`이 켭니다. `scripts/install-hooks.mjs`가 이 clone의 git 폴더(`.git/shk-hooks/`)에 `commit-msg`와 `pre-push` wrapper만 만들고 `core.hooksPath`를 그곳으로 둡니다. 다른 이름의 hook은 실행되지 않습니다. clone을 옮기면 `npm install`을 다시 합니다. 기본 PATH에 Node가 없으면 hook이 멈추므로 먼저 PATH에 Node를 넣은 뒤 커밋하고 push합니다. 개발용 Node는 22.22.2 이상(24는 24.15 이상)이고 `pre-push`가 이 버전을 확인합니다. 신청 폼 테스트의 jsdom이 이 버전을 요구합니다. npm 사용자가 쓰는 런타임 최소는 그대로 22.13이고 CI가 22.13.0에서 core와 mcp를 따로 확인합니다(SPEC 13.3).
+- hook은 `npm install`이 켭니다. `scripts/install-hooks.mjs`가 이 clone의 git 폴더(`.git/shk-hooks/`)에 `commit-msg`와 `pre-push` wrapper만 만들고 `core.hooksPath`를 그곳으로 둡니다. 다른 이름의 hook은 실행되지 않습니다. clone을 옮기면 `npm install`을 다시 합니다. 기본 PATH에 Node가 없으면 hook이 멈추므로 먼저 PATH에 Node를 넣은 뒤 커밋하고 push합니다. 개발용 Node는 22.22.2 이상(22.x), 24.15 이상(24.x) 또는 26 이상이고(루트 `package.json`의 `engines`) `pre-push`가 이 범위를 확인합니다. 참가자 사이트 시험이 쓰는 jsdom이 이 범위를 요구합니다. npm 사용자가 쓰는 런타임 최소는 그대로 22.13이고 CI가 22.13.0에서 core와 mcp를 따로 확인합니다(SPEC 13.3).
 
 ## 릴리스
 

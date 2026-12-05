@@ -5,13 +5,13 @@
 ## 준비
 
 ```bash
-npm install        # 루트에서. Node.js 22.22.2 이상(24는 24.15 이상)
+npm install        # 루트에서. Node.js 22.22.2 이상(22.x), 24.15 이상(24.x) 또는 26 이상
 npm test
 npm run typecheck
 ```
 
 - 판정 엔진과 `simple-hackathon` CLI는 `packages/core`, MCP 서버는 `packages/mcp`, 참가자 사이트는 `packages/site`, 신청 백엔드는 `packages/backend`에 있습니다.
-- GitHub을 실제로 부르지 않고도 테스트가 돌도록, MCP는 `test/fake-gh.ts`의 메모리 GitHub을, 폼은 `test/gas-harness.mjs`의 가짜 Apps Script를 씁니다. 새 기능에는 테스트를 같이 넣어 주세요.
+- 테스트는 GitHub과 Google을 실제로 부르지 않습니다. MCP는 `packages/mcp/test/fake-gh.ts`의 메모리 GitHub과 `test/fake-clasp.mjs`의 가짜 clasp를 씁니다. 백엔드는 `packages/backend/test/harness/`의 가짜 Apps Script(`.gs` 파일을 Node `vm`에서 돌림)에서 시험하고 MCP와 사이트의 시험은 이 하니스를 `packages/backend/test/fake-webapp.mjs`로 웹 앱처럼 띄워 씁니다. 새 기능에는 테스트를 같이 넣어 주세요.
 
 ## 커밋 규칙
 
