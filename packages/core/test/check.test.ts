@@ -547,6 +547,25 @@ describe("V16: team rules and divisions", () => {
     expect(warned(["lead"], "individual")).toBe(false);
   });
 
+  it("reads each track's team_size, and an individual track's team is one person (design doc 10.2, D57)", () => {
+    const divisions = { big: { name: "B", team_rule: { at_least: 5 } }, all: { name: "A", team_rule: { at_most: 4 } } };
+    const track = (extra: object) => ({ divisions: ["big", "all"], division_as_of: "application", ...extra });
+    // at_least 5 against a track of at most 4, and at_most 4 now takes every team of that track.
+    expect(only("V16", run({ divisions, tracks: { a: track({ team_size: { min: 2, max: 4 } }) } }))).toEqual([
+      ["warning", "divisions.big.team_rule", "팀원이 최대 4명이라 5명 이상은 만족할 수 없습니다."],
+    ]);
+    expect(only("V16", run({ divisions, tracks: { a: track({}) } }))).toEqual([["warning", "tracks.a.divisions", expect.stringContaining("어느 부문에도")]]);
+
+    const solo = (team_size?: object) => run({ divisions: { o: { name: "O" } }, tracks: { a: { unit: "individual", divisions: ["o"], division_as_of: "application", ...(team_size ? { team_size } : {}) } } });
+    expect(only("V16", solo({ min: 1, max: 3 }))).toEqual([
+      ["error", "tracks.a.team_size", "개인 단위 트랙의 팀 인원은 1명입니다. team_size를 지우거나 { min: 1, max: 1 }로 적어 주세요."],
+    ]);
+    expect(only("V16", solo({ min: 2, max: 2 }))).toEqual([["error", "tracks.a.team_size", expect.stringContaining("1명입니다")]]);
+    expect(only("V16", solo({ min: 1, max: 1 }))).toEqual([]);
+    expect(only("V16", solo())).toEqual([]);
+    expect(schemaErrors({ tracks: { a: { team_size: { min: 1, max: 51 } } } }).map(([id, path]) => `${id} ${path}`)).toEqual(["SCHEMA tracks.a.team_size.max"]);
+  });
+
   it("notes a track that fixes divisions at team_lock without a team lock time", () => {
     const over = { divisions: { g: { name: "G" } }, tracks: { a: { divisions: ["g"] } } };
     expect(only("V16", run(over))).toEqual([["info", "tracks.a.division_as_of", "팀 잠금 시각이 없어 운영진이 팀을 잠글 때 부문을 고정합니다."]]);

@@ -832,12 +832,15 @@ const MATCHES_REMOVED =
 
 // ── V16, V21, V23 ────────────────────────────────────────────────────────────────────────────
 
-/** Team size bounds until tracks can set team_size (design doc 7.4, D57). */
+/** Team size when a track does not set team_size (design doc 7.4, D57); an individual track is {1, 1}. */
 const TEAM_SIZE = { min: 1, max: 10 } as const;
+type Size = { min: number; max: number };
+const sizeOf = (t: ResolvedConfig["tracks"][string]): Size => t.team_size ?? (t.unit === "individual" ? { min: 1, max: 1 } : TEAM_SIZE);
 
 /**
- * V16: pick reads a single, number or date question; at_least cannot exceed the team size; the last
- * division of a track takes every team; a track fixing divisions at team_lock has a time for it.
+ * V16: pick reads a single, number or date question; at_least cannot exceed the team size of a track that opens
+ * the division; the last division of a track takes every team; a track fixing divisions at team_lock has a time
+ * for it; an individual track's team is one person.
  */
 function checkDivisionRules(c: ResolvedConfig): Diagnostic[] {
   const out: Diagnostic[] = [];
@@ -851,28 +854,34 @@ function checkDivisionRules(c: ResolvedConfig): Diagnostic[] {
         out.push(error("V16", at, `팀 정량자가 올바르지 않습니다: pick.by "${rule.pick.by}"는 single, number, date 형식의 질문이어야 합니다.`));
       }
     }
-    if ("at_least" in rule && rule.at_least > TEAM_SIZE.max) {
-      out.push(warning("V16", at, `팀원이 최대 ${TEAM_SIZE.max}명이라 ${rule.at_least}명 이상은 만족할 수 없습니다.`));
+    // Individual tracks read only when (D45), so their size does not limit a team rule.
+    const maxes = Object.values(c.tracks).filter((t) => t.unit !== "individual" && t.divisions.includes(id)).map((t) => sizeOf(t).max);
+    const max = maxes.length ? Math.min(...maxes) : TEAM_SIZE.max;
+    if ("at_least" in rule && rule.at_least > max) {
+      out.push(warning("V16", at, `팀원이 최대 ${max}명이라 ${rule.at_least}명 이상은 만족할 수 없습니다.`));
     }
   }
   for (const [id, t] of Object.entries(c.tracks)) {
+    if (t.unit === "individual" && t.team_size && (t.team_size.min !== 1 || t.team_size.max !== 1)) {
+      out.push(error("V16", `tracks.${id}.team_size`, "개인 단위 트랙의 팀 인원은 1명입니다. team_size를 지우거나 { min: 1, max: 1 }로 적어 주세요."));
+    }
     const last = t.divisions[t.divisions.length - 1];
     if (last === undefined) continue;
     if (t.division_as_of === "team_lock") out.push(info("V16", `tracks.${id}.division_as_of`, "팀 잠금 시각이 없어 운영진이 팀을 잠글 때 부문을 고정합니다."));
     const def = Object.hasOwn(c.divisions, last) ? c.divisions[last] : undefined;
-    if (def && !takesEveryTeam(def.when, def.team_rule, t.unit === "individual")) {
+    if (def && !takesEveryTeam(def.when, def.team_rule, t.unit === "individual", sizeOf(t))) {
       out.push(warning("V16", `tracks.${id}.divisions`, "어느 부문에도 들어가지 못하는 팀이 생길 수 있습니다. 마지막 부문을 when: {}, team_rule: all_members로 두면 모든 팀이 들어갑니다."));
     }
   }
   return out;
 }
 
-/** True for every team of 1 to 10 members: no condition, and a rule that a full pass always meets (design doc 10.2). */
-function takesEveryTeam(when: Cond, rule: TeamRule, individual: boolean): boolean {
+/** True for every team the track allows: no condition, and a rule that a full pass always meets (design doc 10.2). */
+function takesEveryTeam(when: Cond, rule: TeamRule, individual: boolean, size: Size): boolean {
   const open = Object.keys(when).length === 0 || ("all" in when && when.all.length === 0);
   if (!open || individual) return open;
   if (typeof rule === "string") return ["all_members", "any_member", "majority"].includes(rule);
-  return "ratio" in rule || ("at_least" in rule && rule.at_least <= TEAM_SIZE.min) || ("at_most" in rule && rule.at_most >= TEAM_SIZE.max);
+  return "ratio" in rule || ("at_least" in rule && rule.at_least <= size.min) || ("at_most" in rule && rule.at_most >= size.max);
 }
 
 const RRN_WORDS = ["주민등록", "주민번호", "주민앞자리", "주민뒷자리", "residentregistration", "jumin"];
