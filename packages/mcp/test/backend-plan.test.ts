@@ -2,6 +2,7 @@
 // fake clasp, the pushed code served by the fake web app, upgrade on the same deployment id, rollback, the version
 // limit, an apply that stopped and continues, a plan made stale, and the sha256 check before any push.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -23,10 +24,12 @@ import { BASE_SCOPES } from "../../backend/src/manifest.mjs";
 const EVENT = "example-2027";
 const KIT = "0.3.0";
 const built = BUILT as Record<string, string>;
-const files = (core = built["Core.gs"]!) => [
+const sha = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
+/** A code set whose Build.gs names its kit and Core.gs, so health reports what was pushed (BE-8). */
+const files = (core = built["Core.gs"]!, kit = KIT) => [
   { name: "Core.gs", source: core },
   { name: "Rules.gs", source: built["Rules.gs"]! },
-  { name: "Build.gs", source: built["Build.gs"]! },
+  { name: "Build.gs", source: built["Build.gs"]!.replace(/"kit": "[^"]*"/, `"kit": "${kit}"`).replace(/"core": "[0-9a-f]{64}"/, `"core": "${sha(core)}"`) },
   { name: "appsscript.json", source: built["appsscript.json"]! },
 ];
 const CODE = codeSet(KIT, files(), BASE_SCOPES);
@@ -155,7 +158,7 @@ describe("backend_plan upgrade and rollback", () => {
       const got = await exchangeCode(before.web_app_url!, google.menuCode());
       storeOperatorKey(EVENT, "e2e", got.operator, got.key);
 
-      code = codeSet("0.3.1", files(`${built["Core.gs"]}\n// 0.3.1`), [...BASE_SCOPES, "https://www.googleapis.com/auth/script.send_mail"]);
+      code = codeSet("0.3.1", files(`${built["Core.gs"]}\n// 0.3.1`, "0.3.1"), [...BASE_SCOPES, "https://www.googleapis.com/auth/script.send_mail"]);
       expect((await backendCheck(EVENT, "e2e", code)).problems.join("\n")).toMatch(/runs kit 0\.3\.0, this server is 0\.3\.1/);
       const up = await plan("upgrade");
       expect(up.changes.map((c) => c.op)).toEqual(["push", "version", "deploy", "health"]);
@@ -183,11 +186,55 @@ describe("backend_plan upgrade and rollback", () => {
     }
   });
 
+  it("asks health again while an updated deployment still answers with the old version (SPEC 8.5)", async () => {
+    const google = await claspWebApp(clasp);
+    const waits: number[] = [];
+    const wait = async (ms: number) => void waits.push(ms);
+    try {
+      const before = await created();
+      const got = await exchangeCode(before.web_app_url!, google.menuCode());
+      storeOperatorKey(EVENT, "e2e", got.operator, got.key);
+      const gets = () => google.web.requests.filter((r) => r.method === "GET" && r.path.endsWith("/exec")).length;
+
+      // Two old answers, then the new code: the health step waits instead of reporting a different code.
+      google.setSwitching(2);
+      code = codeSet("0.3.1", files(`${built["Core.gs"]}\n// 0.3.1`, "0.3.1"), BASE_SCOPES);
+      const up = await plan("upgrade");
+      const n = gets();
+      const done = (await applyPlan({ ...(await ctx()), wait }, backendPlan, up.plan_id!, up.confirm_code)) as { status: string; applied: { op: string; note?: string }[] };
+      expect(done.status).toBe("done");
+      expect(gets() - n).toBe(3);
+      expect(waits).toEqual([10_000, 10_000]);
+      expect(done.applied.at(-1)!.note).toMatch(/^Health answered: kit 0\.3\.1, script matches, missing scopes \[\]/);
+      expect(readBinding(EVENT)!.deployed_at).toEqual(expect.any(String));
+
+      // Still old after every try inside the two minutes: not a failure, and doctor says to look again.
+      google.setSwitching(100);
+      code = codeSet("0.3.2", files(`${built["Core.gs"]}\n// 0.3.2`, "0.3.2"), BASE_SCOPES);
+      const again = await plan("upgrade");
+      const late = (await applyPlan({ ...(await ctx()), wait }, backendPlan, again.plan_id!, again.confirm_code)) as { status: string; applied: { op: string; note?: string }[] };
+      expect(late.status).toBe("done");
+      expect(late.applied.at(-1)!.note).toMatch(/old version still answers some requests/);
+      const switching = await backendCheck(EVENT, "e2e", code, wait);
+      expect(switching).toMatchObject({ switching: true, problems: [] });
+      expect(switching.next.join("\n")).toMatch(/less than 2 minutes ago/);
+
+      // Long after the update the same answer is a problem, asked once.
+      writeBinding(EVENT, { deployed_at: new Date(Date.now() - 10 * 60_000).toISOString() });
+      const m = gets();
+      const stale = await backendCheck(EVENT, "e2e", code, wait);
+      expect(gets() - m).toBe(1);
+      expect(stale.problems.join("\n")).toMatch(/runs kit 0\.3\.1, this server is 0\.3\.2/);
+    } finally {
+      await google.close();
+    }
+  });
+
   it("counts toward the 200-version limit", async () => {
     await created();
     const versions = Array.from({ length: 185 }, (_, i) => ({ number: i + 1, kit: "0.2.0", code_sha256: `old${i}`, at: "2026-11-01T00:00:00Z" }));
     writeBinding(EVENT, { versions, deployed_version: 185 });
-    code = codeSet("0.3.1", files(`${built["Core.gs"]}\n// next`), BASE_SCOPES);
+    code = codeSet("0.3.1", files(`${built["Core.gs"]}\n// next`, "0.3.1"), BASE_SCOPES);
     const up = await plan("upgrade");
     expect(up.warnings.join("\n")).toMatch(/버전이 185개입니다[\s\S]*200개가 상한/);
 

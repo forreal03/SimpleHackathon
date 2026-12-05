@@ -29,6 +29,6 @@ MCP의 Google 쪽입니다(SPEC 8장, 9.4, 14.4 PROV, M3 H·I). 예산 영역은
 - 배포 명령은 웹 앱 주소를 내지 않습니다. `deploy.ts`는 이어서 `open-web-app <id>`를 부르고 터미널이 아닌 출력에 찍힌 주소를 씁니다.
 - `npx --no`는 받지 않은 clasp를 "npx canceled due to missing packages"로 거절합니다. 로그인하지 않은 `show-authorized-user`는 "Not logged in."(종료 코드 0)이고 다른 명령은 "No credentials found."(종료 코드 1)입니다.
 - 승인 전 웹 앱은 리디렉션 없이 HTTP 403 HTML("액세스 거부됨")이고 액세스가 "모든 사용자"가 아니면 `accounts.google.com/ServiceLogin`으로 302입니다. 승인 뒤 GET·POST는 302로 `script.googleusercontent.com/macros/echo`에 갑니다.
-- 배포를 갱신하면 약 2분 동안 옛 버전과 새 버전이 번갈아 답합니다(SPEC 8.5).
+- 배포를 갱신하면 약 2분 동안 옛 버전과 새 버전이 번갈아 답합니다(SPEC 8.5). `backend-client.ts`의 `healthAfter`가 바인딩의 `deployed_at`에서 150초 동안 다시 묻고 `backend_plan`의 health 단계와 `doctor`가 그것을 씁니다. 실제 health의 sha256은 `Build.gs`에 적힌 값이라 시험의 코드 묶음도 `Build.gs`를 맞춰 만듭니다.
 
 시험 계정으로 만들 수 없어 아직 보지 못한 것은 API가 꺼졌을 때, Workspace 정책 차단, 버전 200개의 오류 문구입니다(`clasp.ts`의 `PATTERNS`).

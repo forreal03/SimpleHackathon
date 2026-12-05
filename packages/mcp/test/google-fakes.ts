@@ -81,19 +81,39 @@ type ClaspProject = { versions: { files: { name: string; source: string }[] }[];
 export async function claspWebApp(clasp: { state(): { projects: Record<string, ClaspProject> } }) {
   let gas: Gas & { deploy(files: object[]): void } | null = null;
   let served = "";
+  let files: object[] = [];
+  let previous: object[] | null = null;
+  let lag = 0;
+  /** How many health requests after the deployment moves get the old version (SPEC 8.5: about two minutes). */
+  let switching = 0;
   const current = () => {
     const [scriptId, p] = Object.entries(clasp.state().projects)[0] ?? [];
     const d = p?.deployments[0];
     if (!p || !d) throw new Error("fake clasp has deployed nothing yet");
-    const files = p.versions[d.versionNumber - 1]!.files.filter((f) => f.name.endsWith(".gs")).map((f) => ({ name: f.name, code: f.source }));
+    const now = p.versions[d.versionNumber - 1]!.files.filter((f) => f.name.endsWith(".gs")).map((f) => ({ name: f.name, code: f.source }));
     const key = `${d.deploymentId}@${d.versionNumber}`;
-    if (!gas) gas = createGas({ files, scriptId, url: `https://script.google.com/macros/s/${d.deploymentId}/exec` });
-    else if (served !== key) gas.deploy(files);
-    served = key;
+    if (!gas) gas = createGas({ files: now, scriptId, url: `https://script.google.com/macros/s/${d.deploymentId}/exec` });
+    else if (served !== key) {
+      gas.deploy(now);
+      [previous, lag] = [files, switching];
+    }
+    [served, files] = [key, now];
     return gas!;
   };
+  /** A health request while the deployment is switching: the old code answers (sheet and properties are shared). */
+  const health = (q: object) => {
+    const g = current();
+    if (lag <= 0 || !previous) return g.get(q);
+    lag--;
+    g.deploy(previous);
+    try {
+      return g.get(q);
+    } finally {
+      g.deploy(files);
+    }
+  };
   const proxy = {
-    get: (q: object) => current().get(q),
+    get: health,
     postText: (b: string, t: string) => current().postText(b, t),
     post: (b: object) => current().post(b),
     run: (n: string) => current().run(n),
@@ -107,5 +127,6 @@ export async function claspWebApp(clasp: { state(): { projects: Record<string, C
       return (current() as unknown as { sheets: Map<string, FakeTab> }).sheets;
     },
   };
-  return fakeWebApp(proxy as Gas & { stores: Record<string, Record<string, string>>; sheets: Map<string, FakeTab> });
+  const app = await fakeWebApp(proxy as Gas & { stores: Record<string, Record<string, string>>; sheets: Map<string, FakeTab> });
+  return { ...app, setSwitching: (n: number) => (switching = n) };
 }

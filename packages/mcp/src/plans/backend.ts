@@ -7,7 +7,8 @@ import { VERSION } from "../server.js";
 import { loadV2Event } from "../event/source.js";
 import type { EventCtx } from "../event/plan.js";
 import { UserError } from "../lib/util.js";
-import { health } from "../google/backend-client.js";
+import { healthAfter } from "../google/backend-client.js";
+import { runsCode } from "../google/doctor.js";
 import { readBinding, writeBinding, type Binding } from "../google/binding.js";
 import { runClasp, type ClaspRunner } from "../google/clasp.js";
 import { createProject, createVersion, deploy, kitCode, pushCode, scopedAddons, VERSION_LIMIT, VERSION_WARN, type KitCode } from "../google/deploy.js";
@@ -22,10 +23,12 @@ export interface BackendInput {
 type Op = "project" | "push" | "version" | "deploy" | "rollback" | "health";
 
 /** The event context, plus the clasp runner and kit code (tests give fakes; the server uses npx and dist/). */
-export type BackendCtx = EventCtx & { clasp?: ClaspRunner; code?: (addons: string[]) => KitCode; started?: number };
+export type BackendCtx = EventCtx & { clasp?: ClaspRunner; code?: (addons: string[]) => KitCode; started?: number; wait?: (ms: number) => Promise<void> };
 
 /** Stops starting new steps after this long, so one apply stays inside a 240-second tool call (MCP-4). */
 const APPLY_BUDGET_MS = 200_000;
+/** The health step waits for a deployment switching versions (SPEC 8.5) only until this long after the start. */
+const HEALTH_UNTIL_MS = 225_000;
 
 /** Add-ons the event turns on: refused when this kit does not ship them (D99), else the ones adding scopes. */
 export function addonsOf(event: string): string[] {
@@ -114,7 +117,7 @@ export const backendPlan: PlanKind<BackendInput, Op, BackendCtx> = {
       case "rollback":
         return deploy({ ...s, code: { kit: readBinding(event)!.versions!.find((v) => v.number === c.params.version)!.kit } as KitCode }, c.params.version as number);
       case "health":
-        return checkHealth(event);
+        return checkHealth(ctx, event, started + HEALTH_UNTIL_MS);
       default:
         return unknownOp(c.op);
     }
@@ -122,15 +125,25 @@ export const backendPlan: PlanKind<BackendInput, Op, BackendCtx> = {
 };
 
 /** The anonymous health check after a deployment (PROV-4); it tells what to do next instead of failing on approval. */
-async function checkHealth(event: string): Promise<string> {
+async function checkHealth(ctx: BackendCtx, event: string, until: number): Promise<string> {
   const b = readBinding(event);
   if (!b?.web_app_url) return "No web app address to check yet; give it in setup_wizard action google.";
-  const r = await health(b.web_app_url);
+  // After an update the old version answers some requests for about two minutes: wait for this kit's code (SPEC 8.5).
+  const code = (() => {
+    try {
+      return codeFor(ctx, event);
+    } catch {
+      return null;
+    }
+  })();
+  const ours = !!code && b.versions?.find((v) => v.number === b.deployed_version)?.code_sha256 === code.sha256;
+  const { reply: r, stale, switching } = await healthAfter(b.web_app_url, (h) => !ours || runsCode(h, code!), b.deployed_at, { until, wait: ctx.wait });
   if (r.kind === "login") throw new UserError('The web app asks for a Google sign-in, so its access is not "Anyone" (U3). In the editor set Deploy › Manage deployments › Who has access to Anyone, then apply again.');
   writeBinding(event, { pending_health: false });
   if (r.kind === "unauthorized") return "Not approved yet: in the sheet run SimpleHackathon › 연결, allow access, then enter the code with setup_wizard action google.";
   if (r.kind === "other") return `The web app answered something else (HTTP ${r.status}: ${r.excerpt}); doctor section backend checks again.`;
-  return `Health answered: kit ${String(r.data.kit)}, script ${r.data.script_id === b.script_id ? "matches" : "DIFFERS"}, missing scopes ${JSON.stringify(r.data.missing_scopes)}.`;
+  const served = !stale ? "" : switching ? ", the old version still answers some requests (doctor section backend checks again in a minute)" : ", code DIFFERS from the deployed version";
+  return `Health answered: kit ${String(r.data.kit)}, script ${r.data.script_id === b.script_id ? "matches" : "DIFFERS"}${served}, missing scopes ${JSON.stringify(r.data.missing_scopes)}.`;
 }
 
 /** Tier 0 has nothing for clasp to do: the steps, the template (or the paste-in path) and the connection code. */

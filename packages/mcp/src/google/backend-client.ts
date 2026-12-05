@@ -3,7 +3,7 @@
 // /exec with a 302 to script.googleusercontent.com; redirects are followed by hand so that a redirect to the Google
 // sign-in page is seen as "access is not Anyone" instead of being fetched.
 import { createHmac, randomBytes } from "node:crypto";
-import { UserError } from "../lib/util.js";
+import { sleep, UserError } from "../lib/util.js";
 
 /** A deployed web app address: script.google.com, optionally under a Workspace domain (U5), ending in /exec. */
 export const WEB_APP_URL = /^https:\/\/script\.google\.com\/(?:a\/macros\/[A-Za-z0-9.-]+|macros)\/s\/([A-Za-z0-9_-]{20,})\/exec$/;
@@ -70,6 +70,25 @@ async function request(url: string, init: { method: "GET" | "POST"; body?: strin
 
 export async function health(url: string): Promise<Reply> {
   return request(url, { method: "GET" });
+}
+
+/** After a deployment moves to a new version, old and new answer in turn for about two minutes (SPEC 8.5). */
+export const SWITCH_MS = 150_000;
+const RETRY_MS = 10_000;
+
+/**
+ * Health, asked again every 10 seconds while the JSON is not `fresh` and the deployment changed less than SWITCH_MS
+ * ago (and before `until`). `switching`: the old version still answered at the end, inside that time.
+ */
+export async function healthAfter(url: string, fresh: (h: Record<string, unknown>) => boolean, changedAt?: string, opts: { until?: number; wait?: (ms: number) => Promise<void> } = {}) {
+  const end = Date.parse(changedAt ?? "") + SWITCH_MS || 0;
+  for (let tries = 1; ; tries++) {
+    const reply = await health(url);
+    const stale = reply.kind === "json" && !fresh(reply.data);
+    const now = Date.now();
+    if (!stale || tries > SWITCH_MS / RETRY_MS || now + RETRY_MS > Math.min(end, opts.until ?? Infinity)) return { reply, stale, switching: stale && now < end };
+    await (opts.wait ?? sleep)(RETRY_MS);
+  }
 }
 
 /** The reply's JSON when the backend answered { ok: true }, else a UserError with its code and message. */

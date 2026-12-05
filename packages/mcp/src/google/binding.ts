@@ -18,6 +18,8 @@ export interface Binding {
   scopes?: string[];
   versions?: { number: number; kit: string; code_sha256: string; at: string }[];
   deployed_version?: number;
+  /** When the deployment last moved to another version: for about two minutes old and new answer in turn (SPEC 8.5). */
+  deployed_at?: string;
   /** A deployment changed and its health has not been checked yet. */
   pending_health?: boolean;
   /** Local operator name -> the backend's operator id; the key itself is in the keychain. */

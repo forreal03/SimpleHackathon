@@ -146,7 +146,7 @@ export async function deploy(s: Steps, version: number): Promise<string> {
   const id = /(?:Re)?[Dd]eployed (\S+) @\d+/.exec(out)?.[1] ?? b?.deployment_id;
   if (!id) throw new UserError(`clasp did not say which deployment it made: ${out.slice(0, 200)}`);
   const address = b?.web_app_url ?? (await webAppAddress(s, id));
-  writeBinding(s.event, { deployment_id: id, deployed_version: version, pending_health: true, ...(address ? { web_app_url: address } : {}) });
+  writeBinding(s.event, { deployment_id: id, deployed_version: version, deployed_at: new Date().toISOString(), pending_health: true, ...(address ? { web_app_url: address } : {}) });
   return address
     ? `Deployment ${id} now serves version ${version}.`
     : `Deployment ${id} now serves version ${version}, but clasp gave no web app address: copy it from the editor (Deploy › Manage deployments) into setup_wizard action google.`;
