@@ -24,6 +24,9 @@ updates:
       # type-check APIs that Node 22 does not have. Raise it together with engines.
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
+      # The MCP SDK inlines content-type@1.0.5; the license check needs that same version as a devDependency.
+      - dependency-name: content-type
+        update-types: ['version-update:semver-major']
     groups:
       minor-and-patch:
         patterns: ['*']
