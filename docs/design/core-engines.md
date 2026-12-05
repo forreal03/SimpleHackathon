@@ -1063,7 +1063,7 @@ export function rankEntries(pool: string, entries: RankInput[], decisions: Decis
 1. 입력 검사: `team`이 유일하고 모든 항목의 `tie_break` 길이가 `tie_break_sources`의 길이와 같아야 합니다(아니면 `E_INPUT`). 6.1의 비교 설정이 이를 보장합니다.
 2. 정렬: `score` 내림차순 → `tie_break[0]` 내림차순 → … → 같으면 team id 오름차순(표시 순서일 뿐 등수에 영향 없음) **[D30]**. 숫자가 아니거나 NaN이면 가장 낮은 값으로 봅니다(JSON을 거친 `null` 대비, v1과 같음).
 3. 경쟁 등수(1, 2, 2, 4): 앞 팀과 `score`와 모든 `tie_break`가 같으면 같은 등수, 아니면 `i + 1`.
-4. 결정 적용: 이 pool의 `tie_order` 결정(6.3의 충돌 검사를 거친 것)마다, 같은 등수 묶음의 팀 집합이 결정의 `teams` 집합과 **정확히 같으면** 그 순서로 다시 놓고 등수를 `r, r+1, …`로 매기고 `decided: true`입니다. 어떤 묶음과도 맞지 않는 결정은 `stale`(STALE_DECISION 경고)입니다.
+4. 결정 적용: 이 pool의 `tie_order` 결정(6.3의 충돌 검사를 거친 것)마다, 같은 등수 묶음의 팀 집합이 결정의 `teams` 집합과 정확히 같으면 그 순서로 다시 놓고 등수를 `r, r+1, …`로 매기고 `decided: true`입니다. 어떤 묶음과도 맞지 않는 결정은 `stale`(STALE_DECISION 경고)입니다.
 5. 동점 추적(`ties`): 반올림한 `score`가 같은 팀이 둘 이상인 묶음마다 아래를 남깁니다.
 
 ```ts
@@ -1081,7 +1081,7 @@ export interface TieTrace {
 
 ### 6.3 동점 처리와 결정
 
-끝까지 같은 등수가 남은 팀은 같은 등수로 표시합니다. 결정은 **상의 경계에 걸린 동점**에만 필요합니다 **[D31]**. 무작위(추첨)는 없습니다.
+끝까지 같은 등수가 남은 팀은 같은 등수로 표시합니다. 결정은 상의 경계에 걸린 동점에만 필요합니다 **[D31]**. 무작위(추첨)는 없습니다.
 
 - `unresolved_tie: manual`(기본): 상 경계 동점은 `unresolved`에 올리고 그 상은 `pending_tie`, 결과는 공개할 수 없습니다(`publishable: false`). 운영진이 `results_plan`으로 `tie_order` 결정을 기록하면 풀립니다.
 - `unresolved_tie: share`: 경계의 동점 팀이 모두 그 상을 받고 `shared: true`, 상에는 `tie_expanded: true`가 붙습니다. 뒤 상의 수는 줄지 않습니다(다음 상은 다음 팀부터, v1과 같음) **[D32]**.
@@ -1140,7 +1140,7 @@ prizes:                                  # key 목록(병합 key: id). 순서 = 
 | `place` | 정수 ≥ 1 | 표시용. 배분은 `place`가 아니라 목록 순서로 합니다. 같은 사다리의 상이 목록 순서로 `place`가 줄어들면 V19 경고 |
 | `count` | 정수 ≥ 1 | |
 | `method` | | `rank`: pool의 최종 점수 순위. `vote`: `vote:<pool>`의 득표 순위. `manual`: 결정의 `manual_award`. `formula`: 이 상의 식으로 매긴 `formula:ladder:<사다리 id>` 또는 `formula:prize:<상 id>` 순위(6.1) |
-| `amount` | `number \| null` | **수상 팀 하나당** 표시용 금액입니다 **[D114]**. `{ place: 2, teams: 2, amount: 300000 }`이면 두 팀이 각각 300,000입니다(한국 공모전 공고의 "우수상 2팀, 각 30만 원"과 같은 뜻). 공개 결과(6.10)는 상마다 이 값 하나와 수상 팀 목록을 싣고 사이트는 수상 팀마다 이 금액을 보여 줍니다. share 동점으로 수상 팀이 늘면(`tie_expanded`) 늘어난 팀도 같은 금액으로 보입니다. 상금 합계(결정 반영의 예산 대조, SPEC DEC-4)는 `Σ amount × count`(계획 기준)로 계산하고 결과 미리보기는 실제 수상 팀 수로 다시 셉니다 |
+| `amount` | `number \| null` | 수상 팀 하나당 표시용 금액입니다 **[D114]**. `{ place: 2, teams: 2, amount: 300000 }`이면 두 팀이 각각 300,000입니다(한국 공모전 공고의 "우수상 2팀, 각 30만 원"과 같은 뜻). 공개 결과(6.10)는 상마다 이 값 하나와 수상 팀 목록을 싣고 사이트는 수상 팀마다 이 금액을 보여 줍니다. share 동점으로 수상 팀이 늘면(`tie_expanded`) 늘어난 팀도 같은 금액으로 보입니다. 상금 합계(결정 반영의 예산 대조, SPEC DEC-4)는 `Σ amount × count`(계획 기준)로 계산하고 결과 미리보기는 실제 수상 팀 수로 다시 셉니다 |
 | `formula` | `Formula \| null` | 변수는 최종 식과 같음(3장) |
 | `ladder` | `string \| null`(정규형은 기본값을 채움) | **사다리**: 같은 사다리의 상끼리 앞 상을 받은 팀을 뒤 상에서 건너뜁니다(1등과 2등이 같은 팀이 되지 않게, 6.6 4단계) **[D79]**. 기본값은 `method`가 rank·vote이고 scope가 `overall`·`{track}`·`{track, division}`이며 `opt_in`이 거짓이고 `eligible`이 없으면 `"<method>:<pool>"`, 그 밖(manual, formula, sponsor·special, opt_in, eligible)은 `null`(사다리 없음)입니다. 직접 적으면 그 id로 묶습니다(스폰서 한 곳의 1등·2등 등). 한 사다리의 상은 method, pool, opt_in, eligible, formula가 같아야 하고 manual 상은 사다리를 쓸 수 없습니다(V19) |
 | `opt_in` | | opt_in 사다리는 사다리 단위로 지원합니다. 사다리의 상 하나에 지원한 팀은 그 사다리의 모든 상에 지원한 것으로 봅니다 |
@@ -1194,7 +1194,7 @@ export function allocatePrizes(config: NormalizedConfig, ctx: PrizeContext): Pri
 상 목록 순서로 하나씩 채웁니다. `held[team]`은 지금까지 받은 상 id 목록이고 `U`는 수상 결과가 아직 정해지지 않은 팀의 집합입니다(처음에는 비어 있음).
 
 1. **꺼짐과 비움**: `requires_addon`(또는 `vote`의 `popular_vote`)이 꺼져 있으면 `disabled`(V19가 막으므로 방어용). 이 상에 `vacate` 결정이 있으면(allow_vacant일 때만 유효) 바로 `vacant`이고 팀을 소비하지 않으므로 다음 상이 위에서부터 채웁니다.
-2. **앞 상의 보류** **[D80]**: 앞선 상 중 보류(`pending_tie`, `pending_upstream`, `pending_manual`, `pending_votes`)인 상 `P`가 있고, (a) 이 상이 `P`와 같은 사다리이거나, (b) 이 상의 후보(3단계의 거르기 전 후보)가 `U`와 겹치면서 동시에 `max_per_team`이 null이 아니거나 이 상이 `P`와 같은 `exclusive` 묶음에 있으면, 이 상은 `pending_upstream`, `awards: []`, `blocked_by` = 그런 `P` 중 첫 번째입니다. 이 상의 후보를 `U`에 더하고 다음 상으로 갑니다. manual 상은 이 단계를 건너뜁니다. 결정이 기록되면 처음부터 다시 배분하므로, 미리보기는 결정 뒤에 바뀔 수상을 확정된 것처럼 보이지 않습니다. 영향이 없는 상(다른 사다리이고 상한·배타가 걸리지 않음)은 그대로 배분합니다.
+2. **앞 상의 보류** **[D80]**: 앞선 상 중 보류(`pending_tie`, `pending_upstream`, `pending_manual`, `pending_votes`)인 상 `P`가 있고 (a) 이 상이 `P`와 같은 사다리이거나, (b) 이 상의 후보(3단계의 거르기 전 후보)가 `U`와 겹치면서 동시에 `max_per_team`이 null이 아니거나 이 상이 `P`와 같은 `exclusive` 묶음에 있으면, 이 상은 `pending_upstream`, `awards: []`, `blocked_by` = 그런 `P` 중 첫 번째입니다. 이 상의 후보를 `U`에 더하고 다음 상으로 갑니다. manual 상은 이 단계를 건너뜁니다. 결정이 기록되면 처음부터 다시 배분하므로, 미리보기는 결정 뒤에 바뀔 수상을 확정된 것처럼 보이지 않습니다. 영향이 없는 상(다른 사다리이고 상한·배타가 걸리지 않음)은 그대로 배분합니다.
 3. **후보 순서**:
    - `rank`: `ctx.rankings[pool]`의 순서(6.1, 채점된 pool 팀). 미채점 팀은 id 순서로 `skipped`의 맨 앞에 `UNSCORED`.
    - `formula`: 채점된 pool 팀마다 이 상의 식을 `ctx.vars`로 계산해 덮어쓰기 전 `final.precision`으로 `roundHalfAway`한 값으로 `rankEntries(키, …)`(tie_break 없음). 키는 사다리가 있으면 `formula:ladder:<사다리 id>`, 없으면 `formula:prize:<상 id>`입니다(6.1). 같은 키의 순위가 이미 있으면(같은 사다리의 앞 상) 그 순위를 씁니다. 한 사다리의 상은 식이 같으므로(V19) 이렇게 다시 써도 같은 식의 순위입니다. 미채점 팀은 `UNSCORED`로 건너뜁니다.
@@ -1206,7 +1206,7 @@ export function allocatePrizes(config: NormalizedConfig, ctx: PrizeContext): Pri
    - `unresolved_tie: share`면 `B` 전부 수상(`shared: true`, `tie_expanded: true`).
    - `manual`이면 `unresolved`에 `{ pool, prize, place, rank, teams, eligible: B, slots: need − 받은 수 }`를 올리고 `pending_tie`로 이 상을 멈추며(막음) `B`를 `U`에 더합니다. `teams`는 그 pool에서 같은 등수인 묶음 전체(걸러진 팀과 건너뛴 팀 포함, id 순서)이고 `eligible`은 그중 거르기와 건너뛰기를 통과한 팀입니다. `tie_order` 결정은 이 `teams`를 모두 적어야 합니다(6.2 4단계가 등수 묶음 전체와 비교하기 때문). 미리보기에서 누가 걸렸는지 보이도록 `awards`에는 경계 앞까지만 넣습니다. 경계 앞의 수상 팀에는 9단계(`held` 갱신)를 그대로 적용합니다. 이 팀들은 결정과 관계없이 이 상을 받으므로, 뒤 상의 `max_per_team`·`exclusive` 판정에 들어가야 미리보기가 상한을 넘겨 배분하지 않습니다 **[D80]**.
 6. 후보가 다 떨어지면 멈춥니다.
-7. **manual 상** **[D81]**: `manual_award` 결정이 없으면 `pending_manual`(막음)이고 pool 구성원(6.1)을 `U`에 더합니다. 결정이 있으면 검사합니다. `teams`가 `count` 이하이고, 모든 팀이 이 상의 pool에 있고, 상태가 GATE_FAILED·EXCLUDED가 아니고 exclude(prizes)도 아니며, `opt_in`이면 지원했고, `eligible`이 있으면 만족해야 합니다(빈 목록·중복은 6.3의 `E_INPUT`). 하나라도 어기면 결정 전체가 stale이고 상은 `pending_manual`입니다. 통과하면 그 팀들이 결정에 적힌 순서로 수상합니다(`place`는 상의 `place`). 수상이 `max_per_team`이나 `exclusive`를 어기면 적용하고 MANUAL_POLICY_CONFLICT 경고만 냅니다 **[D36]**. 미채점 팀도 받을 수 있습니다.
+7. **manual 상** **[D81]**: `manual_award` 결정이 없으면 `pending_manual`(막음)이고 pool 구성원(6.1)을 `U`에 더합니다. 결정이 있으면 검사합니다. `teams`가 `count` 이하이고 모든 팀이 이 상의 pool에 있어야 합니다. 그 팀들은 상태가 GATE_FAILED·EXCLUDED가 아니고 exclude(prizes)도 아니어야 하며 `opt_in`이면 지원했고 `eligible`이 있으면 만족해야 합니다(빈 목록·중복은 6.3의 `E_INPUT`). 하나라도 어기면 결정 전체가 stale이고 상은 `pending_manual`입니다. 통과하면 그 팀들이 결정에 적힌 순서로 수상합니다(`place`는 상의 `place`). 수상이 `max_per_team`이나 `exclusive`를 어기면 적용하고 MANUAL_POLICY_CONFLICT 경고만 냅니다 **[D36]**. 미채점 팀도 받을 수 있습니다.
 8. **결과 상태**: 받은 수가 0이면 `vacant`, `count`보다 적으면 `partial`, 아니면 `awarded`. `allow_vacant: false`인데 `vacant`·`partial`이면 PRIZE_UNFILLED(막음), `allow_vacant`면 PRIZE_VACANT info.
 9. 수상 팀의 `held`에 이 상을 더합니다.
 
