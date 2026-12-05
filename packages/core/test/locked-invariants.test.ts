@@ -1,7 +1,8 @@
 // Locked invariants (SPEC 15.1, 16): each test tries to break one rule the way a careless or hostile config,
-// formula or data row would, and expects it to be refused. The rules whose code lives in the backend, the site
-// or the judging flow arrive with M3 and M4 and stay as todo here until then. The MCP side is in
-// packages/mcp/test/locked-invariants.test.ts. Every address and value below is fake.
+// formula or data row would, and expects it to be refused. The backend rules that came with M3 (applications) are
+// tried in packages/backend/test/invariants.test.mjs; those of submissions, judging and results arrive with M4
+// (votes with M5) and stay as todo here until then. The MCP side is in packages/mcp/test/locked-invariants.test.ts.
+// Every address and value below is fake.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -204,8 +205,9 @@ describe("부문 판정 이유에 남의 값이 없다", () => {
   });
 });
 
-describe("백엔드·사이트·심사 흐름의 규칙(M3·M4)", () => {
-  it.todo("마감 1초 뒤 제출을 서버가 거절한다(M3·M4)");
+describe("제출·심사·결과 흐름의 규칙(M4·M5)", () => {
+  // "마감 1초 뒤 신청을 서버가 거절한다": packages/backend/test/invariants.test.mjs (M3). 제출은 제출이 생기는 M4에 더합니다.
+  it.todo("마감 1초 뒤 제출을 서버가 거절한다(M4)");
   // 신청 조회는 packages/backend/test/invariants.test.mjs(M3)가 확인합니다. 팀 조회는 팀 화면이 생기는 M4에 그 시험에 더합니다.
   it.todo("명단 밖 계정과 남의 팀 조회에 아무것도 담기지 않는다(팀 조회, M4)");
   // "위조·만료된 Google 토큰을 거절한다": packages/backend/test/invariants.test.mjs (M3).
