@@ -3,7 +3,7 @@
 # for documentation-only changes too. The brand scan (18.3) and the runtime lint (LEAN-7) run first: they
 # take well under a second, and in CI alone they only failed after the push had reached main. Turned on by `npm install` (scripts/install-hooks.mjs).
 if ! command -v npm >/dev/null 2>&1; then
-  echo "pre-push: Node.js(npm 포함)가 PATH에 없어 push 전 검사를 하지 못했습니다. 개발에는 22.22.2 이상(24는 24.15 이상)이 필요합니다." >&2
+  echo "pre-push: Node.js(npm 포함)가 PATH에 없어 push 전 검사를 하지 못했습니다. 개발에는 Node.js 22.22.2 이상(22.x), 24.15 이상(24.x) 또는 26 이상이 필요합니다." >&2
   exit 1
 fi
 # The development minimum (root package.json engines): jsdom in the site tests needs it. The published
