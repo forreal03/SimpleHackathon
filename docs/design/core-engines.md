@@ -1873,11 +1873,11 @@ privacy:
   share_contact_on_team_accept: false       # PRIV-6
 ```
 
-**글꼴** **[D105]**: `site.theme.font`는 `web`(기본, 기본 테마의 웹 글꼴 Gothic A1을 Google Fonts에서 불러오고 실패하면 시스템 글꼴) 또는 `system`(웹 글꼴을 불러오지 않고 시스템 글꼴만)입니다(SPEC 11.5, SITE-11, 19.4 Q2의 소유자 결정). 무엇을 불러오는지 이름에서 보이도록 값 이름을 `default`가 아니라 `web`으로 두었습니다. 정규형과 `event.json`의 `site.theme`에 늘 들어가고(11.1, 11.3), 사이트가 이 값으로 글꼴 요청을 넣거나 뺍니다. SPEC 11.5·SITE-11은 조직이 설정할 수 있는 테마 값을 강조색, 로고, 대표 이미지, 섹션 순서·표시, 글꼴 다섯 가지로 정합니다. 섹션 순서·표시는 `site.sections`(위)에 두므로, core의 `site.theme`은 나머지 넷(`accent`, `logo`, `hero`, `font`)만 받습니다. SPEC 4.2의 개발자 모드 "테마 토큰"은 core 설정 키로 두지 않습니다(15.2).
+**글꼴** **[D105]**: `site.theme.font`는 `web`(기본, 기본 테마의 웹 글꼴 Gothic A1을 Google Fonts에서 불러오고 실패하면 시스템 글꼴) 또는 `system`(웹 글꼴을 불러오지 않고 시스템 글꼴만)입니다(SPEC 11.5, SITE-11, 19.4 Q2의 소유자 결정). 무엇을 불러오는지 이름에서 보이도록 값 이름을 `default`가 아니라 `web`으로 두었습니다. 정규형과 `event.json`의 `site.theme`에 늘 들어가고(11.1, 11.3) 사이트가 이 값으로 글꼴 요청을 넣거나 뺍니다. SPEC 11.5·SITE-11은 조직이 설정할 수 있는 테마 값을 강조색, 로고, 대표 이미지, 섹션 순서·표시, 글꼴 다섯 가지로 정합니다. 섹션 순서·표시는 `site.sections`(위)에 두므로, core의 `site.theme`은 나머지 넷(`accent`, `logo`, `hero`, `font`)만 받습니다. SPEC 4.2의 개발자 모드 "테마 토큰"은 core 설정 키로 두지 않습니다(15.2).
 
 **트랙 순서** **[D118]**: 사이트와 상 배분(6.7)은 트랙을 `order` 오름차순으로 보여 주고 처리합니다. `order`가 같으면 id 순서를 따르고 `order`가 없는 트랙은 그 뒤에 id 순서로 옵니다. 4.2의 1차 형식 변환처럼 결정적이기만 하면 되는 곳은 id 순서를 씁니다. `aliases`는 문자열 목록인지만 검사합니다.
 
-**링크와 이미지 값** **[D89]**: 사이트가 `href`·`src`로 그대로 쓰는 칸은 스키마가 scheme까지 확인합니다(SCHEMA). 회의록 같은 외부 문서에서 뽑은 결정으로 사이트 문구와 링크(`site.links` 등, SPEC 10.4)를 바꿀 수 있으므로, 외부 문서가 공개 사이트에 스크립트 링크를 심는 경로를 막으려는 것입니다(SPEC 10.5, 15.1).
+**링크와 이미지 값** **[D89]**: 사이트가 `href`·`src`로 그대로 쓰는 칸은 스키마가 scheme까지 확인합니다(SCHEMA). 회의록 같은 외부 문서에서 뽑은 결정으로 사이트 문구와 링크(`site.links` 등, SPEC 10.4)를 바꿀 수 있으므로 이 검사로 외부 문서가 공개 사이트에 스크립트 링크를 심는 경로를 막습니다(SPEC 10.5, 15.1).
 
 - 링크 칸(`site.links[].url`, `site.sponsors[].url`, `site.policy_links.*`, `org.url`): 7.8의 `url` 프리셋(소문자 `https://` 또는 `http://`, 호스트 규칙, 공백·제어 문자 없음)을 통과해야 합니다.
 - 이미지 칸의 목록은 `IMAGE_KEYS` 표 하나이고 이 scheme 규칙, 8.4의 `assets` 기록, V22가 모두 이 표를 씁니다. 사이트(M3)가 이미지 칸(예: 공유 미리보기 이미지)을 더하면 이 표에 더합니다 **[D103]**.
@@ -1946,7 +1946,7 @@ export function loadPresetLayer(ref: string): { layer: RawLayer | null; diagnost
         // "preset:<이름>@<n>" → 키트 preset 층. 없는 이름·버전, planned preset은 layer null과 V13
 ```
 
-순서: ① 층 읽기(V13, YAML, 머리 스키마, 0.1.0 형식 확인). 이때 층마다 `ref`와 `extends`를 채웁니다 ② 층을 차례로 병합합니다. 각 층은 병합 직전에 8.6 ①로 정규화하고(그때까지 병합한 결과를 참고), 정규화한 층에서 이미지 칸(`IMAGE_KEYS`, 8.3)의 값과 그 층의 파일을 `assets`에 기록한 뒤 병합합니다(MERGE). 정규화한 뒤에 기록하므로 옛 이름(`site.logo`)으로 적은 로컬 로고도 V22와 `export --dev`의 복사에 들어가고 "마지막으로 쓴 층"도 옛 이름과 새 이름을 섞어 쓴 층들 사이에서 바르게 정해집니다 ③ 병합 뒤 정규화(8.6 ②) ④ `parseResolved`(SCHEMA, 기본값) ⑤ 결과. 진단의 `source.line`은 경로를 층의 YAML 문서에서 찾아(뒤 층부터) 알 수 있을 때만 채웁니다. 비개발자 모드의 MCP는 `loadPresetLayer`로 preset 층을 얻어 메모리 층과 함께 `resolveLayers`에 넘깁니다.
+순서: ① 층 읽기(V13, YAML, 머리 스키마, 0.1.0 형식 확인). 이때 층마다 `ref`와 `extends`를 채웁니다 ② 층을 차례로 병합합니다. 각 층은 병합 직전에 8.6 ①로 정규화하고(그때까지 병합한 결과를 참고) 정규화한 층에서 이미지 칸(`IMAGE_KEYS`, 8.3)의 값과 그 층의 파일을 `assets`에 기록한 뒤 병합합니다(MERGE). 정규화한 뒤에 기록하므로 옛 이름(`site.logo`)으로 적은 로컬 로고도 V22와 `export --dev`의 복사에 들어가고 "마지막으로 쓴 층"도 옛 이름과 새 이름을 섞어 쓴 층들 사이에서 바르게 정해집니다 ③ 병합 뒤 정규화(8.6 ②) ④ `parseResolved`(SCHEMA, 기본값) ⑤ 결과. 진단의 `source.line`은 경로를 층의 YAML 문서에서 찾아(뒤 층부터) 알 수 있을 때만 채웁니다. 비개발자 모드의 MCP는 `loadPresetLayer`로 preset 층을 얻어 메모리 층과 함께 `resolveLayers`에 넘깁니다.
 
 ### 8.5 병합 규칙과 key 목록
 
@@ -1976,7 +1976,7 @@ export function loadPresetLayer(ref: string): { layer: RawLayer | null; diagnost
 
 ### 8.6 정규화
 
-정규화는 두 번 합니다. 이름만 바뀐 키는 **층마다(병합 전)**, 다른 키와 엮인 변환은 **병합 뒤 한 번** 합니다. 옛 이름과 새 이름을 다른 층에 적어도 병합이 같은 키로 합치고 아래 층(event)의 `null` 지우기가 위 층(profile)에 옛 이름으로 적은 값에도 걸리게 하려고 이렇게 나눕니다(SPEC 5.6 "profile은 그대로 두고 event만 새로 쓰면 됩니다").
+정규화는 두 번 합니다. 이름만 바뀐 키는 층마다(병합 전), 다른 키와 엮인 변환은 병합 뒤 한 번 합니다. 옛 이름과 새 이름을 다른 층에 적어도 병합이 같은 키로 합치고 아래 층(event)의 `null` 지우기가 위 층(profile)에 옛 이름으로 적은 값에도 걸리게 하려고 이렇게 나눕니다(SPEC 5.6 "profile은 그대로 두고 event만 새로 쓰면 됩니다").
 
 **① 층마다** — `normalizeLayer(data, base, file)`: deprecated alias **[D54]**(DEPRECATED 경고)와 축약형 최종 키(4.2)를 그 층 안에서 옮기고 옛 키는 지웁니다. 1차 구현은 배포된 적이 없어(14장) REL-3의 "배포된 키를 없앨 때 한 minor 버전 경고"가 걸리지 않습니다. 다만 저장소의 예제와 문서가 이 이름을 썼으므로 0.3.x 동안 별명으로 받고 그다음 minor 버전에서 지울 수 있습니다. 질문 key와 그 key를 가리키는 문자열(조건의 `field`, `pick.by`, `show_if`의 field, `privacy.items`)은 이 단계에서 NFC로 바꿉니다 **[D102]**. 같은 "학번"도 파일 이름 등에서 복사한 글자(NFD)와 키보드로 친 글자(NFC)가 다른 key가 되기 때문입니다. runtime은 `_config`·`event.json`에 실린 key를 그대로 쓰므로 정규화하지 않습니다. 같은 층에 옛 키와 새 키가 함께 있을 때만 SCHEMA 오류("{옛 경로}와 {새 경로} 중 하나만 적어 주세요")입니다. 배열 안과 key 목록의 `add`·`update` 항목 안까지 보고 `update` 항목에 `type`이 없으면 `base`(그때까지 병합한 결과)에서 같은 key의 type을 찾습니다. 별명은 층의 파일과 함께 기록합니다(진단 경로).
 
@@ -2006,7 +2006,7 @@ export function loadPresetLayer(ref: string): { layer: RawLayer | null; diagnost
 
 ### 8.7 locked key
 
-아래 층(위 층을 extends하는 층)이 다른 값으로 바꿀 수 없습니다. 같은 값을 다시 쓰는 것은 괜찮고 `null`(지우기)은 바꾸려는 것으로 봅니다. V12는 `ctx.layers`(없으면 `files`를 다시 읽은 것)를 층마다 보고, 파일 없이 만든 설정도 걸리도록 병합된 값을 한 번 더 봅니다. 한 키는 한 번만 보고합니다(v1과 같음).
+아래 층(위 층을 extends하는 층)이 다른 값으로 바꿀 수 없습니다. 같은 값을 다시 쓰는 것은 괜찮고 `null`(지우기)은 바꾸려는 것으로 봅니다. V12는 `ctx.layers`(없으면 `files`를 다시 읽은 것)를 층마다 보고 파일 없이 만든 설정도 걸리도록 병합된 값을 한 번 더 봅니다. 한 키는 한 번만 보고합니다(v1과 같음).
 
 | 경로 | 값 | 이유(V12 메시지) |
 | --- | --- | --- |
