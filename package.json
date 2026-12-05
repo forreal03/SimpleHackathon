@@ -16,7 +16,8 @@
     "smoke": "npm run smoke --workspaces --if-present",
     "smoke:e2e": "npm run smoke:e2e --workspace packages/mcp",
     "prepare": "node scripts/install-hooks.mjs",
-    "release:check": "node scripts/release-check.mjs"
+    "release:check": "node scripts/release-check.mjs",
+    "rehearsal:google": "npm run build && node scripts/rehearsal-google.mjs"
   },
   "repository": {
     "type": "git",
