@@ -2356,7 +2356,7 @@ export interface CheckedFile { config: ResolvedConfig | null; files: SourceFile[
 
 **V22: 사이트 이미지** **[D58]**. 값의 형식(scheme)은 8.3의 이미지 칸 규칙(SCHEMA)이 먼저 봅니다. `ctx.assets`의 값마다(키는 `IMAGE_KEYS`: `site.theme.logo`, `site.theme.hero`, `org.logo`, `site.sponsors[i].logo`):
 
-- `https://`로 시작하면 크기를 재지 않고 경고(code `REMOTE_IMAGE`)를 냅니다: "{경로}의 원격 이미지는 크기를 확인하지 못했습니다. 첫 화면이 느려지지 않게 300 KB 이하인지 확인해 주세요." fix: "이미지를 사이트 저장소에 올려 상대 경로로 쓰면 check가 크기를 잽니다." core가 네트워크를 쓰지 않기 때문이고(0.1 #2), SPEC V22가 이미지마다 크기 한도를 걸므로 조용히 건너뛰지 않습니다. 게시할 때 원격 이미지의 크기를 재서 막는 일은 사이트를 게시하는 MCP(M3)가 할 수 있습니다(15.2) **[D103]**. `data:`는 base64를 디코딩한 크기로 아래 한도를 적용합니다. 그 밖은 로컬 경로로 보고 그 값을 쓴 층 파일의 폴더 기준으로 풉니다(`file`이 없으면 건너뜀).
+- `https://`로 시작하면 크기를 재지 않고 경고(code `REMOTE_IMAGE`)를 냅니다: "{경로}의 원격 이미지는 크기를 확인하지 못했습니다. 첫 화면이 느려지지 않게 300 KB 이하인지 확인해 주세요." fix: "이미지를 사이트 저장소에 올려 상대 경로로 쓰면 check가 크기를 잽니다." core가 네트워크를 쓰지 않기 때문이고(0.1 #2) SPEC V22가 이미지마다 크기 한도를 걸므로 조용히 건너뛰지 않습니다. 게시할 때 원격 이미지의 크기를 재서 막는 일은 사이트를 게시하는 MCP(M3)가 할 수 있습니다(15.2) **[D103]**. `data:`는 base64를 디코딩한 크기로 아래 한도를 적용합니다. 그 밖은 로컬 경로로 보고 그 값을 쓴 층 파일의 폴더 기준으로 풉니다(`file`이 없으면 건너뜀).
 - 확장자가 `.png .jpg .jpeg .webp .gif .svg .avif`가 아니면 오류 "이미지 파일이 아닙니다: {경로}" fix "png, jpg, webp, gif, svg, avif 파일을 쓰세요."
 - 파일이 없으면 오류 "이미지 파일을 찾을 수 없습니다: {경로}" fix "경로는 그 값을 적은 설정 파일의 폴더 기준입니다."
 - 크기 > 1,000,000 B면 오류 "이미지가 1 MB를 넘습니다({n} KB). 첫 화면이 느려집니다." fix "300 KB 이하로 줄여 주세요.", > 300,000 B면 경고 "300 KB 이하를 권합니다". 단위는 10진입니다(1 MB = 1,000,000 B, 1 KB = 1,000 B). SPEC V22·11.5의 "MB·KB"를 엄격한 쪽(2진 단위보다 1 MB 한도는 약 4.6%, 300 KB 한도는 약 2.3% 작음)으로 읽고 사이트 첫 화면 예산(SPEC 11.6)도 바이트로 잽니다 **[D103]**.
@@ -2377,7 +2377,7 @@ export interface CheckedFile { config: ResolvedConfig | null; files: SourceFile[
 
 **잠금 범위** **[D101]**: 지문은 SPEC 7.2·15.1·V20이 적은 것(루브릭, 가중치, 척도, 식)보다 넓게, 그 단계의 점수와 순위를 계산하는 규칙을 모두 담습니다. 집계 방식, 정규화, 게이트 규칙, 완료 조건, 진출 규칙, 가산점, 최종 식, 동점 규칙, 자릿수, 순위 묶음, 끝까지 남은 동점의 처리, 식형 상의 식, 식이 읽는 `popular`의 정의입니다. 채점이 시작된 뒤 이것을 바꾸면 루브릭을 바꾼 것처럼 결과가 달라지므로 SPEC V20의 이유("심사 중에 기준이 바뀌면 공정하지 않습니다")가 그대로 걸립니다. 예를 들어 서면 예선 점수를 본 뒤 `mean`을 `trimmed_mean`으로 바꾸면 10위와 11위가 뒤바뀔 수 있고 운영진이 특정 팀에 유리한 방식을 고른 것처럼 보일 수 있습니다. `rank_groups`는 득표 통계의 범위(3.4)를, popular_vote의 `normalize`·`full_at_multiple`은 `popular` 값을 바꾸므로 넣습니다. 이름, 설명, anchors 문구, `judges_per_project`, `assignment`, 식형 상의 식 밖의 상 칸(scope, count, place, ladder, opt_in, eligible, amount)과 `prize_policy`는 점수가 아니라 배정과 시상의 규칙이라 넣지 않습니다. 바꾸려면 judging_plan으로 잠금을 풉니다(사유와 `scores`). judging_plan은 원점수가 그대로 쓰이는 변경(집계, 정규화, 진출, 가산점, 식, 동점 규칙, 자릿수, 순위 묶음, 동점 처리)에는 `keep`을, 기준·척도·가중치 변경에는 `rescore`를 권합니다. `fp1`은 아직 배포 전이라(14장) 칸을 더해도 버전을 올리지 않습니다.
 
-빌드가 단계마다 이 값을 미리 계산해 `_config.stage_fingerprints`(11.2)에 넣고 백엔드는 단계가 열릴 때 그 revision의 값과 revision을 잠금 기록에 복사합니다(Apps Script에서 해시를 다시 계산하지 않음). V20은 기록의 지문 버전(`fp1`)이 지금 알고리즘과 같으면 문자열로 비교합니다. 다르면 `ctx.locks.stages[s].config`(그 revision의 정규형)가 있을 때 지금 알고리즘으로 두 지문을 다시 만들어 비교하고, 없으면 FINGERPRINT_VERSION 경고를 냅니다(막지 않음). 키트를 업그레이드해도 열린 단계의 모든 계획이 막히지 않게 하려는 것입니다.
+빌드가 단계마다 이 값을 미리 계산해 `_config.stage_fingerprints`(11.2)에 넣고 백엔드는 단계가 열릴 때 그 revision의 값과 revision을 잠금 기록에 복사합니다(Apps Script에서 해시를 다시 계산하지 않음). V20은 기록의 지문 버전(`fp1`)이 지금 알고리즘과 같으면 문자열로 비교합니다. 다르면 `ctx.locks.stages[s].config`(그 revision의 정규형)가 있을 때 지금 알고리즘으로 두 지문을 다시 만들어 비교하고 없으면 FINGERPRINT_VERSION 경고를 냅니다(막지 않음). 그래야 키트를 업그레이드해도 열린 단계의 모든 계획이 막히지 않습니다.
 
 ---
 
