@@ -629,7 +629,7 @@ export function variableSet(config: NormalizedConfig | ShapeConfig, at: Variable
 
 이름 순서: `judge`, `judges`, `max_total`, (`bonus`), `crit.*`(루브릭 전위 순회, 부모가 먼저), `critmax.*`(같은 순서), 앞선 단계마다 단계 순서대로 `<s>.judge`, `<s>.judges`, `<s>.max_total`, (`<s>.bonus`), `<s>.crit.*`, `<s>.critmax.*`, 마지막으로 인기투표 변수 여섯 개(`votes`, `total_votes`, `avg_votes`, `max_votes`, `team_count`, `popular`).
 
-각 단계의 루브릭은 그 장소에 맞는 단계 덮어쓰기를 `stageSettings`(4.12)로 적용한 **실효 루브릭**입니다. `unavailable`에는 다음을 넣습니다: 인기투표 변수 여섯 개(add-on이 꺼졌거나 `use: separate_prize`면 F_ADDON_OFF), `peer`(F_ADDON_PLANNED, `peer_vote`), `bonus`(가산점이 없으면 F_UNAVAILABLE), 가산점이 없는 앞 단계의 `<s>.bonus`(F_UNAVAILABLE, 이유는 2.8의 "이 단계에는 가산점이 없습니다."), 최종 단계와 그 뒤 단계(최종 단계가 마지막이므로 최종 단계 자신)의 `<s>.*` 이름(F_STAGE_ORDER), 게이트 key의 `crit.<key>`, `critmax.<key>`(F_UNAVAILABLE). `unavailable_prefixes`에는 `ai.`(F_ADDON_PLANNED, `ai_score_input`)를 넣습니다.
+각 단계의 루브릭은 그 장소에 맞는 단계 덮어쓰기를 `stageSettings`(4.12)로 적용한 **실효 루브릭**입니다. `unavailable`에는 인기투표 변수 여섯 개(add-on이 꺼졌거나 `use: separate_prize`면 F_ADDON_OFF), `peer`(F_ADDON_PLANNED, `peer_vote`), `bonus`(가산점이 없으면 F_UNAVAILABLE), 가산점이 없는 앞 단계의 `<s>.bonus`(F_UNAVAILABLE, 이유는 2.8의 "이 단계에는 가산점이 없습니다."), 최종 단계와 그 뒤 단계(최종 단계가 마지막이므로 최종 단계 자신)의 `<s>.*` 이름(F_STAGE_ORDER), 게이트 key의 `crit.<key>`, `critmax.<key>`(F_UNAVAILABLE)를 넣습니다. `unavailable_prefixes`에는 `ai.`(F_ADDON_PLANNED, `ai_score_input`)를 넣습니다.
 
 빌드와 check는 수식 칸에 원문만 담은 정규형(`normalizeShape`, 11.1)을 먼저 만들고 그것으로 `variableSet`을 구해 수식을 컴파일합니다(11.1, 10.1).
 
@@ -645,7 +645,7 @@ export function variableSet(config: NormalizedConfig | ShapeConfig, at: Variable
 
 ### 3.4 순위 묶음별 득표 통계
 
-인기투표 변수는 팀의 **순위 묶음**(최종 단계의 `rank_groups` 값, 6.1) 안에서 계산합니다.
+인기투표 변수는 팀의 순위 묶음(최종 단계의 `rank_groups` 값, 6.1) 안에서 계산합니다.
 
 ```
 G = 같은 순위 묶음에 있는 최종 단계 참가 팀(게이트 탈락·미채점 팀 포함, exclude(all) 팀과 순위 묶음이 없는 팀 제외), id 순서
@@ -658,7 +658,7 @@ popular     = share_of_max: max_votes > 0 ? 100 × votes / max_votes : 0
               capped_sqrt:  m = full_at_multiple; avg_votes > 0 ? 100 × sqrt(min(1, votes / (m × avg_votes))) : 0
 ```
 
-`popular`의 0 처리는 정의이므로 DIV0 경고를 내지 않습니다. `votes` 입력이 없는데(`null`) 식이 인기투표 변수를 쓰면 모든 값을 0으로 두고 결과를 막습니다(VOTES_MISSING, 6.8). 순위 묶음이 없는 팀(`rank_groups`에 division이 있는데 부문이 빠진 팀, 6.1)은 득표 변수가 모두 0입니다(`team_count`도 0). 혼자인 묶음의 통계(평균 득표 = 자기 득표)로 점수가 계산되지 않게 하려는 것입니다.
+`popular`의 0 처리는 정의이므로 DIV0 경고를 내지 않습니다. `votes` 입력이 없는데(`null`) 식이 인기투표 변수를 쓰면 모든 값을 0으로 두고 결과를 막습니다(VOTES_MISSING, 6.8). 순위 묶음이 없는 팀(`rank_groups`에 division이 있는데 부문이 빠진 팀, 6.1)은 득표 변수가 모두 0입니다(`team_count`도 0). 그래야 혼자인 묶음의 통계(평균 득표 = 자기 득표)로 점수가 계산되지 않습니다.
 
 ### 3.5 lint용 범위
 
@@ -844,7 +844,7 @@ export interface StageInput {
 2. **채점표**: `(team, judge)`마다(그 팀에 남은 행이 있는 심사위원, 심사위원 id 오름차순). 실효 루브릭은 `stageSettings(config.scoring, stage, 팀의 장소)`입니다.
    - 최신 `@abstain` 값이 1이면 기권입니다. 점수 집계와 게이트 표에서 모두 빼고 `abstained`를 셉니다(ABSTAINED info).
    - `complete` = 실효 루브릭의 모든 리프(점수·게이트)가 채워짐.
-   - **점수 집계 대상** **[D77]**: 기권이 아니고, `require_complete`면 `complete`인 심사위원, 아니면 점수 리프를 하나 이상 채운 심사위원입니다. 게이트 칸만 채운 심사위원은 점수 집계 대상이 아닙니다(빈 점수 리프가 min으로 평균을 끌어내리지 않게). 다만 실효 루브릭에 점수 리프가 없으면(게이트만 있는 서면 예선 등) `require_complete`와 관계없이 `complete`인 심사위원(모든 게이트를 채움)이 점수 집계 대상입니다. 이 규칙이 없으면 게이트만 있고 `require_complete: false`인 단계에서 집계 대상이 아무도 없어 게이트를 통과한 팀까지 모두 미채점(UNSCORED)이 되고 아무도 진출하지 못합니다.
+   - **점수 집계 대상** **[D77]**: 기권하지 않은 심사위원 가운데 `require_complete`면 `complete`인 심사위원, 아니면 점수 리프를 하나 이상 채운 심사위원입니다. 게이트 칸만 채운 심사위원은 점수 집계 대상이 아닙니다(빈 점수 리프가 min으로 평균을 끌어내리지 않게). 다만 실효 루브릭에 점수 리프가 없으면(게이트만 있는 서면 예선 등) `require_complete`와 관계없이 `complete`인 심사위원(모든 게이트를 채움)이 점수 집계 대상입니다. 이 규칙이 없으면 게이트만 있고 `require_complete: false`인 단계에서 집계 대상이 아무도 없어 게이트를 통과한 팀까지 모두 미채점(UNSCORED)이 되고 아무도 진출하지 못합니다.
    - 집계 대상의 빈 점수 리프는 `x = min`으로 계산합니다 **[D18]**(v1은 0).
    - 심사위원의 `total`(= judge_total)과 노드별 `points`를 4.1로 계산합니다.
    - **게이트 표**: 게이트 리프 `g`마다, 기권하지 않고 `g`를 채운 심사위원의 값입니다. 점수 집계 대상인지와 관계없습니다. 주제 부적합으로 보고 점수를 넣지 않은 심사위원의 0표도 셉니다.
@@ -863,7 +863,7 @@ export interface StageInput {
 | gate_rule | 한 게이트의 통과 조건 |
 | --- | --- |
 | `all` | `yes ≥ 1`이고 `no = 0` |
-| `majority` | `yes > no`. 짝수 인원의 동수(2:2)는 **탈락**이고 GATE_TIE 경고 **[D21]** |
+| `majority` | `yes > no`. 짝수 인원의 동수(2:2)는 탈락이고 GATE_TIE 경고 **[D21]** |
 | `any` | `yes ≥ 1` |
 
 - **아무도 보지 않은 팀**(점수 집계 대상이 없고 모든 게이트에 표가 없음)은 게이트를 판정하지 않습니다. `gate`는 `{ judged: false, passed: false, yes: 0, no: 0, criteria: […] }`이고 GATE_NO_VOTES를 내지 않으며 상태는 UNSCORED입니다 **[D76]**.
@@ -877,7 +877,7 @@ export interface StageInput {
 
 ### 4.6 정규화
 
-SPEC 7.2 7단계. 정규화 단위는 **(단계, 실효 루브릭)** 입니다 **[D20]**. 덮어쓰기로 루브릭이 다른 팀끼리는 섞지 않습니다.
+SPEC 7.2 7단계. 정규화 단위는 (단계, 실효 루브릭)입니다 **[D20]**. 덮어쓰기로 루브릭이 다른 팀끼리는 섞지 않습니다.
 
 ```
 단위 U의 모든 집계 대상 총점 목록 P_U: 팀 id, 심사위원 id 순서
@@ -911,13 +911,13 @@ popSd(xs)         = sqrt( Σ (x − mean)² / n )   (두 번 지나가는 계산
 
 ### 4.8 진출
 
-`advance`는 `top_n`(정수 ≥ 1), `top_percent`(0 < p ≤ 100, 소수 둘째 자리까지), `min_score`(숫자) 중 **정확히 하나**와 `per`(`track`, `division`의 부분 목록, 기본 `[track]`)입니다.
+`advance`는 `top_n`(정수 ≥ 1), `top_percent`(0 < p ≤ 100, 소수 둘째 자리까지), `min_score`(숫자) 중 정확히 하나와 `per`(`track`, `division`의 부분 목록, 기본 `[track]`)입니다.
 
 1. 후보: 참가 팀 중 게이트를 통과했고(`gate`가 null이거나 passed) 채점된(`unscored = false`) 팀입니다. `per`에 `division`이 있으면 부문이 빠진 팀(6.1)도 후보가 아닙니다. 후보가 아닌 팀은 진출하지 않고 `advance_reason`은 4.5의 우선순위로 정한 상태(`GATE_FAILED`, `UNSCORED`, `DIVISION_MISSING`)입니다.
 2. `per` 값으로 묶습니다(키 형식은 6.1의 pool 키와 같고 `[]`면 `*`).
 3. 묶음 안에서 `score`(4.4 8단계, 반올림 값) 내림차순으로 경쟁 등수(1, 2, 2, 4)를 매깁니다. 진출 비교에는 tie_break를 쓰지 않습니다.
 4. 규칙 **[D23]**:
-   - `top_n: N` → 등수 ≤ N이면 진출. 경계에서 동점이면 **모두 진출**합니다.
+   - `top_n: N` → 등수 ≤ N이면 진출. 경계에서 동점이면 모두 진출합니다.
    - `top_percent: p` → `N = max(1, ⌊round(p × 100) × n / 10000⌋)`(`n` = 묶음의 후보 수, 정수 계산) 뒤 `top_n`과 같습니다.
    - `min_score: m` → `score ≥ m`이면 진출.
    - 진출하지 못하면 `BELOW_CUTOFF`.
@@ -932,7 +932,7 @@ popSd(xs)         = sqrt( Σ (x − mean)² / n )   (두 번 지나가는 계산
 
 1. 실효 최종 설정 = `finalSettings(scoring, 팀의 장소)`(4.1).
 2. 변수(3.3)를 만들고 식이 있으면 `validateAst(ast, variableSet(…))` 뒤 `evaluate`. 경고는 팀의 결과 경고(DIV0 등, 식 칸 경로 `slot`과 AST 경로 `path` 포함)가 됩니다. 식이 없으면 `score_raw = judge + bonus`. 부문이 정해지지 않은 팀의 식이 검사를 통과하지 못하면 6.8의 FORMULA_UNAVAILABLE 규칙을 따릅니다.
-3. `score`와 `tie_break`는 그 팀 순위 묶음의 **비교 설정**(6.1)으로 만듭니다: `score = roundHalfAway(score_raw, P)`, `tie_break[i] = roundHalfAway(그 팀 변수로 계산한 식 i, P)`. 순위 묶음의 장소가 모두 같은 설정이면(보통의 경우) 비교 설정은 팀의 실효 precision·tie_break와 같습니다. 순위 묶음에 들지 않는 팀(부문이 빠진 팀)은 자기 장소의 실효 설정을 씁니다.
+3. `score`와 `tie_break`는 그 팀 순위 묶음의 비교 설정(6.1)으로 만듭니다: `score = roundHalfAway(score_raw, P)`, `tie_break[i] = roundHalfAway(그 팀 변수로 계산한 식 i, P)`. 순위 묶음의 장소가 모두 같은 설정이면(보통의 경우) 비교 설정은 팀의 실효 precision·tie_break와 같습니다. 순위 묶음에 들지 않는 팀(부문이 빠진 팀)은 자기 장소의 실효 설정을 씁니다.
 4. 상태는 4.5의 우선순위로 정합니다 **[D29]**. 최종 단계의 UNSCORED 팀은 공개를 막습니다(6.8의 `UNSCORED`, `modules.judge: false`면 빼고) **[D120]**. GATE_FAILED·UNSCORED·DIVISION_MISSING 팀도 점수는 계산해 보여 주지만 `rank: null`입니다. exclude(all) 팀은 단계 결과가 없으므로 `{ score_raw: 0, score: 0, tie_break: [], slot: null, votes: null, rank: null, excluded: "EXCLUDED" }`로만 싣습니다.
 5. 상: UNSCORED 팀은 vote·manual 상만, DIVISION_MISSING 팀은 `<track>`·`*` pool의 상만 후보이고 GATE_FAILED·EXCLUDED 팀은 어떤 상도 받지 않습니다(6.1).
 
