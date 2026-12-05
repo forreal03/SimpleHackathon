@@ -1134,6 +1134,15 @@ core 엔진은 2026-11-17에 `docs/design/core-engines.md`(v1) 기준으로 1차
 6. M 단계의 시험 참가자 토큰은 자동으로 받을 수 있습니다. 같은 웹 클라이언트로 `scope=openid email`, `access_type=offline` authorization code를 한 번 받으면 refresh token이 나오고("테스트 중"이어도 만료 표시가 없었습니다) 그 refresh token으로 받은 ID 토큰도 aud가 같아 백엔드에 그대로 보낼 수 있습니다. refresh token과 클라이언트 비밀은 시험 PC의 키체인에 둡니다(CONTRIBUTING).
 7. clasp 로그인은 기본 브라우저를 macOS `open`으로 엽니다. 시험 PC에서는 PATH 앞에 둔 대역 `open`이 주소를 받아 Orca 브라우저 프로필에서 열었습니다(CONTRIBUTING).
 
+**M3 M 단계 결과(2026-12-06).** 키트 시험 계정으로 `npm run rehearsal:google`(`scripts/rehearsal-google.mjs`)을 돌렸습니다. 스크립트는 빌드한 번들을 MCP SDK 클라이언트로 띄워 운영자의 클라이언트처럼 도구를 부르고 승인 창은 그대로 허락합니다. 기록은 이름, 주소, ID를 자리표시 값으로 바꿔 저장소 밖(`~/.simplehackathon-kit/logs/rehearsal-google.jsonl`)에 남깁니다.
+
+1. 상시 리허설 백엔드와 사이트(기본 모드): `backend_plan` upgrade가 push, 버전, 배포를 하고 health가 첫 요청부터 새 코드의 sha256을 돌려줬습니다(20초). 첫 반영본(revision 1)은 `_config`와 리허설 사이트의 `event.json`에 같은 revision으로 들어갔고 `doctor` section `drift`가 일치를 보였으며 Pages 반영은 26초였습니다. 키체인의 refresh token으로 받은 실제 ID 토큰으로 `me`, `apply`, 같은 nonce의 `update` 두 번(한 번만 반영), `cancel`, 다시 `apply`가 통과했습니다. `participants_plan` action `status`로 합격을 적은 뒤 `doctor`의 `backend`, `drift`, `roster`가 통과했습니다. 16단계가 통과했고 승인 창은 세 번 떴습니다. `org` section은 리허설 사이트가 개인 계정 저장소라 돌리지 않았습니다.
+2. 사이트의 "Google로 로그인" 버튼(브라우저 프로필): 키트 계정으로 계정 선택 팝업이 열리고 닫힌 뒤 `/me/`에 합격 상태와 답 다섯 개가 나왔습니다. 로그인 전 `/me/`에 "undefined"가 찍히는 문제를 이때 찾아 고쳤습니다.
+3. 새 백엔드(`--create`, `--connect`): `backend_plan` create가 시트, 프로젝트, push, 버전, 배포, health를 35초에 마쳤고 승인 전 판정은 익명 GET의 HTTP 403과 `doctor`의 `approval_needed`였습니다. 이 브라우저 프로필에서는 시트 메뉴의 "승인 필요" 대화상자에서 확인을 눌러도 동의 팝업이 열리지 않아 웹 앱 주소를 열어 승인했습니다(U4). 그 뒤 메뉴 "연결"이 코드를 냈고 마법사 페이지의 연결과 `doctor` section `backend`가 통과했습니다.
+4. Tier 0(`--template`, `--tier0`): `--template`이 키트 계정에 템플릿 시트를 만들고 이 빌드의 `dist/backend/` 네 파일을 넣은 뒤 `clasp pull`로 되읽어 같은지 확인했습니다. `/copy` 화면은 "첨부된 Apps Script 파일 및 기능도 복사됩니다"라고 알렸습니다. 사본 편집기의 배포 › 새 배포는 매니페스트 덕분에 웹 앱, 실행 계정 "나", 액세스 "모든 사용자"가 미리 골라져 있어 배포만 누르면 됐습니다. 이어서 "액세스 승인"과 동의 팝업(키트의 권한 세 개)을 지나 웹 앱 주소가 나왔고 사본의 메뉴 "연결"은 다시 승인을 묻지 않고 코드를 냈습니다. `--tier0`이 새 대회에서 마법사 페이지로 주소와 코드를 넣자 바인딩이 `tier0`으로 적혔고 `doctor` section `backend`가 sha256 일치와 서명 요청을 확인했습니다.
+
+시험으로 만든 시트는 시트 편집기의 파일 › 휴지통으로 이동으로 지웠습니다. 키트 시험 계정으로 `drive.google.com`을 열면 Google이 전화 인증을 요구해서 Drive 화면은 쓰지 않았습니다(CONTRIBUTING).
+
 ---
 
 ## 9. 온보딩과 비밀 값 (`.env`)
