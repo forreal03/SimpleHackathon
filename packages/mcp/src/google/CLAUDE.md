@@ -12,7 +12,7 @@ MCP의 Google 쪽입니다(SPEC 8장, 9.4, 14.4 PROV, M3 H·I). 예산 영역은
 - `deploy.ts`: tarball의 `dist/backend/`를 `dist/SHA256SUMS`와 맞춰 읽고 clasp 단계(프로젝트, push, 버전, 배포)를 합니다.
 - `doctor.ts`: `doctor` section `backend`입니다.
 - `tools.ts`: `backend_plan`, `backend_check`(`doctor` section `backend`), `participants_status`(`participants_plan` action `status`)를 등록합니다.
-- `roster.ts`: 대회 시트의 명단입니다(M3 K). 묶인 대회의 명단을 `roster_get`으로 읽어 `buildRoster`가 받는 표로 바꾸고(`config/load.ts`의 `SHEET_ROSTER`), 선발 상태 계획과 `decisions_plan`의 팀·스태프 쓰기를 합니다. 계획에는 이메일 대신 `hide()`가 준 sha256만 두고 적용 때 시트와 이 프로세스가 받은 값에서 되찾으므로 상태 DB에는 이메일이 남지 않습니다.
+- `roster.ts`: 대회 시트의 명단입니다(M3 K). 묶인 대회의 명단을 `roster_get`으로 읽어 `buildRoster`가 받는 표로 바꾸고(`config/load.ts`의 `SHEET_ROSTER`) 선발 상태 계획과 `decisions_plan`의 팀·스태프 쓰기를 합니다. 계획에는 이메일 대신 `hide()`가 준 sha256만 두고 적용 때 시트와 이 프로세스가 받은 값에서 되찾으므로 상태 DB에는 이메일이 남지 않습니다.
 
 ## 규칙
 
