@@ -235,13 +235,13 @@ describe("V5: prize tables", () => {
 
   it("refuses more prizes than teams in a track without divisions", () => {
     expect(only("V5", run({ tracks: { a: { prizes: [{ place: 1, teams: 2 }, { place: 2, teams: 4 }] } } }))).toEqual([
-      ["error", "tracks.a.prizes", "트랙 a의 상금표는 6팀에게 상을 주는데, 이 트랙의 팀은 5팀입니다."],
+      ["error", "tracks.a.prizes", "트랙 a의 상금표는 6팀에게 상을 주는데 이 트랙의 팀은 5팀입니다."],
     ]);
   });
 
   it("only warns when divisions split the track", () => {
     const over = { divisions: { s: { name: "S" }, g: { name: "G" } }, tracks: { a: { divisions: ["s", "g"], prizes: [{ place: 1, teams: 3 }] } } };
-    expect(only("V5", run(over))).toEqual([["warning", "tracks.a.prizes", expect.stringContaining("6팀에게 상을 주는데, 이 트랙의 팀은 5팀입니다.")]]);
+    expect(only("V5", run(over))).toEqual([["warning", "tracks.a.prizes", expect.stringContaining("6팀에게 상을 주는데 이 트랙의 팀은 5팀입니다.")]]);
     expect(problems(merge(over, { tracks: { a: { prizes: null } } }))).toEqual([]);
   });
 

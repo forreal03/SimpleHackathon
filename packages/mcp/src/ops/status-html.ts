@@ -170,7 +170,7 @@ ${STATUS_CSS}</style></head><body><main>
 <h2>팀 한눈에 보기 (${r.teams.length})</h2><div class="wrap"><table><tr><th>팀</th><th>상태</th><th>repo</th><th>조장 · 조장 repo 권한</th><th>인원</th><th>팀 권한</th><th>잠금</th><th>제출 태그</th><th>마지막 push</th></tr>${teamRows}</table></div>
 <h2>팀별 상세</h2><p class="muted small">확인할 것이 있는 팀은 펼쳐져 있어요.</p>${details}
 <h2>설치된 앱</h2>${apps ? `<div class="wrap"><table><tr><th>앱</th><th>정책 등급</th><th>운영진 결정</th><th>적용 범위</th><th>잠근 뒤 쓰기</th><th></th></tr>${apps}</table></div>` : '<p class="muted">설치된 앱이 없어요.</p>'}
-<p class="muted small">설치 요청 메일 ${r.app_requests.total}건을 읽었어요. 앱은 GitHub이 API로 승인하게 해 주지 않아서, 승인·거절은 GitHub 설정 화면에서 직접 해야 해요.</p>
+<p class="muted small">설치 요청 메일 ${r.app_requests.total}건을 읽었어요. 앱은 GitHub이 API로 승인하게 해 주지 않아서 승인·거절은 GitHub 설정 화면에서 직접 해야 해요.</p>
 <h2>멘토·심사위원</h2><p>${r.reviewers.active}명 (멘토 ${r.reviewers.mentors}, 심사위원 ${r.reviewers.judges})${r.schedule.reviewers_expire_at ? ` · 읽기 권한 만료 ${when(r.schedule.reviewers_expire_at, tz)}` : ""}</p>
 <h2>대기 중인 초대 (${r.pending_invitations.length})</h2><p class="muted small">이메일은 앞 두 글자만 보여요.</p>${invites}
 <h2>최근 계획</h2>${plans ? `<div class="wrap"><table><tr><th>종류</th><th>만든 시각</th><th>상태</th><th>적용한 변경</th></tr>${plans}</table></div><p class="muted small">계획은 만든 뒤 15분 안에 확인 코드로 적용해야 해요. 지나면 만료되고 아무것도 바뀌지 않아요.</p>` : '<p class="muted">없어요.</p>'}

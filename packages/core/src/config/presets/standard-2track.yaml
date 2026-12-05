@@ -1,5 +1,5 @@
 # 두 트랙(해커톤 + 구현과제)과 심사 4문항(25점씩, max_total 100)으로 된 기본 구성.
-# extends: preset:standard-2track@1 로 받고, 팀 번호·투표 창·상금표는 event에서 채웁니다.
+# extends: preset:standard-2track@1 로 받고 팀 번호·투표 창·상금표는 event에서 채웁니다.
 schema: 2
 kind: preset
 version: 1

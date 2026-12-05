@@ -244,9 +244,9 @@ function checkPrizes(c: ResolvedConfig): Diagnostic[] {
     const prized = groups.reduce((n, d) => n + size(Array.isArray(table) ? table : d !== null && Object.hasOwn(table, d) ? table[d]! : []), 0);
     if (prized <= teams) continue;
     if (byDivision) {
-      out.push(warning("V5", path, `트랙 ${id}의 부문별 상금표를 모두 합하면 ${prized}팀에게 상을 주는데, 이 트랙의 팀은 ${teams}팀입니다. 부문마다 팀이 몇인지 확인하세요.`));
+      out.push(warning("V5", path, `트랙 ${id}의 부문별 상금표를 모두 합하면 ${prized}팀에게 상을 주는데 이 트랙의 팀은 ${teams}팀입니다. 부문마다 팀이 몇인지 확인하세요.`));
     } else {
-      out.push(error("V5", path, `트랙 ${id}의 상금표는 ${prized}팀에게 상을 주는데, 이 트랙의 팀은 ${teams}팀입니다.`));
+      out.push(error("V5", path, `트랙 ${id}의 상금표는 ${prized}팀에게 상을 주는데 이 트랙의 팀은 ${teams}팀입니다.`));
     }
   }
   return out;
@@ -888,7 +888,7 @@ function checkIdentifiers(c: ResolvedConfig): Diagnostic[] {
     const words = f.key.toLowerCase().split(/[^a-z0-9]/);
     const at = `intake.fields[${i}]`;
     if (RRN_WORDS.some((w) => clean.includes(w)) || words.includes("rrn") || RRN_MASKS.some((re) => re.test(raw))) {
-      out.push(error("V21", at, `주민등록번호를 받는 것으로 보이는 질문입니다(질문 "${f.key}"). 법령 근거 없이 주민등록번호를 받을 수 없습니다(개인정보 보호법 제24조의2). 질문을 지우고, 나이가 필요하면 연령대를, 본인 확인은 Google 로그인을 쓰세요.`));
+      out.push(error("V21", at, `주민등록번호를 받는 것으로 보이는 질문입니다(질문 "${f.key}"). 법령 근거 없이 주민등록번호를 받을 수 없습니다(개인정보 보호법 제24조의2). 질문을 지우고 나이가 필요하면 연령대를, 본인 확인은 Google 로그인을 쓰세요.`));
     } else if (OTHER_ID_WORDS.some((w) => clean.includes(w))) {
       out.push(warning("V21", at, `고유식별정보를 받는 것으로 보이는 질문입니다(질문 "${f.key}"). 별도 동의와 법적 근거가 필요합니다(개인정보 보호법 제24조). 꼭 필요한지 확인해 주세요.`));
     }
