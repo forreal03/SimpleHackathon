@@ -1,0 +1,96 @@
+{
+  "about": "Real Google answers seen in M3 step B (SPEC 8.7) with the kit test account, ids replaced by placeholders. The fakes (test/fake-webapp.mjs, packages/mcp/test/fake-clasp.mjs) are tested against these shapes.",
+  "observed": "2026-12-06",
+  "clasp": {
+    "version": "3.4.1",
+    "download": { "seconds": 184, "megabytes": 271, "top_level_packages": 232 },
+    "not_downloaded": { "exit": 1, "stderr": "npm error npx canceled due to missing packages and no YES option: [\"@google/clasp@3.4.1\"]" },
+    "show-authorized-user": {
+      "logged_in": { "exit": 0, "stdout": "You are logged in as <ACCOUNT>." },
+      "logged_out": { "exit": 0, "stdout": "Not logged in." }
+    },
+    "create-script --type sheets --title <TITLE> --rootDir src": {
+      "exit": 0,
+      "stdout": [
+        "Created new document: https://drive.google.com/open?id=<SHEET_ID>",
+        "Created new script: https://script.google.com/d/<SCRIPT_ID>/edit",
+        "└─ src/appsscript.json",
+        "Cloned one file.."
+      ],
+      "clasp_json": { "scriptId": "<SCRIPT_ID>", "rootDir": "src", "parentId": "<SHEET_ID>" },
+      "cloned_manifest": { "timeZone": "America/New_York", "dependencies": {}, "exceptionLogging": "STACKDRIVER", "runtimeVersion": "V8" }
+    },
+    "push --force": { "exit": 0, "stdout": ["Pushed 4 files at 3:47:49 AM.", "└─ src/appsscript.json", "└─ src/Build.gs", "└─ src/Core.gs", "└─ src/Rules.gs"] },
+    "list-versions": {
+      "none": { "exit": 0, "stdout": ["No deployed versions of script."] },
+      "some": { "exit": 0, "stdout": ["Found 1 version.", "1 - kit-0.3.0-test1"] }
+    },
+    "create-version <description>": { "exit": 0, "stdout": ["Created version 1"] },
+    "create-deployment --versionNumber 1 --description <description>": { "exit": 0, "stdout": ["Deployed <DEPLOYMENT_ID> @1"] },
+    "update-deployment <DEPLOYMENT_ID> --versionNumber 2 --description <description>": { "exit": 0, "stdout": ["Redeployed <DEPLOYMENT_ID> @2"] },
+    "list-deployments": { "exit": 0, "stdout": ["Found 2 deployments.", "- <HEAD_DEPLOYMENT_ID> @HEAD ", "- <DEPLOYMENT_ID> @1 - kit-0.3.0"] },
+    "open-web-app <DEPLOYMENT_ID>": {
+      "note": "stdout is not a TTY, so clasp prints the address instead of opening a browser",
+      "exit": 0,
+      "stdout": ["Open https://script.google.com/macros/s/<DEPLOYMENT_ID>/exec in your browser to continue."]
+    }
+  },
+  "deployment_api": {
+    "entryPoints": [
+      {
+        "entryPointType": "WEB_APP",
+        "webApp": { "url": "https://script.google.com/macros/s/<DEPLOYMENT_ID>/exec", "entryPointConfig": { "access": "ANYONE_ANONYMOUS", "executeAs": "USER_DEPLOYING" } }
+      }
+    ]
+  },
+  "web_app": {
+    "never_approved": {
+      "note": "GET and POST, no redirect. The page's language follows where the request comes from (Accept-Language did not change it), so the kit judges by the status, not the words.",
+      "status": 403,
+      "content_type": "text/html; charset=utf-8",
+      "title": "액세스 거부됨",
+      "text": "액세스 거부됨 Drive 액세스 권한 필요"
+    },
+    "access_not_anyone": {
+      "note": "access ANYONE, MYSELF or DOMAIN in the deployed manifest",
+      "status": 302,
+      "location": "https://accounts.google.com/ServiceLogin?passive=1209600&continue=https://script.google.com/macros/s/<DEPLOYMENT_ID>/exec&followup=https://script.google.com/macros/s/<DEPLOYMENT_ID>/exec"
+    },
+    "approved": {
+      "status": 302,
+      "location": "https://script.googleusercontent.com/macros/echo?user_content_key=<KEY>&lib=<LIB>",
+      "then": { "status": 200, "content_type": "application/json; charset=utf-8" }
+    },
+    "scope_added_not_reapproved": {
+      "note": "the web app still runs; AuthorizationInfo says REQUIRED and getAuthorizedScopes() lacks the new scope",
+      "authorization_status": "REQUIRED"
+    },
+    "redeploy_propagation_seconds": 120,
+    "event_keys": {
+      "doGet": ["contentLength", "contextPath", "parameter", "parameters", "queryString"],
+      "doPost": ["contentLength", "contextPath", "parameter", "parameters", "postData", "queryString"],
+      "headers": null
+    },
+    "health_after_approval": {
+      "ok": true,
+      "kit": "0.3.0",
+      "backend": 1,
+      "modules": [],
+      "schema": 1,
+      "script_id": "<SCRIPT_ID>",
+      "config_revision": null,
+      "missing_scopes": [],
+      "secrets": { "operator_keys": false },
+      "setup": true,
+      "sha256": { "Core.gs": "<SHA256>", "Rules.gs": "<SHA256>" },
+      "self_test": { "ok": true, "failures": [] },
+      "config_error": null
+    }
+  },
+  "apps_script": {
+    "hmac_without_charset": "strings read as ISO-8859-1, other characters become ?",
+    "set_values_under_at_format": { "=1+1": "formula", "'=1+1": "=1+1 as text", "0012": "0012 as text" },
+    "cache": { "value_max_chars": 102400, "key_max_chars": 250, "over_limit_error": "인수(value)가 너무 큽니다." },
+    "tokeninfo_forged": { "status": 400, "body": { "error": "invalid_token", "error_description": "Invalid Value" } }
+  }
+}
