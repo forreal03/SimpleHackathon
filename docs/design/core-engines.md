@@ -1462,7 +1462,7 @@ export interface QuantifierResult {
 export function teamRuleHolds(rule: TeamRule, when: Cond, members: TeamMember[]): QuantifierResult;
 ```
 
-`n` = 팀원 수, `p` = `when`을 만족한 팀원 수. **팀원이 없으면(n = 0) 어떤 규칙도 거짓**입니다 **[D42]**. 팀원이 50명을 넘거나 `TeamMember.id`가 0.2를 어기면 `E_INPUT`입니다 **[D85]**.
+`n` = 팀원 수, `p` = `when`을 만족한 팀원 수. 팀원이 없으면(n = 0) 어떤 규칙도 거짓입니다 **[D42]**. 팀원이 50명을 넘거나 `TeamMember.id`가 0.2를 어기면 `E_INPUT`입니다 **[D85]**.
 
 | 규칙 | 참 조건 | need |
 | --- | --- | --- |
@@ -1480,7 +1480,7 @@ export function teamRuleHolds(rule: TeamRule, when: Cond, members: TeamMember[])
 
 1. 팀원마다 `by` 값을 읽습니다. `rank`는 보기 목록의 위치(목록에 없으면 값 없음), `number`는 숫자(숫자 모양 글자 포함), `date`는 `YYYY-MM-DD` 글자. 값이 없는 사람은 비교에서 뺍니다.
 2. 값이 있는 사람이 없으면 거짓(`total: 0`).
-3. `order: max`면 가장 큰 값, `min`이면 가장 작은 값을 가진 사람 **모두**가 기준 팀원입니다.
+3. `order: max`면 값이 가장 큰 사람, `min`이면 값이 가장 작은 사람 모두가 기준 팀원입니다.
 4. 기준 팀원이 모두 `when`을 만족해야 참입니다.
 
 `unit: individual` 트랙은 정량자를 쓰지 않고 본인(팀원 하나)에게 `when`만 적용합니다(`rule: "individual"`, `total: 1`). `unit: organization`은 `team`과 같이 정량자를 적용합니다 **[D45]**. individual 트랙의 팀원이 정확히 1명이 아니면 `resolveDivision`은 `E_INPUT`이고 `computeBonuses`와 상의 `eligible`은 MEMBERS_MISSING으로 다룹니다(5장, 6.4).
@@ -1531,7 +1531,7 @@ export function resolveDivision(input: DivisionInput): DivisionResult;
 ```
 
 1. 트랙에 부문이 없으면 `{ division: null, ok: true, source: "none", reasons: [], problem: null }`.
-2. `override`가 있으면 그것이 이깁니다. `override.division`이 트랙에서 열린 부문이면 `{ division: override.division, ok: true, source: "override" }`이고 `reasons`에는 계산된 판정을 그대로 담아 운영진이 비교할 수 있게 합니다. 열린 부문이 아니면(설정이 바뀌어 닫힌 부문 등) 던지지 않고 `{ division: null, ok: false, source: "override", problem: "OVERRIDE_NOT_OPEN" }`을 돌려줍니다 **[D96]**. 정상 운영 중에도 생길 수 있는 데이터 때문에 백엔드 요청 전체가 실패하지 않게 하려는 것입니다. teams_plan은 이 결과로 덮어쓰기를 거절합니다. 덮어쓰기 사유는 결과와 공개 근거에 넣지 않습니다 **[D47]**(사유에 개인정보가 있을 수 있음, 사유는 `_log`와 고정 기록에만).
+2. `override`가 있으면 그것이 이깁니다. `override.division`이 트랙에서 열린 부문이면 `{ division: override.division, ok: true, source: "override" }`이고 `reasons`에는 계산된 판정을 그대로 담아 운영진이 비교할 수 있게 합니다. 열린 부문이 아니면(설정이 바뀌어 닫힌 부문 등) 던지지 않고 `{ division: null, ok: false, source: "override", problem: "OVERRIDE_NOT_OPEN" }`을 돌려줍니다 **[D96]**. 그래야 정상 운영 중에도 생길 수 있는 데이터 때문에 백엔드 요청 전체가 실패하지 않습니다. teams_plan은 이 결과로 덮어쓰기를 거절합니다. 덮어쓰기 사유는 결과와 공개 근거에 넣지 않습니다 **[D47]**(사유에 개인정보가 있을 수 있음, 사유는 `_log`와 고정 기록에만).
 3. `auto`: 트랙 순서대로 판정해 처음 맞는 부문. 없으면 `{ division: null, ok: false, problem: "NO_MATCH" }`와 부문별 근거.
 4. `declared`: 고르지 않았으면 `NOT_DECLARED`, 트랙에서 열리지 않는 부문이면 `DECLARED_NOT_OPEN`, 맞지 않으면 그 부문의 근거와 함께 `DECLARED_NOT_MET`(모두 `ok: false`).
 
@@ -1539,7 +1539,7 @@ export function resolveDivision(input: DivisionInput): DivisionResult;
 
 ### 7.6 판정 시점과 고정 기록
 
-`division_as_of` 전에는 팀 구성이 바뀔 때마다 다시 판정하고, 그 시점에 고정합니다. 언제 고정할지는 백엔드가 정합니다: `application`은 신청(개인 트랙)이나 팀 생성 때, `team_lock`은 `schedule.team_lock` 시각이나 운영진의 팀 잠금 때, `submission`은 첫 최종 제출 때입니다.
+`division_as_of` 전에는 팀 구성이 바뀔 때마다 다시 판정하고 그 시점에 고정합니다. 언제 고정할지는 백엔드가 정합니다: `application`은 신청(개인 트랙)이나 팀 생성 때, `team_lock`은 `schedule.team_lock` 시각이나 운영진의 팀 잠금 때, `submission`은 첫 최종 제출 때입니다.
 
 ```ts
 export type DivisionAsOf = "application" | "team_lock" | "submission";
@@ -1699,7 +1699,7 @@ export function validateApplication(intake: PublicIntake, input: ApplicationInpu
 2. 질문을 설정 순서로: `show_if`를 지금까지 정리한 답으로 판정해 거짓이면 답을 버립니다. 보이면 아래 순서로 검사해 첫 오류 하나를 남깁니다. 오류가 있어도 다음 질문을 계속 봅니다 **[D85]**.
    1. 답이 없으면(키 없음, `null`) 필수 검사(REQUIRED)만 하고 끝냅니다.
    2. 값의 타입(TYPE, 아래 표).
-   3. 텍스트 종류는 **정리하기 전의 원래 값**으로 UTF-16 길이 상한(그 형식의 기본 최댓값(7.8)의 2배)을 봅니다(LENGTH). 상한을 넘으면 글자를 훑거나 줄바꿈을 정리하지 않고 끝냅니다. 정리를 먼저 하면 `\r`이 많은 10^7자 답에서 줄바꿈 정리에만 수백 ms가 들기 때문입니다(13.4). 그래서 공백 401개 뒤에 `x`를 붙인 text 답(402자, 상한 400)은 정리하면 한 글자지만 LENGTH입니다.
+   3. 텍스트 종류는 정리하기 전의 원래 값으로 UTF-16 길이 상한(그 형식의 기본 최댓값(7.8)의 2배)을 봅니다(LENGTH). 상한을 넘으면 글자를 훑거나 줄바꿈을 정리하지 않고 끝냅니다. 정리를 먼저 하면 `\r`이 많은 10^7자 답에서 줄바꿈 정리에만 수백 ms가 들기 때문입니다(13.4). 그래서 공백 401개 뒤에 `x`를 붙인 text 답(402자, 상한 400)은 정리하면 한 글자지만 LENGTH입니다.
    4. 정리(아래 표). 정리한 값이 답 없음(7.3)이면 필수 검사(REQUIRED)만 하고 끝냅니다.
    5. 길이(LENGTH: 코드 포인트 수, `min_length`·`max_length`) → 형식(FORMAT: 제어 문자, format 프리셋) → 범위·단위(RANGE·STEP) → 보기(OPTION·SOLO).
 3. 부문 추가 질문(7.9): `intake.division_fields`의 항목마다 그 `when`을 지금까지 정리한 답(신청 질문 전부와 앞 항목의 답)으로 판정해 참이면 그 `fields`를 2단계와 같은 규칙으로 검사합니다. 거짓이면 그 항목의 답을 버립니다.
@@ -1723,7 +1723,7 @@ export function validateApplication(intake: PublicIntake, input: ApplicationInpu
 
 ### 7.11 `validateSubmission`
 
-제출 입력(SUB-1·SUB-3·SUB-5, PRIV-2)도 신청서처럼 rules 번들의 함수 하나로 판정합니다 **[D107]**. 백엔드가 권위 있게 검사하고 사이트는 같은 함수로 미리보기를 합니다(0.1 #1). 제출 질문의 필수·형식 검사, 링크의 허용 호스트, 상 지원(opt-in)의 상한, 설정 밖 답 버리기를 백엔드와 사이트가 따로 구현하지 않게 하려는 것입니다.
+제출 입력(SUB-1·SUB-3·SUB-5, PRIV-2)도 신청서처럼 rules 번들의 함수 하나로 판정합니다 **[D107]**. 백엔드가 권위 있게 검사하고 사이트는 같은 함수로 미리보기를 합니다(0.1 #1). 그래서 제출 질문의 필수·형식 검사, 링크의 허용 호스트, 상 지원(opt-in)의 상한, 설정 밖 답 버리기를 백엔드와 사이트가 따로 구현하지 않습니다.
 
 ```ts
 export type PublicSubmit = EventJson["submit"];   // { preset, repo_link, allowed_hosts, max_opt_ins, fields }
