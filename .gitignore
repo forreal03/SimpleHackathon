@@ -14,6 +14,9 @@ coverage/
 service-account*.json
 credentials*.json
 
+# Local pointers to the kit test account (CONTRIBUTING "키트 시험 계정"); credentials live outside the repo
+.local/
+
 # Your real events: config, sheet ids, state.db with personal data.
 # Point HACKATHON_OPS_HOME here (or anywhere outside the repo).
 workspace/

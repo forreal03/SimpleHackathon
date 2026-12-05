@@ -13,6 +13,28 @@ npm run typecheck
 - 판정 엔진과 `simple-hackathon` CLI는 `packages/core`, MCP 서버는 `packages/mcp`, 참가자 사이트는 `packages/site`, 신청 백엔드는 `packages/backend`에 있습니다.
 - 테스트는 GitHub과 Google을 실제로 부르지 않습니다. MCP는 `packages/mcp/test/fake-gh.ts`의 메모리 GitHub과 `test/fake-clasp.mjs`의 가짜 clasp를 씁니다. 백엔드는 `packages/backend/test/harness/`의 가짜 Apps Script(`.gs` 파일을 Node `vm`에서 돌림)에서 시험하고 MCP와 사이트의 시험은 이 하니스를 `packages/backend/test/fake-webapp.mjs`로 웹 앱처럼 띄워 씁니다. 새 기능에는 테스트를 같이 넣어 주세요.
 
+## 키트 시험 계정
+
+저장소의 시험은 Google을 부르지 않습니다. 실제 Google로 확인하는 일(SPEC 8.7의 실험, M3 M 단계의 리허설)은 키트 전용 Google 계정인 "키트 시험 계정"으로 합니다(SPEC 19.2). 그 계정의 주소, 스크립트·시트·배포 ID, OAuth 클라이언트 ID와 비밀, 토큰은 저장소, 커밋, 보고서에 넣지 않습니다. 실제 응답을 남길 때는 `packages/backend/test/fixtures/google-real.json`처럼 자리표시 값으로 바꿉니다.
+
+자격과 설정은 모두 저장소 밖에 둡니다.
+
+- clasp 로그인: clasp 3.4.1이 만드는 `~/.clasprc.json`(권한 600)
+- 시험 백엔드와 참가자 로그인 클라이언트의 주소·ID: `~/.simplehackathon-kit/kit-google.json`(폴더 권한 700, `SHK_KIT_HOME`으로 바꿀 수 있음)
+- 비밀: macOS 키체인 서비스 `simplehackathon-kit-test`의 `operator-key`, `operator-id`, `participant-client-secret`, `participant-refresh-token`
+- 기록: `~/.simplehackathon-kit/logs/`
+
+저장소 안에서 이 계정을 가리킬 파일이 필요하면 git이 무시하는 `.local/`에 둡니다. brand scan과 커밋은 git이 추적하는 파일만 보므로 이 폴더는 올라가지 않습니다.
+
+clasp 로그인은 PC마다 한 번 합니다. clasp는 동의 주소를 macOS `open`으로 기본 브라우저에 엽니다. 시험 계정이 로그인된 브라우저 프로필에서 열려면 주소를 파일에 적기만 하는 대역 `open`을 PATH 앞에 둡니다.
+
+```bash
+# ~/.simplehackathon-kit/noopen/open: 받은 http 주소를 urls.txt에 적고 끝나는 셸 스크립트(실행 권한)
+PATH="$HOME/.simplehackathon-kit/noopen:$PATH" npx -y @google/clasp@3.4.1 login
+```
+
+그다음 `~/.simplehackathon-kit/noopen/urls.txt`의 주소를 시험 계정 프로필에서 열어 허용합니다. U7 관찰은 `node scripts/google-health-log.mjs`를 하루 한 번 돌려 `logs/u7-health.jsonl`에 쌓습니다.
+
 ## 커밋 규칙
 
 규칙의 기준은 `docs/SPEC.md` 18.5입니다. `npm install`이 저장소의 git hook(`.githooks/`)을 켜서 아래를 커밋과 push 때마다 검사합니다.
