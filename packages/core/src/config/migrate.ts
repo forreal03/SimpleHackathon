@@ -52,7 +52,7 @@ export function migrateV010(text: string): MigrateResult {
   }
 
   const size = isRecord(src.teams) && Array.isArray(src.teams.size) && src.teams.size.length === 2 ? { min: src.teams.size[0], max: src.teams.size[1] } : null;
-  const freezeOff = "v2에서는 마감 전 공개 전환 막기를 끌 수 없어, 마감 전에는 저장소를 공개로 바꿀 수 없습니다.";
+  const freezeOff = "v2에서는 마감 전 공개 전환 막기를 끌 수 없어 마감 전에는 저장소를 공개로 바꿀 수 없습니다.";
   const tracks: Record<string, unknown> = {};
   const templates: Record<string, string> = {};
   const latePushTracks: Record<string, boolean> = {};

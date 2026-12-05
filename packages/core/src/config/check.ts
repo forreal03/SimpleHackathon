@@ -244,9 +244,9 @@ function checkPrizes(c: ResolvedConfig): Diagnostic[] {
     const prized = groups.reduce((n, d) => n + size(Array.isArray(table) ? table : d !== null && Object.hasOwn(table, d) ? table[d]! : []), 0);
     if (prized <= teams) continue;
     if (byDivision) {
-      out.push(warning("V5", path, `트랙 ${id}의 부문별 상금표를 모두 합하면 ${prized}팀에게 상을 주는데, 이 트랙의 팀은 ${teams}팀입니다. 부문마다 팀이 몇인지 확인하세요.`));
+      out.push(warning("V5", path, `트랙 ${id}의 부문별 상금표를 모두 합하면 ${prized}팀에게 상을 주는데 이 트랙의 팀은 ${teams}팀입니다. 부문마다 팀이 몇인지 확인하세요.`));
     } else {
-      out.push(error("V5", path, `트랙 ${id}의 상금표는 ${prized}팀에게 상을 주는데, 이 트랙의 팀은 ${teams}팀입니다.`));
+      out.push(error("V5", path, `트랙 ${id}의 상금표는 ${prized}팀에게 상을 주는데 이 트랙의 팀은 ${teams}팀입니다.`));
     }
   }
   return out;

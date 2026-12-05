@@ -532,7 +532,7 @@ export function computeResults(resolved: ResolvedConfig, input: ResultsInput): R
     for (const st of out.stages) {
       for (const r of st.teams) {
         if (r.status !== "UNSCORED") continue;
-        const message = `${st.id} 단계에서 팀 ${r.team}을 집계할 채점표가 없습니다. 최종 단계면 순위와 순위형·식형 상에서 빠지고, 다시 채점하거나 제외 결정을 남기기 전에는 결과를 공개할 수 없습니다.`;
+        const message = `${st.id} 단계에서 팀 ${r.team}을 집계할 채점표가 없습니다. 최종 단계면 순위와 순위형·식형 상에서 빠지고 다시 채점하거나 제외 결정을 남기기 전에는 결과를 공개할 수 없습니다.`;
         out.warnings.push({ code: "UNSCORED", severity: "warning", team: r.team, stage: st.id, message });
         if (st.id === finalPlan.id) out.blocking.push({ code: "UNSCORED", team: r.team, message });
       }

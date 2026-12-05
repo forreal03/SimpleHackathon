@@ -1294,7 +1294,7 @@ export interface ResultWarning {
 | NORMALIZE_FALLBACK | info | stage | 심사위원 {judge}는 채점 수가 {n}개(기준 {min_entries}개)이거나 점수가 모두 같아 평균만 맞췄습니다. |
 | NORMALIZE_CLAMPED | info | stage | 심사위원 {judge}의 팀 {team} 총점이 정규화 뒤 척도 밖이라 {경계}로 맞췄습니다. |
 | NORMALIZE_FULL_PANEL | warning | stage | {stage} 단계는 모든 심사위원이 모든 팀을 채점해 정규화의 효과가 거의 없습니다. |
-| UNSCORED | warning | team | {stage} 단계에서 팀 {team}을 집계할 채점표가 없습니다. 최종 단계면 순위와 순위형·식형 상에서 빠지고, 다시 채점하거나 제외 결정을 남기기 전에는 결과를 공개할 수 없습니다. |
+| UNSCORED | warning | team | {stage} 단계에서 팀 {team}을 집계할 채점표가 없습니다. 최종 단계면 순위와 순위형·식형 상에서 빠지고 다시 채점하거나 제외 결정을 남기기 전에는 결과를 공개할 수 없습니다. |
 | FORMULA_UNAVAILABLE | warning | team | 팀 {team}은 부문이 정해지지 않아 {slot} 식을 계산할 수 없어 순위와 상 후보에서 뺐습니다. 부문을 정하면 다시 계산합니다. |
 | MISSING_SHEET | warning | team | 심사위원 {judge}가 {stage} 단계에서 팀 {team}을 채점하지 않았거나 빈칸이 있습니다. |
 | ABSTAINED | info | team | 심사위원 {judge}가 팀 {team} 채점을 기권했습니다. |
@@ -2613,7 +2613,7 @@ export function planHash(plan: PlanFile): string;     // hashOf(plan)
 | `tracks.<key>.aliases`, `tracks.<key>.teams` | 같은 키 | |
 | `tracks.<key>.template` | `addons.github_ops.templates.<id>` | 비공개 org 저장소 이름이 event.json에 실리지 않게(SPEC 6.3) |
 | `tracks.<key>.freeze_at` | `tracks.<id>.submit_deadline` | |
-| `tracks.<key>.freeze_enabled` | `addons.integrity_check.late_push.tracks.<id>` | 0.1.0에서 이 값을 끄면 그 트랙의 마감을 없는 것으로 보아 늦은 push 점검과 함께 마감 전 공개 전환 막기도 꺼졌음(잠금은 늘 가능). v2에서 마감 전 공개 전환 막기는 끌 수 없는 규칙이라(SPEC 15.1, GH-6) 늦은 push 점검만 옮기고 값이 `false`면 info "v2에서는 마감 전 공개 전환 막기를 끌 수 없어, 마감 전에는 저장소를 공개로 바꿀 수 없습니다."를 냄 |
+| `tracks.<key>.freeze_enabled` | `addons.integrity_check.late_push.tracks.<id>` | 0.1.0에서 이 값을 끄면 그 트랙의 마감을 없는 것으로 보아 늦은 push 점검과 함께 마감 전 공개 전환 막기도 꺼졌음(잠금은 늘 가능). v2에서 마감 전 공개 전환 막기는 끌 수 없는 규칙이라(SPEC 15.1, GH-6) 늦은 push 점검만 옮기고 값이 `false`면 info "v2에서는 마감 전 공개 전환 막기를 끌 수 없어 마감 전에는 저장소를 공개로 바꿀 수 없습니다."를 냄 |
 | `schedule.start_at` | `schedule.main.start` | |
 | `schedule.freeze_at` | `schedule.main.submit_deadline` | |
 | `schedule.freeze_enabled` | `addons.integrity_check.late_push.enabled` | 위 행과 같음. 값이 `false`면 같은 info를 냄 |
