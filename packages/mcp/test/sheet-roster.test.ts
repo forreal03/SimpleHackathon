@@ -102,12 +102,14 @@ describe("the event sheet's roster", () => {
     expect(JSON.stringify(teams)).not.toMatch(/@example\.com/);
   });
 
-  it("points an event without a sheet or a roster section to event_init_plan (SET-1)", async () => {
+  it("points an event without a sheet to event_init_plan when a call reads the roster, with or without a roster section (SET-1)", async () => {
     rmSync(path.join(home, "events", EVENT, "binding.json"));
     await expect(plan(statusPlan, { status: "accepted", emails: [hide("kim@example.com")] })).rejects.toThrow(/no event sheet yet[\s\S]*event_init_plan/);
     const file = path.join(home, "events", EVENT, "event.yaml");
     const { readFileSync, writeFileSync } = await import("node:fs");
     writeFileSync(file, readFileSync(file, "utf8").replace(/^roster:.*\n(?: .*\n)*/m, ""));
-    expect(() => loadEvent(EVENT)).toThrow(/roster from the event sheet[\s\S]*event_init_plan/);
+    // Without the section the event still loads (schedule, org checks); only reading the roster needs the sheet.
+    expect(loadEvent(EVENT).cfg.roster.source).toBe("backend");
+    await expect(loadRoster(loadEvent(EVENT))).rejects.toThrow(/no event sheet yet[\s\S]*event_init_plan/);
   });
 });

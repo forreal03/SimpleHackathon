@@ -177,7 +177,7 @@ describe("modes, setup_status and the GitHub wizard", () => {
 });
 
 describe("the v2 init example (config/event.example.yaml)", () => {
-  it("fills id, name and org and has no check errors; the GitHub tools read it", () => {
+  it("fills id, name and org and has no check errors or warnings; the GitHub tools read it, with the roster in the event sheet", () => {
     const home = mkdtempSync(path.join(tmpdir(), "hackathon-ops-init-"));
     const previous = process.env.HACKATHON_OPS_HOME;
     process.env.HACKATHON_OPS_HOME = home;
@@ -186,10 +186,12 @@ describe("the v2 init example (config/event.example.yaml)", () => {
       const text = initEventYaml(readFileSync(path.join(REPO, "config", "event.example.yaml"), "utf8"), "my-hack-2027", "my-hack-org");
       writeFileSync(path.join(home, "events", "my-hack-2027", "event.yaml"), text);
       const v2 = loadV2Event("my-hack-2027");
-      // The example still writes the 0.3.0 roster section, which 0.4.0 reads with a warning until the event sheet exists.
-      expect(v2.diagnostics.filter((d) => d.severity !== "info").map((d) => d.id)).toEqual(["ROSTER_DEPRECATED"]);
+      // 0.4.0 writes no 0.3.0 roster section, so a new event starts without ROSTER_DEPRECATED (SPEC 17 #15).
+      expect(v2.diagnostics.filter((d) => d.severity !== "info").map((d) => d.id)).toEqual([]);
+      expect(text).not.toMatch(/^roster:/m);
       expect(v2.config?.event).toMatchObject({ id: "my-hack-2027", name: "my-hack-2027" });
       expect(loadEvent("my-hack-2027").cfg.github.org).toBe("my-hack-org");
+      expect(loadEvent("my-hack-2027").cfg.roster.source).toBe("backend");
     } finally {
       if (previous === undefined) delete process.env.HACKATHON_OPS_HOME;
       else process.env.HACKATHON_OPS_HOME = previous;

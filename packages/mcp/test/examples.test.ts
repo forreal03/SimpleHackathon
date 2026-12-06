@@ -1,7 +1,8 @@
 // CFG-7 in the MCP: the tools read every example under examples/ as it is. An example that turns on github_ops passes
-// the GitHub tools' config check (status section github and event_get section schedule read it offline), and every
-// example passes the checks of event_plan and backend_plan. A backend is refused only for add-ons this kit does not
-// ship yet (D99); with the change examples/README.md gives for them, the same example passes.
+// the GitHub tools' config check (status section github and event_get section schedule read it offline); one without
+// it still shows its schedule, from the v2 config. Every example passes the checks of event_plan and backend_plan. A
+// backend is refused only for add-ons this kit does not ship yet (D99); with the change examples/README.md gives for
+// them, the same example passes.
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -37,11 +38,12 @@ describe("the examples in the MCP tools (CFG-7)", () => {
     cpSync(path.join(EXAMPLES_DIR, example), home, { recursive: true });
     const { call, restore } = await connectTo(home);
     try {
-      for (const [tool, args] of [["status", { section: "github" }], ["event_get", { section: "schedule" }]] as const) {
-        const res = await call(tool, { event, ...args });
-        if (github) expect(res.isError, `${tool}: ${res.text}`).toBe(false);
-        else expect(res.text).toMatch(/the GitHub tools need addons\.github_ops/);
-      }
+      const status = await call("status", { event, section: "github" });
+      if (github) expect(status.isError, status.text).toBe(false);
+      else expect(status.text).toMatch(/the GitHub tools need addons\.github_ops/);
+      const schedule = await call("event_get", { event, section: "schedule" });
+      expect(schedule.isError, schedule.text).toBe(false);
+      if (!github) expect(schedule.json).toMatchObject({ timezone: "Asia/Seoul", github: expect.stringMatching(/github_ops is off/) });
 
       const plan = await call("event_plan", { event });
       expect(plan.isError, plan.text).toBe(false);

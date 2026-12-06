@@ -49,7 +49,7 @@ const latestFor = (b: Binding | null, sha: string) => [...(b?.versions ?? [])].r
 
 function upgradeSteps(b: Binding | null, code: KitCode, label: string): Change<Op>[] {
   const out: Change<Op>[] = [];
-  if (b?.code_sha256 !== code.sha256) out.push(change("push", "code", `${label} 백엔드 코드 넣기(키트 ${code.kit}, 파일 ${code.files.length}개, sha256 대조)`, { sha256: code.sha256 }));
+  if (b?.code_sha256 !== code.sha256) out.push(change("push", "code", `${label ? `${label} ` : ""}백엔드 코드 넣기(키트 ${code.kit}, 파일 ${code.files.length}개, sha256 대조)`, { sha256: code.sha256 }));
   if (!latestFor(b, code.sha256)) out.push(change("version", "version", "Apps Script 버전 만들기", { sha256: code.sha256 }));
   const deployed = b?.versions?.find((v) => v.number === b.deployed_version);
   if (!b?.deployment_id || deployed?.code_sha256 !== code.sha256) {

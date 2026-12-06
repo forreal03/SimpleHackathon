@@ -9,7 +9,7 @@ import { eventPlan } from "../event/plan.js";
 import { decisionsInput, decisionsPlan } from "../event/decisions.js";
 import { backendPlan } from "../plans/backend.js";
 import { loadV2Event } from "../event/source.js";
-import { DecisionPatchSchema } from "@simple-hackathon/core";
+import { addonEnabled, DecisionPatchSchema, describeEvent } from "@simple-hackathon/core";
 import { UserError } from "../lib/util.js";
 import { modeOf } from "../setup/settings.js";
 import { eventDir } from "../config/load.js";
@@ -165,7 +165,12 @@ export function registerEvent(r: Registry) {
     async (a) => driftCheck(a.event, operator()),
   );
 
-  r.read("schedule_get", "Start, preparation, deadlines.", LOCAL_READ, (ctx) => describeSchedule(ctx.ev.cfg), false);
+  // An event without addons.github_ops has no repository deadlines; it still has its v2 schedule (SPEC 12.4).
+  r.op("schedule_get", { description: "Start, preparation, deadlines.", input: { event: eventArg }, annotations: LOCAL_READ }, async (a) => {
+    const v2 = loadV2Event(a.event).config;
+    if (v2 && !addonEnabled(v2, "github_ops")) return { timezone: v2.event.timezone, timeline: describeEvent(v2).timeline, github: "addons.github_ops is off: no repository deadlines or preparation checks." };
+    return describeSchedule((await ctxFor(a.event, false)).ev.cfg);
+  });
 
   r.op(
     "schedule_set",

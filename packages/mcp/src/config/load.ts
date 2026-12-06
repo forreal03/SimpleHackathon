@@ -127,13 +127,14 @@ function v2Data(text: string, file: string): unknown {
     const errors = loaded.diagnostics.filter((d) => d.severity === "error");
     throw new UserError(`${file} is invalid:\n` + errors.map((d) => `  - [${d.id}] ${d.path}: ${d.message}`).join("\n"));
   }
-  // An event bound to a backend reads its roster from the event sheet and ignores a roster section (SPEC 17, M3 K).
+  // An event bound to a backend reads its roster from the event sheet and ignores a roster section (SPEC 17, M3 K). So
+  // does an event without one (new in 0.4.0): before event_init_plan makes the sheet, only the calls that read the
+  // roster stop, pointing at event_init_plan (google/roster.ts, SET-1); the schedule and the org checks still work.
   const binding = path.join(path.dirname(file), "binding.json");
   const bound = path.isAbsolute(file) && existsSync(binding) && !!(JSON.parse(readFileSync(binding, "utf8")) as { web_app_url?: string }).web_app_url;
-  if (bound) return { ...(fromV2(loaded.config, file) as object), roster: SHEET_ROSTER };
-  const data = fromV2(loaded.config, file); // first: an event without github_ops needs no roster advice
-  if (!loaded.config.roster) throw new UserError(`${file}: the GitHub tools read the roster from the event sheet, and this event has none yet. Make it with event_init_plan (or backend_plan action create), or keep a roster section until 0.5.0.`);
-  return data;
+  // fromV2 comes first in both paths: an event without github_ops gets that refusal, not roster advice.
+  if (bound || !loaded.config.roster) return { ...(fromV2(loaded.config, file) as object), roster: SHEET_ROSTER };
+  return fromV2(loaded.config, file);
 }
 
 export function parseEventYaml(text: string, file = "event.yaml"): EventConfig {

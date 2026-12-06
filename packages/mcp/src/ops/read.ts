@@ -40,7 +40,7 @@ export function eventInit(args: { event_id: string; org: string; overwrite?: boo
   };
 
   if (existsSync(file) && !args.overwrite) {
-    return { status: "exists", file, ...validate(), next: "Edit event.yaml, then run doctor and doctor section roster." };
+    return { status: "exists", file, ...validate(), next: "Edit event.yaml (event_get checks it). An event without its sheet yet opens with event_init_plan." };
   }
 
   mkdirSync(dir, { recursive: true });
@@ -67,7 +67,8 @@ export function eventInit(args: { event_id: string; org: string; overwrite?: boo
     created,
     ...validate(),
     ...(roster ? { roster } : {}),
-    next: "Fill in event.name, the schedule, team numbers and the privacy notice in event.yaml (event_get checks it), and the roster tab and column names. Then doctor, and doctor section roster (Google Sheets) or teams_plan action roster_sync (local files).",
+    // 0.4.0 events start without a roster section: the event sheet holds the roster (SPEC 17 #15, M3 K).
+    next: `Fill in event.name, the schedule, team numbers and the privacy notice in event.yaml (event_get checks it). ${roster && !("note" in roster) ? "The roster section is read with a warning until 0.5.0; the event sheet replaces it. " : ""}Then doctor, and event_init_plan: it makes the site, the event sheet and its backend. Applicants sign up on the site and land in the sheet's participants tab; teams and staff go in its teams and staff tabs (decisions_plan).`,
   };
 }
 
