@@ -76,7 +76,7 @@ export class Registry {
 
 // Argument descriptions stay short (MCP-7); the instructions and hackathon://guide/tools explain them.
 export const eventArg = z.string().regex(EVENT_ID_RE);
-export const teamNosArg = z.array(z.string()).optional().describe('e.g. ["01", "07"]; omit for all.');
+export const teamNosArg = z.array(z.string()).optional().describe('e.g. ["01"]; omit for all.');
 /** Team and judge ids of a scoring sample: the id rule of core (contract 0.2), so no emails or free text. */
 export const idArg = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/, "Ids are letters, digits, _ and -, up to 64 characters (no emails).");
 

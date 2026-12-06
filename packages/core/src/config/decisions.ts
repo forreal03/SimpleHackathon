@@ -6,8 +6,10 @@ import { z } from "zod";
 import type { ResolvedConfig } from "./schema.js";
 
 const Evidence = z.strictObject({
-  locator: z.string().min(1).max(200).describe('e.g. "3. 팀 편성 > 표 1"'),
-  quote: z.string().min(1).max(1000).describe("Verbatim."),
+  // Where (e.g. "3. 팀 편성 > 표 1") and the exact words. No .describe(): the schema repeats Evidence seven times and
+  // MCP-7 counts every copy, so the tool guide and the import_decisions prompt say it once.
+  locator: z.string().min(1).max(200),
+  quote: z.string().min(1).max(1000),
 });
 const Person = z.union([
   z.strictObject({ email: z.string().email().max(254), role: z.enum(["leader", "member"]).optional() }),

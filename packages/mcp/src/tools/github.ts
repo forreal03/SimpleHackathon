@@ -25,7 +25,7 @@ export function registerGithub(r: Registry) {
   r.plan(
     "repos_plan",
     reposPlan,
-    "One repo per team from the track template, with access, ruleset, topics.",
+    "One repo per team from the track template.",
     { team_nos: teamNosArg },
     (a) => ({ team_nos: a.team_nos }),
   );
@@ -44,12 +44,12 @@ export function registerGithub(r: Registry) {
   r.plan(
     "repos_freeze",
     freezePlan,
-    "Deadline lock to read-only with a submission tag, or unfreeze.",
+    "Read-only lock at the deadline, or unfreeze.",
     {
       track: z.string().optional().describe("Only this track."),
       team_nos: teamNosArg,
       tag: z.boolean().optional().describe("Default true."),
-      archive: z.boolean().optional().describe("After any visibility change."),
+      archive: z.boolean().optional(),
       unfreeze: z.boolean().optional(),
     },
     (a) => ({ track: a.track, team_nos: a.team_nos, tag: a.tag, archive: !!a.archive, unfreeze: !!a.unfreeze }),
@@ -57,12 +57,12 @@ export function registerGithub(r: Registry) {
   r.plan(
     "repos_visibility_plan",
     visibilityPlan,
-    "Public or private; going public scans for secrets first.",
+    "Public or private; scans for secrets first.",
     {
       track: z.string().optional(),
       team_nos: teamNosArg,
       visibility: z.enum(["public", "private"]),
-      force_repos: z.array(z.string()).optional().describe("Checked by a person despite secret-looking files."),
+      force_repos: z.array(z.string()).optional().describe("Repos a person checked."),
       allow_while_running: z.boolean().optional(),
     },
     (a) => a,
@@ -99,7 +99,7 @@ export function registerGithub(r: Registry) {
   r.op(
     "repos_activity",
     {
-      description: "Per repo against its deadline: commit dates, late and force pushes, commits per person. Pointers, not verdicts.",
+      description: "Commits, late and force pushes per repo against its deadline. Pointers, not verdicts.",
       input: { event: eventArg, track: z.string().optional(), team_nos: teamNosArg },
       annotations: READ,
     },

@@ -31,7 +31,7 @@ export function registerSetup(r: Registry) {
   r.op(
     "github_app",
     {
-      description: "Local page that creates or connects the org's GitHub App; keys stay out of chat.",
+      description: "Local page to create or connect the org's GitHub App.",
       input: { org: z.string().regex(/^[A-Za-z0-9-]{1,39}$/) },
       annotations: LOCAL_WRITE,
     },
@@ -44,7 +44,7 @@ export function registerSetup(r: Registry) {
   r.op(
     "google_wizard",
     {
-      description: "Local page: sign-in client id, the sheet's connection code; keys stay out of chat.",
+      description: "Local page for the sign-in client id and the sheet's connection code.",
       input: { event: eventArg },
       annotations: LOCAL_WRITE,
     },
@@ -67,7 +67,7 @@ export function registerSetup(r: Registry) {
   r.op(
     "mode_set",
     {
-      description: "guided, or developer (JSON Patch, file paths); export_to copies the folder for git.",
+      description: "guided or developer; export_to copies the folder for git.",
       input: { mode: z.enum(["guided", "developer"]), export_to: z.string().min(1).optional().describe("New or empty folder, absolute.") },
       annotations: LOCAL_WRITE,
     },
@@ -98,7 +98,7 @@ export function registerSetup(r: Registry) {
   r.op(
     "event_init",
     {
-      description: "Creates events/<event_id>/event.yaml from the example.",
+      description: "Creates events/<event_id>/event.yaml.",
       input: {
         event_id: eventArg,
         org: z.string().min(1).describe("The event's GitHub org."),

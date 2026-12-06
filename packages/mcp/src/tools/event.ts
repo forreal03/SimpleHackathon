@@ -40,7 +40,7 @@ const sampleArg = z
           judge: idArg,
           team: idArg,
           stage: z.string().regex(/^[a-z_][a-z0-9_]{0,31}$/).optional(),
-          scores: z.record(z.string().max(64), z.number().finite().nullable()).describe("Leaf -> score; gate 1/0; null = blank."),
+          scores: z.record(z.string().max(64), z.number().finite().nullable()),
         }),
       )
       .max(5000)
@@ -170,10 +170,10 @@ export function registerEvent(r: Registry) {
   r.op(
     "schedule_set",
     {
-      description: "Sets start, preparation, deadlines; lifting a deadline is planned.",
+      description: "Sets start, preparation, deadlines.",
       input: {
         event: eventArg,
-        track: z.string().optional().describe("Deadline of this track only."),
+        track: z.string().optional().describe("Only this track."),
         start_at: z.string().nullable().optional().describe('"2026-11-14 10:00" (event time zone) or ISO; null removes.'),
         prep_enabled: z.boolean().optional(),
         prep_from: z.string().nullable().optional(),

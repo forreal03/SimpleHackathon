@@ -209,16 +209,35 @@ describe("the server's tools", () => {
     expect(instructions.length).toBeLessThanOrEqual(4096);
     const { tools } = await client.listTools();
     expect(tools.length).toBeLessThanOrEqual(20);
+    for (const { tool } of Object.values(OLD_TOOL_NAMES)) if (!Object.hasOwn(ADDON_TOOLS, tool)) expect(tools.map((t) => t.name)).toContain(tool);
+  });
+
+  it("keeps the descriptions within MCP-7 with the default tools and with every add-on tool on", async () => {
     // MCP-7: what a client loads up front to pick a tool, the tool descriptions and every argument description in
     // the input schemas, stays within 4,096 characters together and 800 per tool (details: hackathon://guide/tools).
+    // The add-on tools (ADD-6) are loaded up front too, so the largest set counts: an event that turns them all on.
     const argText = (schema: unknown): number => {
       if (!schema || typeof schema !== "object") return 0;
       return Object.entries(schema).reduce((n, [k, v]) => n + (k === "description" && typeof v === "string" ? v.length : argText(v)), 0);
     };
-    const loaded = tools.map((t) => ({ name: t.name, chars: (t.description ?? "").length + argText(t.inputSchema) }));
-    expect(loaded.reduce((n, t) => n + t.chars, 0)).toBeLessThanOrEqual(4096);
-    for (const t of loaded) expect(t.chars, t.name).toBeLessThanOrEqual(800);
-    for (const { tool } of Object.values(OLD_TOOL_NAMES)) if (!Object.hasOwn(ADDON_TOOLS, tool)) expect(tools.map((t) => t.name)).toContain(tool);
+    const loaded = async (c: Client) => (await c.listTools()).tools.map((t) => ({ name: t.name, chars: (t.description ?? "").length + argText(t.inputSchema) }));
+    const all = exampleHome();
+    const file = path.join(all, "events", "example-2027", "event.yaml");
+    const on = Object.values(ADDON_TOOLS).map((addon) => `  ${addon}: { enabled: true }\n`).join("");
+    writeFileSync(file, readFileSync(file, "utf8").replace("  github_ops: { enabled: true }\n", `  github_ops: { enabled: true }\n${on}`));
+    const defaults = await loaded((await connect(null)).client);
+    const largest = await connectTo(all);
+    try {
+      const sets = { default: defaults, "every add-on": await loaded(largest.client) };
+      expect(sets["every add-on"]).toHaveLength(sets.default.length + Object.keys(ADDON_TOOLS).length);
+      for (const [set, tools] of Object.entries(sets)) {
+        expect(tools.reduce((n, t) => n + t.chars, 0), set).toBeLessThanOrEqual(4096);
+        for (const t of tools) expect(t.chars, `${set}: ${t.name}`).toBeLessThanOrEqual(800);
+      }
+    } finally {
+      largest.restore();
+      rmSync(all, { recursive: true, force: true });
+    }
   });
 });
 

@@ -39,7 +39,7 @@ const SURFACE: { name: string; title: string; summary: string; selector?: "actio
   {
     name: "setup_wizard",
     title: "Set up",
-    summary: "Event folder, GitHub App, Google connection, mode, roster place.",
+    summary: "Event folder, GitHub App, Google, mode, roster.",
     selector: "action",
     members: [["event_init", "init"], ["github_app", "github"], ["google_wizard", "google"], ["mode_set", "mode"], ["roster_source_set", "roster_source"]],
   },
@@ -56,7 +56,7 @@ const SURFACE: { name: string; title: string; summary: string; selector?: "actio
   {
     name: "repos_plan",
     title: "Plan repositories",
-    summary: "Team repos, org settings, locks, visibility, mentor/judge access.",
+    summary: "Team repos, org settings, locks, visibility, reviewers.",
     selector: "action",
     members: [["repos_plan"], ["org_settings_plan", "org_settings"], ["repos_freeze", "freeze"], ["repos_visibility_plan", "visibility"], ["reviewers_plan", "reviewers"], ["reviewer_set", "reviewer_set"], ["reviewer_remove", "reviewer_remove"]],
   },

@@ -296,8 +296,7 @@
                         "number",
                         "null"
                       ]
-                    },
-                    "description": "Leaf -> score; gate 1/0; null = blank."
+                    }
                   }
                 },
                 "required": [
@@ -457,7 +456,7 @@
           "description": "Scoring trial input, ids only (hackathon://guide/tools)."
         },
         "track": {
-          "description": "Deadline of this track only.",
+          "description": "Only this track.",
           "type": "string"
         },
         "start_at": {
@@ -628,14 +627,12 @@
                           "locator": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 200,
-                            "description": "e.g. \"3. 팀 편성 > 표 1\""
+                            "maxLength": 200
                           },
                           "quote": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 1000,
-                            "description": "Verbatim."
+                            "maxLength": 1000
                           }
                         },
                         "required": [
@@ -689,14 +686,12 @@
                           "locator": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 200,
-                            "description": "e.g. \"3. 팀 편성 > 표 1\""
+                            "maxLength": 200
                           },
                           "quote": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 1000,
-                            "description": "Verbatim."
+                            "maxLength": 1000
                           }
                         },
                         "required": [
@@ -759,14 +754,12 @@
                           "locator": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 200,
-                            "description": "e.g. \"3. 팀 편성 > 표 1\""
+                            "maxLength": 200
                           },
                           "quote": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 1000,
-                            "description": "Verbatim."
+                            "maxLength": 1000
                           }
                         },
                         "required": [
@@ -806,14 +799,12 @@
                           "locator": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 200,
-                            "description": "e.g. \"3. 팀 편성 > 표 1\""
+                            "maxLength": 200
                           },
                           "quote": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 1000,
-                            "description": "Verbatim."
+                            "maxLength": 1000
                           }
                         },
                         "required": [
@@ -850,14 +841,12 @@
                           "locator": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 200,
-                            "description": "e.g. \"3. 팀 편성 > 표 1\""
+                            "maxLength": 200
                           },
                           "quote": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 1000,
-                            "description": "Verbatim."
+                            "maxLength": 1000
                           }
                         },
                         "required": [
@@ -902,14 +891,12 @@
                           "locator": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 200,
-                            "description": "e.g. \"3. 팀 편성 > 표 1\""
+                            "maxLength": 200
                           },
                           "quote": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 1000,
-                            "description": "Verbatim."
+                            "maxLength": 1000
                           }
                         },
                         "required": [
@@ -943,14 +930,12 @@
                     "locator": {
                       "type": "string",
                       "minLength": 1,
-                      "maxLength": 200,
-                      "description": "e.g. \"3. 팀 편성 > 표 1\""
+                      "maxLength": 200
                     },
                     "quote": {
                       "type": "string",
                       "minLength": 1,
-                      "maxLength": 1000,
-                      "description": "Verbatim."
+                      "maxLength": 1000
                     }
                   },
                   "required": [
@@ -1148,7 +1133,7 @@
           "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
         },
         "team_nos": {
-          "description": "e.g. [\"01\", \"07\"]; omit for all.",
+          "description": "e.g. [\"01\"]; omit for all.",
           "type": "array",
           "items": {
             "type": "string"
@@ -1181,7 +1166,6 @@
           "type": "boolean"
         },
         "archive": {
-          "description": "After any visibility change.",
           "type": "boolean"
         },
         "unfreeze": {
@@ -1195,7 +1179,7 @@
           ]
         },
         "force_repos": {
-          "description": "Checked by a person despite secret-looking files.",
+          "description": "Repos a person checked.",
           "type": "array",
           "items": {
             "type": "string"
@@ -1270,7 +1254,7 @@
           "type": "string"
         },
         "team_nos": {
-          "description": "e.g. [\"01\", \"07\"]; omit for all.",
+          "description": "e.g. [\"01\"]; omit for all.",
           "type": "array",
           "items": {
             "type": "string"

@@ -14,7 +14,7 @@ export function registerGoogle(r: Registry) {
   r.op(
     "participants_status",
     {
-      description: "Selection status of applicants on the event sheet; they see it on the site.",
+      description: "Sets applicants' selection status on the event sheet.",
       input: { event: eventArg, status: z.enum(["accepted", "waitlisted", "rejected", "applied"]), emails: z.array(z.string().email().max(254)).min(1).max(1000) },
       annotations: PLAN,
     },
@@ -43,7 +43,7 @@ export function registerGoogle(r: Registry) {
   r.op(
     "backend_check",
     {
-      description: "Backend health, code sha256 vs this kit, scopes, approvals, operator key.",
+      description: "Backend health, code sha256, scopes, approvals, operator key.",
       input: { event: eventArg },
       annotations: READ,
     },

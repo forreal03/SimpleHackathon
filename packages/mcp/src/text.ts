@@ -147,7 +147,7 @@ What is set up and what is missing, without values or network. Start here.
 
 ## decisions_plan
 Decisions from a meeting note, plan or budget (prompt import_decisions, resource hackathon://schema/decision-patch),
-each with evidence (locator, exact quote). Rules, schedule, prizes and site text become event.yaml edits and a new
+each with evidence: locator (where it is, e.g. "3. 팀 편성 > 표 1") and quote (the exact words, copied verbatim). Rules, schedule, prizes and site text become event.yaml edits and a new
 revision; teams and staff go to the event sheet's teams and staff tabs (only checked while the event has no sheet;
 use emails, not application ids). budget_total is compared with the prize total.
 Each edit names its layer: what describes the organisation (privacy notice, site contact, sign-in domains, time
