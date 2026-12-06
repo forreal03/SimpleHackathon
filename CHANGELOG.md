@@ -51,6 +51,10 @@ M3(신청 시트 백엔드, 구글 자동 설치, 사이트)로 아래 항목이
 - 개발자 모드로 바꿀 때 `setup_wizard` action `mode`의 `export_to`나 CLI `simple-hackathon export --dev <폴더>`로 작업 폴더를 git 저장소용 폴더에 내보냅니다(MODE-2). `.gitignore`가 설정 원본만 추적하게 하고 `secrets.env`는 복사하지 않습니다.
 - `status`가 `html: true`로 만드는 현황판(`status.html`)의 안내 문구를 해요체에서 합니다체로 바꿨습니다. 참가자 사이트와 같은 말투이고 뜻과 항목은 그대로입니다.
 
+0.3.0부터 있던 버그를 고쳤습니다.
+
+- `status`를 section 없이 부르면(`html: true` 포함) 늘 `limit does not apply to status without section.` 오류가 났고 section `teams`와 `github`도 같은 오류로 실패했습니다. section `audit`만 동작했습니다. 그래서 "지금 상황 어때?" 같은 현황 질문과 현황판이 동작하지 않았습니다. 원인은 section `audit`의 `limit` 기본값(100)이 도구의 공통 입력 스키마에 남아 SDK가 모든 호출에 채우고 `limit`을 받지 않는 section이 그 값을 거절한 것입니다. `apps_review_plan`도 action `decide`의 `approvers` 기본값(`[]`) 때문에 기본 action(`list`)과 `review`, `drift`, `ingest`가 같은 방식으로 실패했습니다. 이제 여러 일을 하는 도구의 공통 입력 스키마에는 기본값이 없고 고른 일이 자기 기본값을 채웁니다(SPEC 12.4). 두 도구의 입력 스키마에서는 `limit`과 `approvers`의 `default`가 빠졌고 `limit`의 기본값은 `hackathon://guide/tools`에 적었습니다.
+
 ## 0.3.0 (2026-12-01)
 
 설정 영향: 수동 조치
