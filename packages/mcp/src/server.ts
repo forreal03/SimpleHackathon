@@ -168,8 +168,19 @@ function openerFor(server: McpServer, ctx: ServerContext): Opener | undefined {
 }
 
 /**
- * Registers the SPEC 12.4 tools. Each call is checked against the chosen operation's own input. After every call the
- * add-on tools are shown or hidden to match the work folder; the SDK then sends notifications/tools/list_changed.
+ * An operation's argument as the tool's shared input takes it, without a default (SPEC 12.4): the SDK would fill the
+ * default into every call and the jobs without that argument would refuse it. The chosen job's own input fills it.
+ */
+function sharedArg(schema: z.ZodType, everywhere: boolean): z.ZodType {
+  if (!(schema instanceof z.ZodDefault || schema instanceof z.ZodPrefault)) return everywhere ? schema : schema.optional();
+  const bare = (schema.unwrap() as z.ZodType).optional();
+  return schema.description ? bare.describe(schema.description) : bare;
+}
+
+/**
+ * Registers the SPEC 12.4 tools. Each call is checked against the chosen operation's own input, which also fills its
+ * defaults. After every call the add-on tools are shown or hidden to match the work folder; the SDK then sends
+ * notifications/tools/list_changed.
  */
 function registerSurface(server: McpServer, reg: Registry) {
   const tools = new Map<string, RegisteredTool>();
@@ -185,8 +196,7 @@ function registerSurface(server: McpServer, reg: Registry) {
     const shape: Record<string, z.ZodType> = {};
     for (const { op } of members) {
       for (const [field, schema] of Object.entries(op.input)) {
-        const everywhere = members.every((m) => Object.hasOwn(m.op.input, field));
-        if (!Object.hasOwn(shape, field)) shape[field] = everywhere ? (schema as z.ZodType) : (schema as z.ZodType).optional();
+        if (!Object.hasOwn(shape, field)) shape[field] = sharedArg(schema as z.ZodType, members.every((m) => Object.hasOwn(m.op.input, field)));
       }
     }
     const keys = members.flatMap((m) => (m.key ? [m.key] : []));

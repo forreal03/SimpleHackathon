@@ -83,6 +83,15 @@ async function smoke(entry, { cwd, env = process.env, print = () => {}, era = "2
     log(`status section audit: ${audit.isError ? "ERROR " + audit.text : `${JSON.parse(audit.text).length} rows`}`);
     expect(!audit.isError && JSON.parse(audit.text).length === 0, "status section audit failed or returned rows for a new event");
 
+    // A grouped tool's shared input fills no defaults (SPEC 12.4): in 0.3.0 the SDK filled audit's limit into every
+    // status call, so section github and status without section refused it.
+    const reviewers = await call("status", { event: "smoke-test", section: "github" });
+    log(`status section github: ${reviewers.isError ? "ERROR " + reviewers.text : `${JSON.parse(reviewers.text).length} reviewers`}`);
+    expect(!reviewers.isError && JSON.parse(reviewers.text).length === 0, "status section github failed or listed reviewers for a new event");
+    const report = await call("status", { event: "smoke-test" });
+    log(`status without credentials: ${report.isError ? report.text.split("\n")[0] : "unexpectedly ok"}`);
+    expect(report.isError && !/does not apply/.test(report.text), "status without section refused its own arguments or ran without credentials");
+
     // core inside the bundle: the reference example (presets come from dist/presets, the profile from home).
     cpSync(path.join(root, "..", "..", "examples", "reference-2track"), home, { recursive: true });
     const got = await call("event_get", { event: "example-2027" });

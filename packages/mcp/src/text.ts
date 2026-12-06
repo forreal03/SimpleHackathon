@@ -96,7 +96,8 @@ What is set up and what is missing, without values or network. Start here.
   writes status.html (static) in the event folder.
 - teams: GitHub teams and pending invitations; team_no filters by name.
 - github: registered mentors and judges.
-- audit: the local audit log, newest first; tool keeps 0.2.0 operation names (e.g. "teams:apply").
+- audit: the local audit log, newest first; tool keeps 0.2.0 operation names (e.g. "teams:apply"). limit: rows,
+  default 100 (only section audit takes it).
 
 ## backend_plan
 - action create (default): tier 1 (default) plans making the sheet and its bound Apps Script project with clasp,
