@@ -133,10 +133,11 @@ jobs:
           path: package
       # npm refuses even a dry run for a version that is already on npm. Before the release commit the
       # package still has the last published version, so then a copy gets a prerelease version and goes
-      # through the same command; the tarball from the check job stays as it is.
+      # through the same command; the tarball from the check job stays as it is. The path starts with ./
+      # as in the publish job: npm reads a bare package/<file>.tgz as a GitHub repository and runs git.
       - name: npm stage publish --dry-run
         run: |
-          set -- package/*.tgz
+          set -- ./package/*.tgz
           [ "$#" = 1 ] || { echo "::error::expected one tarball, found $#"; exit 1; }
           manifest() { tar -xOzf "$1" package/package.json | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).$2"; }
           name=$(manifest "$1" name)
