@@ -224,6 +224,8 @@ if (process.env.RELEASE_TAG) {
 }
 
 // 8. Publishing waits for the owner (SPEC 18.5, REL-11).
+// The Tier 0 template's code (SPEC 18.4): only a PC with the kit test account can push it, so a person confirms it.
+record(6, 'Tier 0 템플릿 코드', 'manual', `버전을 올린 뒤 키트 시험 계정이 있는 PC에서 npm run rehearsal:google -- --template으로 템플릿에 ${version}의 백엔드 코드를 넣고 되읽기 통과를 봅니다. 태그 push 전에 합니다.`);
 record(8, '소유자 승인', 'manual', '소유자가 태그 push, release workflow의 npm environment 승인, npmjs.com Staged Packages의 2FA 승인(단계 출판)을 합니다. GitHub Release도 소유자 승인 뒤에만.');
 report();
 

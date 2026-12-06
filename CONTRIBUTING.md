@@ -39,7 +39,7 @@ M3의 완료 조건(실제 Google 계정으로 신청까지 e2e)은 `npm run reh
 
 새 백엔드 만들기는 사람의 권한 승인이 끼므로 두 번에 나눕니다. `npm run rehearsal:google -- --create`가 새 작업 폴더에서 `backend_plan` create를 적용하고 승인 전 응답(HTTP 403)까지 확인한 뒤 새 시트 주소를 터미널에만 찍습니다. 그 시트의 메뉴 SimpleHackathon › 연결로 승인하고 코드를 받으면 `npm run rehearsal:google -- --connect <작업 폴더> <코드>`가 마법사 페이지에 코드를 넣고 `doctor`로 확인합니다. 확인이 끝난 시트는 시트 편집기의 파일 › 휴지통으로 이동으로 지웁니다. 키트 시험 계정으로 `drive.google.com`을 열면 Google이 전화 인증을 요구하므로 Drive 화면은 쓰지 않습니다. 인증 화면이 나오면 멈추고 소유자에게 알립니다.
 
-Tier 0 템플릿(SPEC 8.2, Q4)은 키트 시험 계정에 있습니다. `npm run rehearsal:google -- --template`이 처음에는 템플릿 시트를 만들어 그 ID를 `kit-google.json`의 `tier0`에 적고 그다음부터는 이번 빌드의 `dist/backend/` 파일을 넣어 `clasp pull`로 되읽어 맞춰 봅니다. 사본은 원본 프로젝트의 지금 파일을 가져가므로 출판할 버전으로 빌드한 뒤 한 번 돌립니다. 이 스크립트는 공유 설정을 바꾸지 않고 링크 공개는 소유자 승인 뒤에 합니다. Tier 0 경로는 사람이 템플릿의 `/copy` 링크로 사본을 만드는 데서 시작합니다. 사본 편집기에서 배포 › 새 배포로 웹 앱을 배포해 권한을 허용합니다. 사본의 메뉴 SimpleHackathon › 연결로 코드를 받은 뒤 `npm run rehearsal:google -- --tier0 <웹 앱 주소> <코드>`로 확인합니다. 새 작업 폴더의 대회가 마법사 페이지로 주소와 코드를 넣고 `doctor`가 sha256과 서명 요청을 봅니다.
+Tier 0 템플릿(SPEC 8.2, Q4)은 키트 시험 계정에 있습니다. `npm run rehearsal:google -- --template`이 처음에는 템플릿 시트를 만들어 그 ID를 `kit-google.json`의 `tier0`에 적고 그다음부터는 이번 빌드의 `dist/backend/` 파일을 넣어 `clasp pull`로 되읽어 맞춰 봅니다. 사본은 원본 프로젝트의 지금 파일을 가져가므로 출판할 버전으로 빌드한 뒤 태그 push 전에 한 번 돌립니다(CLAUDE.md 릴리스). 템플릿은 2026-12-06 소유자 승인으로 "링크가 있는 모든 사용자, 뷰어"로 공개했고 그 `/copy` 주소가 `packages/mcp/src/google/preflight.ts`의 `TIER0_TEMPLATE_URL`에 있습니다. 이 스크립트는 공유 설정을 바꾸지 않습니다. 원본에는 빈 탭 하나와 키트 코드만 두고 데이터를 넣지 않습니다. Tier 0 경로는 사람이 템플릿의 `/copy` 링크로 사본을 만드는 데서 시작합니다. 사본 편집기에서 배포 › 새 배포로 웹 앱을 배포해 권한을 허용합니다. 사본의 메뉴 SimpleHackathon › 연결로 코드를 받은 뒤 `npm run rehearsal:google -- --tier0 <웹 앱 주소> <코드>`로 확인합니다. 새 작업 폴더의 대회가 마법사 페이지로 주소와 코드를 넣고 `doctor`가 sha256과 서명 요청을 봅니다.
 
 ## 커밋 규칙
 
