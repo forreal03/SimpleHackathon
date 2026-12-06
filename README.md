@@ -161,7 +161,7 @@ claude mcp add simple-hackathon-ops --scope user \
 
 ## 들어 있는 것
 
-![SimpleHackathon-ops architecture and stack](docs/images/architecture.svg)
+![운영진은 Claude에서 MCP 서버를 쓰고 계획을 승인합니다. 서버에는 판정 엔진이 들어 있으며 GitHub, Apps Script, 대회 시트, 로컬 기록을 다룹니다. 참가자는 사이트에서 Google 로그인으로 신청하고 심사위원과 멘토는 GitHub 팀 저장소를 읽기 전용으로 봅니다.](docs/images/architecture.svg)
 
 | 폴더 | 무엇 | 스택 |
 | --- | --- | --- |

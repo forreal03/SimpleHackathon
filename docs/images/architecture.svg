@@ -1,94 +1,94 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" width="960" height="600" role="img" aria-labelledby="t d" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
-  <title id="t">SimpleHackathon-ops architecture and stack</title>
-  <desc id="d">Participants apply through a static form page backed by Google Apps Script, which writes to Google Sheets. Operators ask Claude, which calls the simple-hackathon-ops MCP server; the server reads the roster read-only and manages the GitHub organization through a GitHub App.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" width="960" height="600" role="img" aria-labelledby="title description" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="title">SimpleHackathon-ops 0.4.0 architecture</title>
+  <desc id="description">Operators use Claude Code or Claude Desktop to call a single-file MCP server that embeds the core rules engine. Operators approve plans before the server applies changes to GitHub or Google. The server keeps local records in SQLite. Participants sign in with Google on the GitHub Pages site and apply through Apps Script, which uses the event spreadsheet. Judges and mentors have read-only access to team repositories on GitHub.</desc>
   <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0 0L10 5L0 10z" fill="#7a8292"/>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#586980"/>
     </marker>
   </defs>
 
-  <rect width="960" height="600" rx="16" fill="#ffffff"/>
-  <text x="32" y="44" font-size="20" font-weight="700" fill="#16181d">SimpleHackathon-ops</text>
-  <text x="32" y="68" font-size="13" fill="#5b6270">Participants apply on a form; operators run the GitHub org by asking Claude. Every GitHub change is plan → confirm → apply.</text>
-
-  <!-- lanes -->
-  <text x="32" y="104" font-size="12" font-weight="700" fill="#5b6270" letter-spacing="1">PARTICIPANTS · packages/forms</text>
-  <text x="636" y="104" font-size="12" font-weight="700" fill="#5b6270" letter-spacing="1">OPERATORS · packages/mcp</text>
-
-  <!-- connectors -->
-  <g fill="none" stroke="#7a8292" stroke-width="1.5">
-    <path d="M182 168V196" marker-end="url(#arrow)"/>
-    <path d="M182 268V296" marker-end="url(#arrow)"/>
-    <path d="M182 368V512H340" marker-end="url(#arrow)"/>
-    <path d="M786 168V196" marker-end="url(#arrow)"/>
-    <path d="M786 268V296" marker-end="url(#arrow)"/>
-    <path d="M786 392V472" marker-end="url(#arrow)"/>
-    <path d="M600 232H636" marker-end="url(#arrow)"/>
-    <path d="M480 480V344H636" marker-end="url(#arrow)"/>
+  <rect width="960" height="600" rx="16" fill="#fff"/>
+  <g fill="#17233a" font-weight="700">
+    <text x="28" y="43" font-size="25">SimpleHackathon-ops</text>
+    <text x="932" y="43" font-size="16" text-anchor="end">0.4.0</text>
   </g>
-  <text x="194" y="187" font-size="12" fill="#5b6270">fills in</text>
-  <text x="194" y="287" font-size="12" fill="#5b6270">answers + Google ID token</text>
-  <text x="194" y="530" font-size="12" fill="#5b6270">one row per person</text>
-  <text x="798" y="187" font-size="12" fill="#5b6270">asks in plain words</text>
-  <text x="798" y="287" font-size="12" fill="#5b6270">MCP tools over stdio</text>
-  <text x="798" y="436" font-size="12" fill="#5b6270">plan → confirm → apply</text>
-  <text x="492" y="364" font-size="12" fill="#5b6270">reads the roster</text>
-  <text x="492" y="380" font-size="12" fill="#5b6270">(read-only)</text>
+  <path d="M28 60H932" stroke="#d1dbe6"/>
 
-  <!-- participants -->
-  <g>
-    <rect x="32" y="120" width="300" height="48" rx="10" fill="#f7f8fa" stroke="#c9ced8"/>
-    <text x="182" y="149" font-size="14" font-weight="600" fill="#16181d" text-anchor="middle">Participant (browser)</text>
+  <!-- Connections between the operator's computer, GitHub and Google. -->
+  <g fill="none" stroke="#586980" stroke-width="1.6" marker-end="url(#arrow)">
+    <path d="M194 154V198"/>
+    <path d="M194 460V500"/>
+    <path d="M360 422H402"/>
+    <path d="M518 505V464"/>
+    <path d="M360 324H674"/>
+    <path d="M803 154V198"/>
+    <path d="M803 268V294"/>
+    <path d="M803 384V431"/>
   </g>
-  <g>
-    <rect x="32" y="200" width="300" height="68" rx="10" fill="#f7f8fa" stroke="#c9ced8"/>
-    <text x="48" y="226" font-size="14" font-weight="600" fill="#16181d">Application form · site/</text>
-    <text x="48" y="246" font-size="12" fill="#5b6270">HTML · CSS · vanilla JS, no build step</text>
-    <text x="48" y="262" font-size="12" fill="#5b6270">GitHub Pages · Google sign-in (GIS)</text>
-  </g>
-  <g>
-    <rect x="32" y="300" width="300" height="68" rx="10" fill="#f7f8fa" stroke="#c9ced8"/>
-    <text x="48" y="326" font-size="14" font-weight="600" fill="#16181d">Form backend · apps-script/</text>
-    <text x="48" y="346" font-size="12" fill="#5b6270">Google Apps Script (V8) web app</text>
-    <text x="48" y="362" font-size="12" fill="#5b6270">verifies token · checks period and answers</text>
+  <g fill="#3b4e65" font-size="13" text-anchor="middle">
+    <text x="194" y="181" dx="11" text-anchor="start">MCP over stdio</text>
+    <text x="516" y="313">Deploys with clasp</text>
+    <text x="516" y="345">Reads and updates sheet via backend</text>
+    <text x="518" y="490" dx="11" text-anchor="start">Read-only</text>
   </g>
 
-  <!-- middle -->
-  <g>
-    <rect x="360" y="200" width="240" height="64" rx="10" fill="#f7f8fa" stroke="#c9ced8"/>
-    <text x="376" y="226" font-size="14" font-weight="600" fill="#16181d">Gmail (Claude connector)</text>
-    <text x="376" y="246" font-size="12" fill="#5b6270">"Request to install &lt;app&gt;" emails</text>
+  <!-- Operator lane. The core engine is inside the server bundle. -->
+  <rect x="28" y="79" width="332" height="75" rx="10" fill="#f4f7fb" stroke="#bdcbdc"/>
+  <rect x="28" y="200" width="332" height="260" rx="10" fill="#eef4ff" stroke="#4d72ac" stroke-width="1.5"/>
+  <rect x="44" y="296" width="300" height="72" rx="8" fill="#fff" stroke="#bdcde5"/>
+  <rect x="44" y="385" width="300" height="59" rx="8" fill="#204680"/>
+  <rect x="28" y="502" width="332" height="70" rx="10" fill="#f4f7fb" stroke="#bdcbdc"/>
+
+  <g fill="#17233a" font-size="17" font-weight="700">
+    <text x="44" y="109">Operators</text>
+    <text x="44" y="249">simple-hackathon-ops-mcp</text>
+    <text x="56" y="321" font-size="15">Rules engine · packages/core</text>
+    <text x="44" y="530">Local records</text>
   </g>
-  <g>
-    <rect x="344" y="480" width="272" height="64" rx="10" fill="#f7f8fa" stroke="#c9ced8"/>
-    <text x="360" y="506" font-size="14" font-weight="600" fill="#16181d">Google Sheets (roster)</text>
-    <text x="360" y="526" font-size="12" fill="#5b6270">or CSV files on the operator's computer</text>
+  <g fill="#3b4e65" font-size="14">
+    <text x="44" y="134">Claude Code / Claude Desktop</text>
+    <text x="44" y="225">packages/mcp · Single-file esbuild bundle</text>
+    <text x="44" y="274">TypeScript · Node.js 22.13+ · MCP SDK · zod</text>
+    <text x="56" y="341">TypeScript · zod · YAML · esbuild</text>
+    <text x="56" y="359">Rules, scores, rankings and awards</text>
+    <text x="44" y="552">node:sqlite · Plans and audit log</text>
+  </g>
+  <g fill="#fff" text-anchor="middle">
+    <text x="194" y="409" font-size="16" font-weight="700">Plan → Human approval → Apply</text>
+    <text x="194" y="429" font-size="13">Operator confirms in the approval dialog</text>
   </g>
 
-  <!-- operators -->
-  <g>
-    <rect x="636" y="120" width="300" height="48" rx="10" fill="#f7f8fa" stroke="#c9ced8"/>
-    <text x="786" y="149" font-size="14" font-weight="600" fill="#16181d" text-anchor="middle">Operator</text>
+  <!-- GitHub operations and reviewer access. -->
+  <rect x="404" y="372" width="228" height="92" rx="10" fill="#f4f7fb" stroke="#bdcbdc"/>
+  <rect x="404" y="507" width="228" height="65" rx="10" fill="#f4f7fb" stroke="#bdcbdc"/>
+  <g fill="#17233a" font-size="17" font-weight="700">
+    <text x="420" y="399">GitHub organization</text>
+    <text x="420" y="534">Judges and mentors</text>
   </g>
-  <g>
-    <rect x="636" y="200" width="300" height="68" rx="10" fill="#f7f8fa" stroke="#c9ced8"/>
-    <text x="652" y="226" font-size="14" font-weight="600" fill="#16181d">Claude Code / Claude Desktop</text>
-    <text x="652" y="246" font-size="12" fill="#5b6270">MCP client · shows each plan and asks</text>
-    <text x="652" y="262" font-size="12" fill="#5b6270">before anything changes</text>
-  </g>
-  <g>
-    <rect x="636" y="300" width="300" height="92" rx="10" fill="#eef3ff" stroke="#2f5bd3" stroke-width="2"/>
-    <text x="652" y="326" font-size="14" font-weight="700" fill="#16181d">simple-hackathon-ops-mcp</text>
-    <text x="652" y="346" font-size="12" fill="#3d4452">TypeScript · Node.js 22+ · MCP SDK · zod</text>
-    <text x="652" y="362" font-size="12" fill="#3d4452">Octokit (GitHub App) · node:sqlite state</text>
-    <text x="652" y="378" font-size="12" fill="#3d4452">audit log · read-only Sheets access</text>
-  </g>
-  <g>
-    <rect x="636" y="476" width="300" height="68" rx="10" fill="#f7f8fa" stroke="#c9ced8"/>
-    <text x="652" y="502" font-size="14" font-weight="600" fill="#16181d">GitHub organization</text>
-    <text x="652" y="522" font-size="12" fill="#5b6270">teams · repos · deadline locks · reviewers</text>
-    <text x="652" y="538" font-size="12" fill="#5b6270">third-party app review</text>
+  <g fill="#3b4e65" font-size="14">
+    <text x="420" y="421">GitHub App · REST via fetch</text>
+    <text x="420" y="445">Team repositories and access</text>
+    <text x="420" y="555">GitHub · View team work</text>
   </g>
 
-  <text x="32" y="582" font-size="12" fill="#5b6270">Tested with Vitest (MCP server with an in-memory GitHub, Apps Script in a sandbox, the page in jsdom) · CI on Node 22 and 24</text>
+  <!-- Participant applications flow from the site to the event spreadsheet. -->
+  <rect x="676" y="79" width="256" height="75" rx="10" fill="#eef8f5" stroke="#9ebfb8"/>
+  <rect x="676" y="200" width="256" height="68" rx="10" fill="#eef8f5" stroke="#9ebfb8"/>
+  <rect x="676" y="296" width="256" height="88" rx="10" fill="#eef8f5" stroke="#9ebfb8"/>
+  <rect x="676" y="433" width="256" height="75" rx="10" fill="#eef8f5" stroke="#9ebfb8"/>
+  <g fill="#17233a" font-size="17" font-weight="700">
+    <text x="692" y="109">Participants</text>
+    <text x="692" y="226">Participant site</text>
+    <text x="692" y="323">Apps Script backend</text>
+    <text x="692" y="460">Event spreadsheet</text>
+  </g>
+  <g fill="#3b4e65" font-size="14">
+    <text x="692" y="134">Apply with Google sign-in</text>
+    <text x="692" y="246">packages/site · GitHub Pages</text>
+    <text x="692" y="262">HTML, CSS, JS · No build step</text>
+    <text x="692" y="345">packages/backend · Apps Script</text>
+    <text x="692" y="366">Verifies sign-in and applications</text>
+    <text x="692" y="483">Google Sheets · Settings and entries</text>
+  </g>
+  <text x="815" y="414" fill="#3b4e65" font-size="13">Reads and writes</text>
 </svg>
