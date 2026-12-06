@@ -1,6 +1,6 @@
 {
   "name": "simple-hackathon-ops-mcp",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "MCP server for running a hackathon on GitHub: teams and repos from a roster, deadline lock and unlock, read-only mentor/judge access, third-party app review from GitHub's emails, and schedule toggles.",
   "type": "module",
   "main": "dist/index.js",

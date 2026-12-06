@@ -13,7 +13,7 @@
 - public 전환 전에 비밀 파일과 README를 점검합니다. 공개되면 모든 브랜치가 보이므로 비밀 파일 검사도 모든 브랜치에서 합니다(최대 50개).
 - 대회가 끝나면 로컬에 남은 개인정보를 지웁니다.
 - 판정 엔진으로 설정을 검사하고 점수·순위·상을 미리 계산합니다(0.3.0부터, 아래 "판정 엔진").
-- 대회 시트와 거기 묶인 Apps Script 백엔드, 참가자 사이트 저장소를 만들고 설정을 시트와 사이트에 같은 revision으로 반영합니다. 신청자의 선발 상태와 공지도 계획으로 바꿉니다(0.4.0(아직 출판 전), 아래 "3. Google 백엔드와 참가자 로그인").
+- 대회 시트와 거기 묶인 Apps Script 백엔드, 참가자 사이트 저장소를 만들고 설정을 시트와 사이트에 같은 revision으로 반영합니다. 신청자의 선발 상태와 공지도 계획으로 바꿉니다(0.4.0부터, 아래 "3. Google 백엔드와 참가자 로그인").
 
 대회마다 바뀌는 값은 작업 폴더(`HACKATHON_OPS_HOME`)의 `events/<대회>/event.yaml` 하나에 있고 코드는 대회마다 고치지 않습니다.
 처음 사용한 대회는 [ENDPoinT 2026](https://2026endpoint.github.io)입니다.
@@ -28,7 +28,7 @@
 | 서버가 직접 묻는 승인 | MCP 클라이언트가 elicitation을 지원하면 적용 단계에서 서버가 바뀔 내용을 담은 승인 창을 사람에게 직접 띄웁니다. 모델은 이 창에 답할 수 없고 계획 결과에 `confirm_code`도 싣지 않습니다. 지원하지 않는 클라이언트에서는 계획 결과에 `confirm_code`가 함께 오고 그 코드가 있어야 실행되지만 모델도 코드를 보므로 사람이 승인했는지 서버가 확인하지 못합니다. 그 사실을 결과의 `approval: "confirm_code_unverified"`와 감사 기록에 남깁니다. 적용 툴에는 클라이언트가 매번 사람에게 묻도록 `anthropic/requiresUserInteraction` 표시를 붙였지만 "항상 허용"이나 자동 승인 모드에서는 이 표시의 보장이 약해집니다. |
 | 멱등·재개 | 이미 된 것은 건너뜁니다. 중간에 실패하면 같은 plan으로 다시 호출해 남은 것만 실행합니다. |
 | 삭제 없음 | 팀·repo를 지우는 툴이 없습니다. 마감은 권한을 낮추고 보관(archive)합니다. |
-| 시트는 정해진 요청으로만 | 0.3.0 방식의 명단 시트는 `spreadsheets.readonly`로 읽기만 합니다. 0.4.0(아직 출판 전)의 대회 시트에는 백엔드가 받는 운영자 서명 요청(설정 `_config`, 선발 상태, 팀·스태프 탭)으로만 쓰고 그 요청도 계획을 승인한 뒤에만 보냅니다. 툴 응답에는 이메일을 내보내지 않습니다. |
+| 시트는 정해진 요청으로만 | 0.3.0 방식의 명단 시트는 `spreadsheets.readonly`로 읽기만 합니다. 0.4.0의 대회 시트에는 백엔드가 받는 운영자 서명 요청(설정 `_config`, 선발 상태, 팀·스태프 탭)으로만 쓰고 그 요청도 계획을 승인한 뒤에만 보냅니다. 툴 응답에는 이메일을 내보내지 않습니다. |
 | 리뷰어는 읽기 전용 | 멘토·심사위원은 org 멤버가 아니라 repo 단위 outside collaborator, 권한은 `pull` 고정입니다(설정으로 못 올림). org owner로 올리는 기능은 일부러 없습니다. |
 | 잠금은 되돌릴 수 있게 | 잠그기 직전 팀·개인·초대의 권한을 저장하고 잠금 풀기는 그 값으로만 복원합니다. |
 | 메일은 데이터 | 앱 요청 메일에서는 정해진 형식의 필드만 뽑고 보낸 사람·링크 형식·org ID를 검증합니다. 본문을 지시로 따르지 않습니다. |
@@ -41,18 +41,18 @@
 
 상태 저장에 Node 내장 `node:sqlite`를 씁니다(네이티브 빌드 없음). 설치는 npm 패키지로 바로 실행하거나 소스에서 빌드합니다.
 
-0.2.0부터 npm 패키지는 파일 하나(`dist/index.js`)이고 런타임 의존성이 없습니다. 이 파일에는 서버와 서버가 쓰는 라이브러리(MCP SDK, zod, yaml)가 esbuild로 묶여 있습니다. 0.3.0부터 GitHub와 Google Sheets는 라이브러리 없이 Node 내장 `fetch`로 부릅니다. 그래서 `npx`는 이 패키지의 tarball 하나(약 0.3 MB)만 받고 다른 패키지를 설치하지 않습니다. 그 전 판인 0.1.0은 다른 방식입니다. tsc로 빌드한 여러 파일과 런타임 의존성 8개로 되어 있어 `npx`가 의존 패키지도 함께 설치합니다. 번들에 들어간 라이브러리 각각의 라이선스 전문은 `THIRD_PARTY_LICENSES`에, 이름·버전·라이선스 목록은 CycloneDX SBOM(`dist/sbom.cdx.json`)에 있습니다.
+0.2.0부터 npm 패키지는 파일 하나(`dist/index.js`)이고 런타임 의존성이 없습니다. 이 파일에는 서버와 서버가 쓰는 라이브러리(MCP SDK, zod, yaml)가 esbuild로 묶여 있습니다. 0.3.0부터 GitHub와 Google Sheets는 라이브러리 없이 Node 내장 `fetch`로 부릅니다. 그래서 `npx`는 이 패키지의 tarball 하나(약 0.4 MB)만 받고 다른 패키지를 설치하지 않습니다. 그 전 판인 0.1.0은 다른 방식입니다. tsc로 빌드한 여러 파일과 런타임 의존성 8개로 되어 있어 `npx`가 의존 패키지도 함께 설치합니다. 번들에 들어간 라이브러리 각각의 라이선스 전문은 `THIRD_PARTY_LICENSES`에, 이름·버전·라이선스 목록은 CycloneDX SBOM(`dist/sbom.cdx.json`)에 있습니다.
 
 ```bash
-# npm 패키지로 (MCP 클라이언트 설정에 command: npx, args: [-y, simple-hackathon-ops-mcp@0.3.0])
-npx -y simple-hackathon-ops-mcp@0.3.0
+# npm 패키지로 (MCP 클라이언트 설정에 command: npx, args: [-y, simple-hackathon-ops-mcp@0.4.0])
+npx -y simple-hackathon-ops-mcp@0.4.0
 
 # 소스에서
 git clone https://github.com/forreal03/SimpleHackathon.git && cd SimpleHackathon
 npm install && npm run build      # packages/mcp/dist/index.js (번들 파일 하나)
 ```
 
-**버전 고정**: MCP 클라이언트 설정에는 `simple-hackathon-ops-mcp@0.3.0`처럼 정확한 버전을 적기를 권합니다. 버전을 적지 않으면 npx가 실행할 때 최신 버전을 받아 오므로, 확인하지 않은 새 버전이 대회 중에 그대로 돌 수 있습니다. 새 버전으로 올릴 때는 릴리스 노트를 확인하고 숫자를 바꿉니다.
+**버전 고정**: MCP 클라이언트 설정에는 `simple-hackathon-ops-mcp@0.4.0`처럼 정확한 버전을 적기를 권합니다. 버전을 적지 않으면 npx가 실행할 때 최신 버전을 받아 오므로, 확인하지 않은 새 버전이 대회 중에 그대로 돌 수 있습니다. 새 버전으로 올릴 때는 릴리스 노트를 확인하고 숫자를 바꿉니다.
 번들 안 라이브러리는 설치한 쪽의 `npm audit`에 보이지 않습니다. 그래서 이 저장소의 CI가 push마다, 그리고 매주 한 번 번들에 든 라이브러리의 보안 권고를 확인합니다(`scripts/audit-bundle.mjs`. GitHub는 60일 동안 활동이 없는 공개 저장소의 예약 실행을 멈춥니다). Dependabot은 `package.json`에 적은 직접 의존성의 새 버전을 올리고 번들 안의 간접 의존성에 대한 보안 수정 PR은 저장소 설정의 Dependabot security updates가 켜져 있을 때 올립니다. 권고가 나오면 다시 빌드해 새 버전을 냅니다. 0.2.0부터는 GitHub Actions의 trusted publishing으로 출판하므로 빌드 출처 증명(provenance)이 붙고 설치한 폴더에서 `npm audit signatures`로 확인할 수 있습니다(SPEC Q5).
 
 **작업 폴더**: 대회 설정과 기록을 둘 폴더를 하나 정해 `HACKATHON_OPS_HOME`으로 지정합니다(예: `~/hackathon-ops`).
@@ -72,7 +72,7 @@ GitHub → Settings → Developer settings → GitHub Apps → New GitHub App
   | Repository → Administration | Read and write | repo 생성, 팀·협업자 권한, ruleset, 공개 전환, 보관 |
   | Repository → Contents | Read and write | 제출 태그, README·파일 목록·커밋 읽기 |
   | Repository → Metadata | Read-only | 기본 |
-  | Repository → Pages | Read and write | 참가자 사이트 저장소의 GitHub Pages 켜기(0.4.0(아직 출판 전)) |
+  | Repository → Pages | Read and write | 참가자 사이트 저장소의 GitHub Pages 켜기(0.4.0부터) |
 
 - Private key를 만들어 안전한 곳에 저장하고 App ID를 적어 둡니다.
 - 대회 org에 설치합니다. 이 앱은 모든 repo를 관리해야 하므로 All repositories로 설치합니다. 이 앱 자신은 앱 정책 점검에서 빠집니다.
@@ -88,7 +88,7 @@ MCP 서버 자체는 org에 등록하지 않습니다. 서버는 운영진 PC에
 
 ### 3. Google 백엔드와 참가자 로그인
 
-0.4.0(아직 출판 전)부터 대회마다 Google 시트 하나와 거기 묶인 Apps Script 백엔드가 신청을 받습니다. 키트가 만들 수 있는 것은 키트가 하고 Google이 사람에게만 허락하는 단계는 `google_preflight`가 빈도, 이유, 바로가기와 함께 알려 줍니다. 어느 길로 갈지(Tier)도 이 도구가 고릅니다. PC에 Node 22.13 이상과 npx가 있으면 Tier 1, 없거나 Workspace 정책이 clasp를 막으면 Tier 0입니다.
+0.4.0부터 대회마다 Google 시트 하나와 거기 묶인 Apps Script 백엔드가 신청을 받습니다. 키트가 만들 수 있는 것은 키트가 하고 Google이 사람에게만 허락하는 단계는 `google_preflight`가 빈도, 이유, 바로가기와 함께 알려 줍니다. 어느 길로 갈지(Tier)도 이 도구가 고릅니다. PC에 Node 22.13 이상과 npx가 있으면 Tier 1, 없거나 Workspace 정책이 clasp를 막으면 Tier 0입니다.
 
 사람이 하는 단계는 아래 표에 있습니다. 순서대로 하면 되고 `setup_status`와 `google_preflight`가 끝난 단계를 표시합니다.
 
@@ -107,7 +107,7 @@ Tier 1에서는 "대회 열어줘"라고 하면 `event_init_plan`이 사이트 �
 
 ### 4. 명단: 로컬 CSV 또는 구글 시트
 
-0.3.0까지의 명단 방식입니다. 대회 시트(위 3번)에 묶인 대회는 시트의 `participants`·`teams` 탭에서 명단을 읽고 이 설정을 무시합니다. 0.4.0(아직 출판 전)은 `roster` 칸이 있으면 경고하고 0.5.0에서 없앱니다(CHANGELOG 0.4.0). 명단을 어디에 둘지는 대회마다 고릅니다. `setup_wizard`(action init)에서 정하거나, 나중에 `setup_wizard`(action roster_source)로 바꿉니다.
+0.3.0까지의 명단 방식입니다. 대회 시트(위 3번)에 묶인 대회는 시트의 `participants`·`teams` 탭에서 명단을 읽고 이 설정을 무시합니다. 0.4.0은 `roster` 칸이 있으면 경고하고 0.5.0에서 없앱니다(CHANGELOG 0.4.0). 명단을 어디에 둘지는 대회마다 고릅니다. `setup_wizard`(action init)에서 정하거나, 나중에 `setup_wizard`(action roster_source)로 바꿉니다.
 
 | 방식 | 언제 | 준비 |
 | --- | --- | --- |
@@ -138,7 +138,7 @@ Claude Desktop (`claude_desktop_config.json`, Windows 예시):
   "mcpServers": {
     "simple-hackathon-ops": {
       "command": "npx",
-      "args": ["-y", "simple-hackathon-ops-mcp@0.3.0"],
+      "args": ["-y", "simple-hackathon-ops-mcp@0.4.0"],
       "env": {
         "HACKATHON_OPS_HOME": "C:\\Users\\me\\hackathon-ops",
         "GITHUB_APP_ID": "123456",
@@ -159,7 +159,7 @@ claude mcp add simple-hackathon-ops --scope user \
   -e GITHUB_APP_ID=123456 \
   -e GITHUB_APP_PRIVATE_KEY_PATH=/path/to/key.pem \
   -e GOOGLE_APPLICATION_CREDENTIALS=/path/to/service-account.json \
-  -- npx -y simple-hackathon-ops-mcp@0.3.0
+  -- npx -y simple-hackathon-ops-mcp@0.4.0
 ```
 
 `--scope user`면 어느 폴더에서 연 세션에서도 쓰입니다(`local`은 그 폴더에서만). 환경 변수 전체는 [config/.env.example](../../config/.env.example)에 있습니다.
@@ -168,7 +168,7 @@ claude mcp add simple-hackathon-ops --scope user \
 ## 대회 설정
 
 "새 대회 만들어줘: event_id `my-hack-2027`, org `MyHack2027`"라고 하면 `setup_wizard`가
-[config/event.example.yaml](../../config/event.example.yaml)로 `<HACKATHON_OPS_HOME>/events/my-hack-2027/event.yaml`을 만듭니다. 0.3.0부터 이 양식은 v2 설정(`schema: 2`)이고 0.2.0까지는 0.1.0 형식이었습니다. 0.4.0(아직 출판 전)의 양식에는 명단 칸(`roster`)이 없고 명단은 `event_init_plan`이 만드는 대회 시트에서 받습니다(위 3번). 아래 표의 `roster` 항목은 0.3.0에서 만든 대회의 칸입니다.
+[config/event.example.yaml](../../config/event.example.yaml)로 `<HACKATHON_OPS_HOME>/events/my-hack-2027/event.yaml`을 만듭니다. 0.3.0부터 이 양식은 v2 설정(`schema: 2`)이고 0.2.0까지는 0.1.0 형식이었습니다. 0.4.0의 양식에는 명단 칸(`roster`)이 없고 명단은 `event_init_plan`이 만드는 대회 시트에서 받습니다(위 3번). 아래 표의 `roster` 항목은 0.3.0에서 만든 대회의 칸입니다.
 
 0.3.0부터는 `setup_status`가 무엇이 비어 있는지 값 없이 알려 줍니다. GitHub App은 `setup_wizard`(action github, 인자 `org`)가 여는 내 PC의 페이지(`127.0.0.1`, 일회용 링크, 15분)에서 만들거나 연결합니다. App ID는 작업 폴더의 `config.json`에, 개인 키는 OS 키체인(macOS, Linux)이나 권한 0600 `secrets.env`에 저장되고 대화에는 나오지 않습니다. 환경 변수(`GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY_PATH`)가 있으면 그것이 먼저입니다. 모드는 `config.json`의 `mode`나 `HACKATHON_OPS_MODE`로 정하고 `setup_wizard`(action mode)로 바꿉니다. 비개발자 모드(guided, 기본)의 계획은 쉬운 말 요약을, 개발자 모드(developer)는 JSON Patch와 편집 값, 파일 위치까지 보여 줍니다.
 
@@ -207,20 +207,20 @@ claude mcp add simple-hackathon-ops --scope user \
 
 ## 판정 엔진
 
-0.3.0부터 들어 있는 기능입니다(npm의 0.2.0에는 없습니다). 이 도구들은 `events/<대회>/event.yaml`을 v2 설정(`schema: 2`, [`examples/reference-2track`](../../examples/reference-2track) 참고)으로 읽습니다. 프로필은 `<HACKATHON_OPS_HOME>/profiles/`에서, preset은 패키지 안에서 찾습니다. GitHub 도구도 v2 설정을 읽습니다. 이때는 `addons.github_ops`를 켭니다. 명단은 대회 시트에서 읽고 0.3.0의 MCP 전용 `roster` 섹션은 0.4.0(아직 출판 전)에서 경고와 함께 읽습니다. 0.1.0 형식의 `event.yaml`도 GitHub 도구는 그대로 읽고 `event_get`이 v2로 옮긴 결과를 보여 줍니다. 파일로 옮기려면 `simple-hackathon migrate <event.yaml> --from 0.1.0 --out <폴더>`를 씁니다. 이 CLI는 0.4.0(아직 출판 전)부터 이 패키지의 실행 파일에 들어 있어 서버를 띄우는 명령 뒤에 `migrate …`를 붙여 부릅니다(`simple-hackathon-ops-mcp migrate …`, 설치했다면 `simple-hackathon migrate …`). 명령 목록은 [사용 안내의 CLI](../../docs/usage/README.md#33-cli)에 있습니다.
+0.3.0부터 들어 있는 기능입니다(npm의 0.2.0에는 없습니다). 이 도구들은 `events/<대회>/event.yaml`을 v2 설정(`schema: 2`, [`examples/reference-2track`](../../examples/reference-2track) 참고)으로 읽습니다. 프로필은 `<HACKATHON_OPS_HOME>/profiles/`에서, preset은 패키지 안에서 찾습니다. GitHub 도구도 v2 설정을 읽습니다. 이때는 `addons.github_ops`를 켭니다. 명단은 대회 시트에서 읽고 0.3.0의 MCP 전용 `roster` 섹션은 0.4.0에서 경고와 함께 읽습니다. 0.1.0 형식의 `event.yaml`도 GitHub 도구는 그대로 읽고 `event_get`이 v2로 옮긴 결과를 보여 줍니다. 파일로 옮기려면 `simple-hackathon migrate <event.yaml> --from 0.1.0 --out <폴더>`를 씁니다. 이 CLI는 0.4.0부터 이 패키지의 실행 파일에 들어 있어 서버를 띄우는 명령 뒤에 `migrate …`를 붙여 부릅니다(`simple-hackathon-ops-mcp migrate …`, 설치했다면 `simple-hackathon migrate …`). 명령 목록은 [사용 안내의 CLI](../../docs/usage/README.md#33-cli)에 있습니다.
 
 | 툴 | 하는 일 |
 | --- | --- |
 | `event_get` | 설정을 검사하고 트랙·부문별 기준의 실효 비중과 만점, 점수 식, 동점 규칙, 부문 규칙, 일정, 켠 add-on을 보여 줍니다. 읽기 전용입니다. |
 | `event_plan` | 설정 파일과 반영본의 차이(JSON Patch)로 계획을 만듭니다. `sample`에 팀, 심사위원별 원점수, 득표를 주면 새 설정으로 점수·순위·상을 계산하고 반영본 설정과 비교합니다. 아무것도 바꾸지 않습니다. |
-| `decisions_plan` | 회의록이나 공문에서 뽑은 결정 패치(resource `hackathon://schema/decision-patch`)로 `event.yaml` 편집과 새 revision을 계획합니다. 결정마다 원문 인용이 문서에 그대로 있는지 확인하고 인용은 해시로만 남깁니다. 상금 합계와 예산, 높은 영향 결정(add-on 켜기, 심사위원·멘토 추가)을 따로 보여 줍니다. 명단(팀, 스태프) 결정은 0.3.0에서는 검사만 하고 0.4.0(아직 출판 전)부터 대회 시트의 `teams`·`staff` 탭에 씁니다. 문서를 읽는 절차는 prompt `import_decisions`가 안내합니다. |
-| `plan_apply` | 모든 계획을 위 "안전장치"의 승인 흐름으로 적용합니다. `event_plan`의 계획은 대회 시트에 묶이지 않은 대회에서 대회 폴더의 `applied/_config.json`과 `applied/event.json`을 같은 revision으로 쓰고 묶인 대회(0.4.0(아직 출판 전))에서는 시트의 `_config`와 사이트의 `event.json`에 씁니다. |
+| `decisions_plan` | 회의록이나 공문에서 뽑은 결정 패치(resource `hackathon://schema/decision-patch`)로 `event.yaml` 편집과 새 revision을 계획합니다. 결정마다 원문 인용이 문서에 그대로 있는지 확인하고 인용은 해시로만 남깁니다. 상금 합계와 예산, 높은 영향 결정(add-on 켜기, 심사위원·멘토 추가)을 따로 보여 줍니다. 명단(팀, 스태프) 결정은 0.3.0에서는 검사만 하고 0.4.0부터 대회 시트의 `teams`·`staff` 탭에 씁니다. 문서를 읽는 절차는 prompt `import_decisions`가 안내합니다. |
+| `plan_apply` | 모든 계획을 위 "안전장치"의 승인 흐름으로 적용합니다. `event_plan`의 계획은 대회 시트에 묶이지 않은 대회에서 대회 폴더의 `applied/_config.json`과 `applied/event.json`을 같은 revision으로 쓰고 묶인 대회(0.4.0부터)에서는 시트의 `_config`와 사이트의 `event.json`에 씁니다. |
 
 `sample`의 팀과 심사위원은 이름이나 이메일이 아니라 id(영문자, 숫자, `_`, `-`)로 적습니다. 미채점 팀, 제출하지 않은 팀, 상 경계의 동점은 SPEC 7.4의 규칙대로 다루고 결과의 `blocking`과 `publishable`이 공개를 막는 이유를 알려 줍니다. 동점 순서, 수동 상, 빈 상은 `sample.decisions`로 정해 볼 수 있습니다.
 
 ## 도구 16개
 
-0.4.0(아직 출판 전)의 도구입니다. npm의 0.3.0에는 14개가 있고 `google_preflight`, `event_init_plan`, `notice_plan`, `backend_plan`이 없습니다. 한 도구가 여러 일을 하면 `action`이나 `section`으로 고릅니다. 0.2.0 이름과의 대응은 아래 "0.2.0 도구 이름"에 있습니다.
+0.4.0의 도구입니다. npm의 0.3.0에는 14개가 있고 `google_preflight`, `event_init_plan`, `notice_plan`, `backend_plan`이 없습니다. 한 도구가 여러 일을 하면 `action`이나 `section`으로 고릅니다. 0.2.0 이름과의 대응은 아래 "0.2.0 도구 이름"에 있습니다.
 
 | 툴 | 하는 일 | 바꾸는가 |
 | --- | --- | --- |
@@ -241,7 +241,7 @@ claude mcp add simple-hackathon-ops --scope user \
 | `privacy_plan` | 대회가 끝난 뒤 로컬 개인정보 정리 | 계획만 |
 | `plan_apply` | 모든 계획을 승인 흐름으로 적용 | 예 |
 
-add-on 도구 두 개는 작업 폴더의 어느 대회든 그 add-on을 켰을 때만 보입니다(0.4.0(아직 출판 전), 0.3.0에서는 늘 보임). 켜거나 끄면 서버가 `notifications/tools/list_changed`를 보내고 알림을 무시하는 클라이언트에서는 서버를 다시 띄웁니다.
+add-on 도구 두 개는 작업 폴더의 어느 대회든 그 add-on을 켰을 때만 보입니다(0.4.0부터, 0.3.0에서는 늘 보임). 켜거나 끄면 서버가 `notifications/tools/list_changed`를 보내고 알림을 무시하는 클라이언트에서는 서버를 다시 띄웁니다.
 
 | 툴 | add-on | 하는 일 | 바꾸는가 |
 | --- | --- | --- | --- |
@@ -255,14 +255,14 @@ add-on 도구 두 개는 작업 폴더의 어느 대회든 그 add-on을 켰을 
 | 처음 (0.3.0부터) | "뭐가 아직 안 됐어?" | `setup_status` |
 | 처음 (0.3.0부터) | "GitHub App 만들어줘(org는 my-hack-org)" | `setup_wizard`(action github) → 링크를 열어 App 만들기·설치 → `setup_status` |
 | 처음 (0.3.0부터) | "계획에 JSON Patch까지 보여줘" | `setup_wizard`(action mode, developer) |
-| 처음 (0.4.0부터 예정) | "구글 쪽 뭐 해야 해?" | `google_preflight` → 사람 단계(위 "3. Google 백엔드와 참가자 로그인") |
-| 처음 (0.4.0부터 예정) | "대회 열어줘, 사이트 저장소는 my-hack-2027" | `event_init_plan` → `plan_apply` → 시트 메뉴 "연결" → `setup_wizard`(action google)에 코드 → 같은 계획 다시 `plan_apply` |
-| 처음 (0.4.0부터 예정) | "참가자 로그인 클라이언트 ID 넣을게" | `setup_wizard`(action google) → `event_plan` → `plan_apply` |
+| 처음 (0.4.0부터) | "구글 쪽 뭐 해야 해?" | `google_preflight` → 사람 단계(위 "3. Google 백엔드와 참가자 로그인") |
+| 처음 (0.4.0부터) | "대회 열어줘, 사이트 저장소는 my-hack-2027" | `event_init_plan` → `plan_apply` → 시트 메뉴 "연결" → `setup_wizard`(action google)에 코드 → 같은 계획 다시 `plan_apply` |
+| 처음 (0.4.0부터) | "참가자 로그인 클라이언트 ID 넣을게" | `setup_wizard`(action google) → `event_plan` → `plan_apply` |
 | 준비 | "org 설정 점검해줘" | `doctor` |
-| 언제나 (0.4.0부터 예정) | "백엔드 괜찮아?", "시트랑 사이트 설정 맞아?" | `doctor`(section backend, drift) |
-| 모집 (0.4.0부터 예정) | "모집 시작 공지 올려줘", "남은 공지 초안 만들어줘" | `notice_plan`(action post, draft) → `plan_apply` |
-| 모집 후 (0.4.0부터 예정) | "이 사람들 합격으로 바꿔줘" | `participants_plan`(action status) → `plan_apply` |
-| 키트를 올린 뒤 (0.4.0부터 예정) | "백엔드 새 버전으로 올려줘" | `backend_plan`(action upgrade) → `plan_apply` → `doctor`(section backend) |
+| 언제나 (0.4.0부터) | "백엔드 괜찮아?", "시트랑 사이트 설정 맞아?" | `doctor`(section backend, drift) |
+| 모집 (0.4.0부터) | "모집 시작 공지 올려줘", "남은 공지 초안 만들어줘" | `notice_plan`(action post, draft) → `plan_apply` |
+| 모집 후 (0.4.0부터) | "이 사람들 합격으로 바꿔줘" | `participants_plan`(action status) → `plan_apply` |
+| 키트를 올린 뒤 (0.4.0부터) | "백엔드 새 버전으로 올려줘" | `backend_plan`(action upgrade) → `plan_apply` → `doctor`(section backend) |
 | 준비 | "멤버 repo 생성 꺼줘", "2FA 강제하면 누가 빠져?" | `repos_plan`(action org_settings) → `plan_apply` |
 | 준비 | "명단은 로컬 CSV로 할게" / "명단은 이 시트로: <링크>" | `setup_wizard`(action roster_source) |
 | 준비 | "시트 연결 확인해줘" | `doctor`(section roster) |

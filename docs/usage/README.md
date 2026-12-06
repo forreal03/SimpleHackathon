@@ -2,7 +2,7 @@
 
 SimpleHackathon-ops를 처음 보는 사람이 키트를 어떻게 쓰는지 화면과 실제 출력으로 따라가는 안내입니다. 키트를 쓰는 방법은 셋입니다. 운영진은 Claude Code 같은 MCP 클라이언트에 서버를 붙여 대화로 대회를 운영하고 참가자는 대회 사이트에서 신청합니다. 설정 파일을 git으로 직접 관리하고 싶은 사람은 개발자 모드와 CLI를 씁니다.
 
-이 안내는 main에 들어간 0.4.0(아직 출판 전)을 기준으로 씁니다. npm의 최신판은 0.3.0이고 Google 백엔드, 대회 열기(`event_init_plan`), 선발 상태, 공지(`notice_plan`)는 0.4.0에서 새로 들어옵니다([CHANGELOG](../../CHANGELOG.md)). 도구별 자세한 설명은 [MCP 서버 안내](../../packages/mcp/README.md)에 있고 이 문서는 흐름을 보여 주는 데 집중합니다.
+이 안내는 0.4.0을 기준으로 씁니다. Google 백엔드, 대회 열기(`event_init_plan`), 선발 상태, 공지(`notice_plan`)는 0.4.0에서 새로 들어왔습니다([CHANGELOG](../../CHANGELOG.md)). 도구별 자세한 설명은 [MCP 서버 안내](../../packages/mcp/README.md)에 있고 이 문서는 흐름을 보여 주는 데 집중합니다.
 
 ## 한눈에 보기
 
@@ -25,7 +25,15 @@ GitHub를 바꾸거나 시트와 사이트에 쓰는 일은 언제나 계획 →
 
 PC에 Node.js 22.13 이상이 있어야 합니다. 서버는 운영진 PC에서 돌고 대회 org에는 GitHub App만 설치합니다. 대회 설정과 기록을 둘 작업 폴더 하나를 정해 `HACKATHON_OPS_HOME`으로 넘깁니다. GitHub App은 등록한 뒤 설정 마법사로 연결하므로 처음에는 이 값 하나면 됩니다.
 
-0.4.0(아직 출판 전)을 지금 쓰려면 저장소를 받아 빌드한 번들 파일을 등록합니다. 출판된 뒤에는 `-- npx -y simple-hackathon-ops-mcp@0.4.0`처럼 정확한 버전을 적어 등록합니다([버전 고정](../../packages/mcp/README.md#1-nodejs-2213-이상)).
+npm의 0.4.0을 `npx`로 등록하고 예시처럼 정확한 버전을 적어 고정합니다([버전 고정](../../packages/mcp/README.md#1-nodejs-2213-이상)).
+
+```bash
+claude mcp add simple-hackathon-ops --scope user \
+  -e HACKATHON_OPS_HOME=$HOME/hackathon-ops \
+  -- npx -y simple-hackathon-ops-mcp@0.4.0
+```
+
+저장소를 받아 빌드한 번들 파일을 등록할 수도 있습니다.
 
 ```bash
 git clone https://github.com/forreal03/SimpleHackathon.git && cd SimpleHackathon
@@ -105,7 +113,7 @@ Tier 1 PC에서 `google_preflight`를 돌린 결과의 일부입니다. clasp �
 승인하면 바로 반영됩니다. 이 창은 서버가 직접 띄운 것이라 AI 모델은 대신 답할 수 없습니다.
 ```
 
-키트 버전이 0.3.0으로 나오는 것은 출판 전 빌드라 `package.json`의 버전이 아직 0.3.0이기 때문입니다. 승인하면 앞의 일곱 단계가 끝나고 시트 승인이 필요한 마지막 단계에서 멈춥니다.
+키트 버전이 0.3.0으로 나오는 것은 이 출력을 출판 전 빌드에서 받았기 때문입니다. 그때는 `package.json`의 버전이 아직 0.3.0이었고 npm의 0.4.0에서는 0.4.0으로 나옵니다. 승인하면 앞의 일곱 단계가 끝나고 시트 승인이 필요한 마지막 단계에서 멈춥니다.
 
 ```json
 "status": "partial",
@@ -282,7 +290,7 @@ GitHub 쪽은 org에 팀과 repo를 만듭니다. 취소했거나 대기·불합
 
 ### 3.3 CLI
 
-`simple-hackathon` CLI는 0.4.0(아직 출판 전)부터 npm 패키지 `simple-hackathon-ops-mcp`에 들어 있습니다. 따로 설치하는 패키지는 없고 MCP 서버와 같은 실행 파일입니다. 인자 없이 띄우면 MCP 서버이고 명령을 붙이면 CLI입니다. 출판된 뒤에는 `npx -y simple-hackathon-ops-mcp@0.4.0 check <event.yaml>`처럼 부르고 패키지를 설치했다면 `simple-hackathon check <event.yaml>`로도 부릅니다. 지금은 저장소를 받아 빌드한 뒤 `node packages/mcp/dist/index.js`에 명령을 붙여 부릅니다.
+`simple-hackathon` CLI는 0.4.0부터 npm 패키지 `simple-hackathon-ops-mcp`에 들어 있습니다. 따로 설치하는 패키지는 없고 MCP 서버와 같은 실행 파일입니다. 인자 없이 띄우면 MCP 서버이고 명령을 붙이면 CLI입니다. `npx -y simple-hackathon-ops-mcp@0.4.0 check <event.yaml>`처럼 부르고 패키지를 설치했다면 `simple-hackathon check <event.yaml>`로도 부릅니다. 저장소를 받아 빌드했다면 `node packages/mcp/dist/index.js`에 명령을 붙여 부릅니다.
 
 ```text
 사용법:
