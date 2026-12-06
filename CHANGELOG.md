@@ -54,6 +54,12 @@ M3(신청 시트 백엔드, 구글 자동 설치, 사이트)로 아래 항목이
 0.3.0부터 있던 버그를 고쳤습니다.
 
 - `status`를 section 없이 부르면(`html: true` 포함) 늘 `limit does not apply to status without section.` 오류가 났고 section `teams`와 `github`도 같은 오류로 실패했습니다. section `audit`만 동작했습니다. 그래서 "지금 상황 어때?" 같은 현황 질문과 현황판이 동작하지 않았습니다. 원인은 section `audit`의 `limit` 기본값(100)이 도구의 공통 입력 스키마에 남아 SDK가 모든 호출에 채우고 `limit`을 받지 않는 section이 그 값을 거절한 것입니다. `apps_review_plan`도 action `decide`의 `approvers` 기본값(`[]`) 때문에 기본 action(`list`)과 `review`, `drift`, `ingest`가 같은 방식으로 실패했습니다. 이제 여러 일을 하는 도구의 공통 입력 스키마에는 기본값이 없고 고른 일이 자기 기본값을 채웁니다(SPEC 12.4). 두 도구의 입력 스키마에서는 `limit`과 `approvers`의 `default`가 빠졌고 `limit`의 기본값은 `hackathon://guide/tools`에 적었습니다.
+- 예제 `reference-2track`의 `roster` 칸에 시트 링크만 있고 탭과 열 이름이 없어서 MCP의 GitHub 도구(`status` 등)가 이 예제를 `event.yaml is invalid`로 거절했습니다. 이제 0.3.0 명단 시트의 탭과 열 이름, 가짜 시트 ID를 적어 두어 GitHub 도구가 이 예제를 읽습니다. `roster` 칸이 남아 있으므로 `check`는 지금처럼 경고(`ROSTER_DEPRECATED`)를 하나 냅니다.
+
+출판 전 점검에서 아래도 고쳤습니다.
+
+- add-on 도구 두 개를 켜서 도구가 18개가 되면 도구 설명과 인자 설명의 합계가 4,518자로 MCP-7의 4,096자를 넘었습니다. `hackathon://guide/tools`에 이미 있는 내용을 설명에서 덜어 내어 18개일 때 3,937자, 기본 16개일 때 3,492자가 되었습니다. 결정 패치 `evidence`의 `locator`·`quote` 설명은 스키마 안에서 일곱 번 되풀이되었으므로 입력 스키마와 `hackathon://schema/decision-patch`에서 빼고 `hackathon://guide/tools`와 prompt `import_decisions`에 한 번 적었습니다. 도구 이름, 인자, 출력은 그대로입니다.
+- `github_ops`를 켜지 않은 대회에 GitHub 도구를 부르면 `roster` 칸이 없어도 `addons.github_ops`를 켜라는 오류가 먼저 나옵니다. 전에는 대회 시트를 만들라는 안내가 나왔지만 시트를 만들어도 그 대회에서는 GitHub 도구를 쓸 수 없었습니다.
 
 ## 0.3.0 (2026-12-01)
 
