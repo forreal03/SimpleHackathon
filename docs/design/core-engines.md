@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | 상태 | **구현 계약서 v2**. SPEC v0.5에 맞춘 `packages/core`의 정확한 동작 계약입니다. v1(1차 구현, 커밋 `8600713`·`d737e54`와 리뷰 수정분)을 대체합니다. v1과 달라진 점은 14장에 모았습니다. |
-| 작성일 | 2026-11-17 (2026-11-18 갱신: 검토 결과 반영, 결정 D99\~D119 추가, 15.2에 처리 상태, 15.3의 남은 질문을 SPEC 19.4 Q13·Q14·Q15로 옮김. 한국어 문체를 im-not-ai(Humanize KR) 규칙에 맞춰 다듬고 뜻, 코드, 메시지 문구는 그대로 둠. 2026-12-01: SPEC 19.4 Q13·Q14·Q15·Q16의 소유자 결정을 반영해 8.1의 `roster`·`results`, D109, 4.9, 6.8, 6.10, 8.8, 10.2의 V13·V19, 11.6, 14.1, 15.1의 D120\~D124, 15.3을 고침. 같은 날 D99의 0.3.0 경고를 소유자 결정으로 적음. 2026-12-05: 한국어 문체를 im-not-ai(Humanize KR) 2.4.8 규칙에 맞춰 다시 다듬고 뜻, 코드, 메시지 문구는 그대로 둠) |
+| 작성일 | 2026-11-17 (2026-11-18 갱신: 검토 결과 반영, 결정 D99\~D119 추가, 15.2에 처리 상태, 15.3의 남은 질문을 SPEC 19.4 Q13·Q14·Q15로 옮김. 한국어 문체를 im-not-ai(Humanize KR) 규칙에 맞춰 다듬고 뜻, 코드, 메시지 문구는 그대로 둠. 2026-12-01: SPEC 19.4 Q13·Q14·Q15·Q16의 소유자 결정을 반영해 8.1의 `roster`·`results`, D109, 4.9, 6.8, 6.10, 8.8, 10.2의 V13·V19, 11.6, 14.1, 15.1의 D120\~D124, 15.3을 고침. 같은 날 D99의 0.3.0 경고를 소유자 결정으로 적음. 2026-12-05: 한국어 문체를 im-not-ai(Humanize KR) 2.4.8 규칙에 맞춰 다시 다듬고 뜻, 코드, 메시지 문구는 그대로 둠. 2026-12-06: 11.5의 CLI를 0.4.0에 맞춤(`export --dev <dir>`, `build`의 `--revision`과 `--out` 거절, 아직 없는 `--config`와 `plan` 표시), D91을 그에 맞춤) |
 | 기준 | `docs/SPEC.md` v0.5: 5.6, 6장(V1~V24), 7장(7.1부터 7.6까지), 13.4, 14.2·14.7·14.8·14.9·14.11·14.12·14.13·14.16, 15.1, 16장, 부록 C·D |
 | 다루는 것 | 수식 언어(파서, AST 검사, 해석기, 정적 검사·lint, 시뮬레이션), 변수, 점수(루브릭·기준 트리·단계·게이트·집계·정규화·진출·최종 점수), 가산점, 순위·동점·상 배분, 결과 스냅샷과 공개 결과, 조건 언어·신청 자격·신청서 질문·부문, 일정 판정(마감·투표 창·팀별 연장), 설정 v2(스키마·JSON Schema·상속·병합·정규화·locked key·preset), add-on 레지스트리, 검증 규칙 V1~V24, `_config`·`event.json` 생성, CLI(check, build, plan, export --dev), 예제, 테스트 |
 | 다루지 않는 것 | 범용 백엔드(Apps Script), 참가자 사이트, MCP 도구의 구현. 다만 core가 그쪽에 넘기는 데이터는 여기서 정합니다: `_config`·`event.json`(11장), 원점수 행(4.3), 결과 스냅샷과 공개 결과(6.9, 6.10), 추가 확정 데이터(9.4), 부문 고정 기록(7.6), 참가자용 문장 틀(7.7). RES-10 내보내기(Devpost 호환 CSV, 원점수·판정 로그)는 MCP `export`가 원점수 행, 부문 고정 기록, 결과 스냅샷으로 만들고 그 열 정의는 core가 정하지 않습니다. |
@@ -111,11 +111,12 @@ packages/core/
 │   │   ├── compile.ts      normalizeShape, buildNormalizedConfig: ResolvedConfig → NormalizedConfig(11.1)
 │   │   ├── projection.ts   buildConfigTab, buildEventJson, publicProjection, loadConfigTab, stageLockFingerprint, hashOf, canonical(11.2~11.4, 10.3)
 │   │   ├── diff.ts         diffConfigs, planHash(11.5)
-│   │   └── export-dev.ts   exportDevLayout(11.5)
+│   │   └── export-dev.ts   exportDev(11.5)
 │   ├── results/
 │   │   ├── snapshot.ts     buildResultsSnapshot(6.9)
 │   │   └── public.ts       publicResults(6.10)
-│   └── cli.ts              11.5
+│   ├── cli-run.ts          runCli(11.5). MCP 번들도 이 함수를 부릅니다(SPEC 18.1)
+│   └── cli.ts              core dist의 실행 파일. runCli만 부릅니다
 └── test/                   13장
 ```
 
@@ -2553,12 +2554,14 @@ export function publicProjection(config: NormalizedConfig, revision?: number): E
 simple-hackathon check <file> [--home <dir>] [--json]
 simple-hackathon build <file> --site <dir> [--config <file>] [--home <dir>] [--revision <n>]
 simple-hackathon plan <file> --base <_config.json> [--out <plan.json>] [--home <dir>]
-simple-hackathon export --dev <file> --out <dir> [--home <dir>]
+simple-hackathon export --dev <dir> [--home <dir>]
 simple-hackathon migrate <file> --from 0.1.0 --out <dir>
 ```
 
-- **`check`**: 진단을 한 줄씩 `{ERROR|WARN |INFO } {id 10칸} {path}: {message}`로 찍고 `fix`가 있으면 다음 줄에 `           고칠 방법: {fix}`. 끝에 "검사 결과: 오류 {n}개, 경고 {n}개, 정보 {n}개". `--json`이면 `{ "diagnostics": [...], "summary": { "errors", "warnings", "infos" } }` 하나만 찍습니다.
-- **`build`** **[D91]**: check를 통과하면 `--site <dir>`에는 `event.json`만 쓰고 `_config.json`은 `--config <file>`을 준 때만 씁니다. `--config`의 경로(파일이 아직 없으면 부모 폴더의 realpath)가 `--site` 폴더(realpath) 안이면 인자 오류(exit 2): "비공개 설정(_config.json)은 사이트 폴더에 쓸 수 없습니다." 그래야 사이트 폴더를 그대로 Pages에 올리는 CI가 비공개 설정을 공개하지 않습니다(SPEC 6.3). 두 파일은 메모리에서 모두 만든 뒤 폴더를 만들고 임시 이름으로 쓴 다음 이름을 바꿉니다. 하나라도 실패하면 둘 다 남기지 않습니다. `--revision` 기본 0. 1차 구현의 `--out`은 받지 않고 "--out은 --site(event.json)와 --config(_config.json)로 바뀌었습니다" 인자 오류입니다(1차 구현은 배포된 적이 없음, 14장).
+0.4.0의 CLI에는 `build`의 `--config`와 `plan`이 아직 없습니다(SPEC CFG-5). `--config`가 쓰는 `_config.json`은 `plan --base`가 읽는 파일이라 둘을 함께 넣습니다. CLI는 npm 패키지 `simple-hackathon-ops-mcp`의 실행 파일 `dist/index.js` 안에 있고(SPEC 18.1) 저장소에서는 core의 `dist/cli.js`로도 부릅니다.
+
+- **`check`**: 진단을 한 줄씩 `{ERROR|WARN |INFO } {id 10칸} {path}: {message}`로 찍고 `fix`가 있으면 다음 줄에 `           고칠 방법: {fix}`. 끝에 "검사 결과: 오류 {n}개, 경고 {n}개, 정보 {n}개". `--json`이면 `{ "diagnostics": [...], "summary": { "errors", "warnings", "infos" } }` 하나만 찍습니다. 지금 core의 진단에는 `fix` 칸(1.4)이 없고 고칠 방법을 message에 함께 적으므로 fix 줄은 나오지 않습니다.
+- **`build`** **[D91]**: check를 통과하면 `--site <dir>`에는 `event.json`만 쓰고 `_config.json`은 `--config <file>`을 준 때만 씁니다. `--config`의 경로(파일이 아직 없으면 부모 폴더의 realpath)가 `--site` 폴더(realpath) 안이면 인자 오류(exit 2): "비공개 설정(_config.json)은 사이트 폴더에 쓸 수 없습니다." 그래야 사이트 폴더를 그대로 Pages에 올리는 CI가 비공개 설정을 공개하지 않습니다(SPEC 6.3). 두 파일은 메모리에서 모두 만든 뒤 폴더를 만들고 임시 이름으로 쓴 다음 이름을 바꿉니다. 하나라도 실패하면 둘 다 남기지 않습니다. `--revision` 기본 0이고 event.json에는 MCP가 사이트에 올리는 파일과 같게 맨 앞에 `revision`을 적습니다. 1차 구현의 `--out`은 받지 않고 "--out은 --site로 바뀌었습니다. event.json을 쓸 사이트 폴더를 --site <dir>로 적어 주세요." 인자 오류입니다(1차 구현은 npm에 나간 적이 없음, 14장).
 - **`plan`**(CFG-5, MODE-3) **[D91]**: `--base`의 `_config.json`을 `loadConfigTab`으로 읽고 `<file>`을 check한 뒤 오류가 없으면 아래 계획을 씁니다(`--out`이 없으면 stdout). 오류가 있으면 진단만 찍고 exit 1입니다. 비개발자 모드의 MCP `event_plan`도 같은 `diffConfigs`를 씁니다.
 
 ```ts
@@ -2592,7 +2595,7 @@ export function planHash(plan: PlanFile): string;     // hashOf(plan)
   - 적용에는 운영자 키(백엔드 HMAC, SPEC BE-5)와 GitHub App 키가 필요하므로, core CLI가 아니라 같은 npm 패키지(SPEC 18.1)의 MCP 쪽 명령 `simple-hackathon apply <plan.json>`이 `plan_apply`와 같은 엔진(기준 revision 확인, 체크포인트, SPEC 12.2)으로 적용합니다.
   - 사람 승인은 GitHub Actions environment의 required reviewers로 강제합니다(SPEC 19.4 Q5의 릴리스 승인과 같은 방식). 운영자 키는 그 environment의 secret으로만 두기 때문에 사람이 승인하기 전에는 적용 job이 키를 받지 못합니다. 승인 전에 도는 job이 계획의 쉬운 말 요약과 `plan_hash`를 run 요약에 쓰고 적용 job은 같은 `plan_hash`인지 확인합니다.
   - `apply`는 그 run의 environment 승인 기록(GitHub API의 workflow run review history)에서 `PlanApproval`을 만들어 `_log`에 남깁니다. 승인 기록이 없거나, `plan_hash`가 승인 전 job의 값과 다르거나, 계획의 `base`가 지금 `_config`의 revision·config_hash와 다르면 아무것도 바꾸지 않고 거절합니다. 운영자 키로 서명한 승인 파일은 CI가 스스로 만들 수 있어 사람 승인의 증거가 아니므로 쓰지 않습니다.
-- **`export --dev`**(MODE-2) **[D91]**: `<file>`과 그 extends 사슬의 profile·event 층(preset 제외)을 `<dir>/profiles/<이름>.yaml`, `<dir>/events/<event.id>/event.yaml`로 씁니다. 각 층의 `extends`는 그 층의 `RawLayer.extends`(8.4)를 `profile:<이름>`·`preset:<이름>@<n>` 참조로 다시 적고 층의 상대 경로 이미지(8.4의 assets)는 그 층의 새 위치 기준으로 같은 상대 경로에 복사합니다. 이미 있는 파일은 덮어쓰지 않고 exit 1입니다. Node의 `exportDevLayout(layers)`가 같은 일을 메모리에서 하고(`{ path, text }[]`, 경로 순서) MCP는 비개발자 모드의 메모리 층을 이 함수로 내보냅니다(`RawLayer.name`이 profile 이름, `RawLayer.extends`는 MCP가 채움). 병합 순서만으로는 profile이 원래 어떤 preset을 직접 extends했는지 다시 만들 수 없어서 층마다 적은 `extends`를 그대로 씁니다 **[D91]**.
+- **`export --dev`**(MODE-2) **[D91]**: 작업 폴더(`--home`, 없으면 지금 폴더)를 `<dir>`(작업 폴더 밖의 새 폴더나 빈 폴더)에 복사하고 `.gitignore`를 씁니다. git이 추적하는 것은 `profiles/`, `policies/`, `events/<id>/event.yaml`과 `events/<id>/assets/`이고 `binding.json`, `applied/`, `state.db`, `config.json`, CSV는 복사하되 git에서 뺍니다. `secrets.env`와 링크는 복사하지 않습니다. 비어 있지 않은 폴더나 작업 폴더와 겹치는 폴더면 exit 1입니다. MCP `setup_wizard` action `mode`의 `export_to`도 같은 함수 `exportDev(home, out)`를 씁니다. 2026-11-18의 계약은 `event.yaml` 하나와 그 extends 사슬을 층마다 다시 쓰는 `export --dev <file> --out <dir>`이었습니다. 작업 폴더가 이미 `profiles/`와 `events/<id>/event.yaml` 구조라서 M3 L 단계에서 폴더를 그대로 복사하는 쪽으로 정했고(SPEC 4.2의 `export --dev <폴더>`, 17장 13번) 이 계약을 그에 맞췄습니다(2026-12-06).
 - 종료 코드: 0 성공(경고 허용), 1 오류·빌드 실패·파일 없음·덮어쓰기 거절, 2 인자 오류(사용법 출력).
 - MCP 0.1.0 `event.yaml`의 변환(CFG-8)은 11.6입니다. `loadConfig`는 그 형식을 알아보고 변환을 안내합니다(8.4).
 
@@ -3098,7 +3101,7 @@ company 예제의 parity fixture는 `employment` 값을 보기 셋에서 무작�
 | D88 | 팀별 제출 마감 연장 `schedule.extensions`(비공개, 사유는 `_log`), 실효 마감·창은 `trackWindows` | 8.3, 10.2 |
 | D89 | `site.rules`, `site.code_of_conduct`, `site.policy_links`, 링크·이미지 칸의 scheme 규칙 | 8.3 |
 | D90 | 잠금 해제 기록의 `scores: keep \| rescore`, rescore는 단계 epoch를 올리고 옛 행을 집계에서 뺌. 해제는 한 번 쓰는 허가라 그 단계의 지문이 바뀐 revision이 처음 적용되면 잠금 기록을 그 지문으로 바꾸고 해제 기록을 닫음 | 4.3, 10.1 |
-| D91 | CLI `build --site`(event.json만)와 `--config`(사이트 폴더 밖), `plan`(JSON Patch), `export --dev`(층마다 `RawLayer.ref`·`extends`로 extends를 다시 씀) | 11.5, 8.4 |
+| D91 | CLI `build --site`(event.json만)와 `--config`(사이트 폴더 밖), `plan`(JSON Patch), `export --dev`(작업 폴더를 복사하고 `.gitignore`로 설정 원본만 추적. 2026-12-06에 층마다 다시 쓰던 방식에서 바꿈) | 11.5 |
 | D92 | 층 파일 스키마 `layerSchema`와 `configJsonSchema()`(`hackathon://schema/event`) | 8.9 |
 | D93 | 공개 결과 `PublicResults`(winners·ranks·scores, 허용 목록), `_results`에 스냅샷과 함께 저장, 운영자 id 규칙 | 6.10, 6.3 |
 | D94 | `loadConfigTab`: 식 원문을 다시 컴파일해 AST와 대조, config_hash 대조 | 11.2 |
