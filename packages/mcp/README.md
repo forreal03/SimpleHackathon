@@ -97,7 +97,7 @@ MCP 서버 자체는 org에 등록하지 않습니다. 서버는 운영진 PC에
 | 참가자 로그인용 OAuth 클라이언트 ID 만들기. 동의 화면은 외부·"In production"으로 두고 웹 클라이언트의 승인된 JavaScript 원본에 사이트 주소를 넣습니다. 공개 값인 클라이언트 ID를 `setup_wizard`(action google, 인자 `event`)의 페이지에 붙여 넣으면 `event.yaml`의 `site.google_client_id`에 들어가고 다음 `event_plan`·`plan_apply`가 시트와 사이트에 반영합니다. | 조직당 1회 | [Google Cloud 콘솔](https://console.cloud.google.com/auth/clients) |
 | (Tier 1) Google Apps Script API 켜기 | Google 계정당 1회 | [script.google.com/home/usersettings](https://script.google.com/home/usersettings) |
 | (Tier 1) `npx -y @google/clasp@3.4.1 login`을 터미널에서 실행하고 브라우저에서 허용 | PC당 1회 | 터미널. 브라우저에는 Google 계정 하나만 로그인한 창을 씁니다. |
-| (Tier 0) 시트와 코드 준비: 빈 시트의 확장 프로그램 › Apps Script에 키트의 `dist/backend/` 파일을 붙여 넣습니다(`google_preflight`가 자세한 순서를 줍니다). 이어서 편집기의 배포 › 새 배포를 누르면 키트의 매니페스트가 웹 앱, 실행 계정 "나", 액세스 "모든 사용자"를 미리 골라 둡니다. 배포를 누르고 "액세스 승인"에서 허용한 뒤 `/exec`로 끝나는 웹 앱 주소를 복사합니다. | 백엔드당 1회 | 시트의 Apps Script 편집기 |
+| (Tier 0) 키트 템플릿의 사본 만들기: `google_preflight`가 주는 템플릿 링크(`/copy`)를 대회 시트를 가질 Google 계정으로 열고 사본 만들기를 누르면 키트의 Apps Script도 함께 복사됩니다. 사본의 확장 프로그램 › Apps Script에서 배포 › 새 배포를 누르면 키트의 매니페스트가 웹 앱, 실행 계정 "나", 액세스 "모든 사용자"를 미리 골라 둡니다. 배포를 누르고 "액세스 승인"에서 허용한 뒤 `/exec`로 끝나는 웹 앱 주소를 복사합니다. | 백엔드당 1회 | 시트의 Apps Script 편집기 |
 | 시트 메뉴 SimpleHackathon › 연결을 누르고 권한을 검토해 허용합니다. 대화상자에 나온 10분짜리 연결 코드를 `setup_wizard`(action google)의 페이지에 넣습니다. Tier 0이면 웹 앱 주소도 같이 넣습니다. | 백엔드당 1회, 권한이 늘면 다시 | 대회 시트 |
 | 계획 승인 | 변경마다 | MCP 클라이언트의 승인 창 |
 
