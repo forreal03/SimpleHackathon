@@ -12,7 +12,7 @@ import { runsCode } from "../google/doctor.js";
 import { readBinding, writeBinding, type Binding } from "../google/binding.js";
 import { runClasp, type ClaspRunner } from "../google/clasp.js";
 import { createProject, createVersion, deploy, kitCode, pushCode, scopedAddons, VERSION_LIMIT, VERSION_WARN, type KitCode } from "../google/deploy.js";
-import { PASTE_PATH, TIER0_TEMPLATE_URL } from "../google/preflight.js";
+import { PASTE_PATH, TEMPLATE_PATH, TIER0_TEMPLATE_URL } from "../google/preflight.js";
 import { unknownOp, type Change, type PlanKind } from "./engine.js";
 
 export type BackendAction = "create" | "upgrade" | "addons" | "rollback";
@@ -156,9 +156,7 @@ export function tier0Guide(event: string) {
     plan_id: null,
     template: { url: TIER0_TEMPLATE_URL, published: !!TIER0_TEMPLATE_URL },
     steps: [
-      TIER0_TEMPLATE_URL
-        ? `Open ${TIER0_TEMPLATE_URL} and make a copy, then in the copy's Extensions › Apps Script choose Deploy › New deployment › Web app (Execute as: Me, Who has access: Anyone).`
-        : `The kit's template sheet is not published yet. ${PASTE_PATH}`,
+      TIER0_TEMPLATE_URL ? TEMPLATE_PATH : `The kit's template sheet is not published yet. ${PASTE_PATH}`,
       "In the sheet run SimpleHackathon › 연결 and allow access; a 10-minute connection code appears.",
       `Call setup_wizard action google with event ${event}; on its page give the web app address (ends in /exec) and the code.`,
       "Then doctor section backend checks health and the code's sha256.",

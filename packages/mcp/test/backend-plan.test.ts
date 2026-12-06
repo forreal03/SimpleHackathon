@@ -10,6 +10,7 @@ import { exchangeCode } from "../src/google/backend-client.js";
 import { readBinding, storeOperatorKey, writeBinding } from "../src/google/binding.js";
 import { codeSet, kitCode, type KitCode } from "../src/google/deploy.js";
 import { backendCheck } from "../src/google/doctor.js";
+import { TIER0_TEMPLATE_URL } from "../src/google/preflight.js";
 import { backendPlan, tier0Guide, type BackendCtx } from "../src/plans/backend.js";
 import { applyPlan, createPlan } from "../src/plans/engine.js";
 import { eventCtxFor } from "../src/tools/common.js";
@@ -246,11 +247,11 @@ describe("backend_plan upgrade and rollback", () => {
     expect(stopped).toMatchObject({ status: "partial", failed: { op: "version", error: expect.stringMatching(/200 versions|version_limit/) } });
   });
 
-  it("refuses upgrade before create, and tier 0 gives the paste-in path while the template is not published", async () => {
+  it("refuses upgrade before create, and tier 0 guides to the kit's template", async () => {
     await expect(plan("upgrade")).rejects.toThrow(/no backend yet/);
     const guide = tier0Guide(EVENT);
-    expect(guide).toMatchObject({ tier: 0, plan_id: null, template: { url: null, published: false } });
-    expect(guide.steps[0]).toMatch(/not published yet[\s\S]*Core\.gs, Rules\.gs and Build\.gs/);
+    expect(guide).toMatchObject({ tier: 0, plan_id: null, template: { url: TIER0_TEMPLATE_URL, published: true } });
+    expect(guide.steps[0]).toMatch(/\/copy signed in[\s\S]*Deploy › New deployment[\s\S]*\/exec/);
     expect(guide.steps.join("\n")).toMatch(/setup_wizard action google/);
   });
 

@@ -54,10 +54,12 @@ describe("google_preflight", () => {
     expect(out).toMatchObject({ recommended_tier: 0, ready: false, checks: { workspace_policy: "blocked" } });
     expect(out.admin_request).toMatch(/관리자님께[\s\S]*clasp[\s\S]*모든 사용자/);
     expect(out.notes.join("\n")).toMatch(/personal Google account/);
-    // The template does not exist yet (kit account pending): the Tier 0 step is the paste-in path.
-    expect(TIER0_TEMPLATE_URL).toBeNull();
-    expect(out.template).toEqual({ tier0_url: null, published: false });
-    expect(out.human_steps[1]!.step).toMatch(/not published yet[\s\S]*Extensions › Apps Script[\s\S]*Anyone/);
+    // The kit's template is public (owner approval 2026-12-06): the Tier 0 step copies it and deploys from its editor.
+    expect(TIER0_TEMPLATE_URL).toMatch(/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]{25,}\/copy$/);
+    expect(out.template).toEqual({ tier0_url: TIER0_TEMPLATE_URL, published: true });
+    expect(out.human_steps[1]!.step).toContain(TIER0_TEMPLATE_URL!);
+    expect(out.human_steps[1]!.step).toMatch(/Make a copy[\s\S]*Extensions › Apps Script[\s\S]*Anyone[\s\S]*\/exec/);
+    expect(out.notes.join("\n")).not.toMatch(/not published/);
   });
 
   it("recommends Tier 0 without npx and never runs clasp", async () => {

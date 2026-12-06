@@ -9,10 +9,11 @@ import { readBinding } from "./binding.js";
 import { CLASP_VERSION, ClaspError, excerptOf, runClasp, type ClaspFailure, type ClaspRunner } from "./clasp.js";
 
 /**
- * The kit's Tier 0 template sheet (`/copy` link, SPEC 8.2, Q4). It lives in the kit's own Google account, which does
- * not exist yet (owner decision 2026-12-02), so it is null and every Tier 0 answer gives the paste-in path instead.
+ * The kit's Tier 0 template sheet (`/copy` link, SPEC 8.2, 8.4 step 1, Q4): a blank sheet in the kit account whose
+ * bound project holds each release's backend code (`npm run rehearsal:google -- --template`). The owner approved
+ * its public link and this address in the kit on 2026-12-06; the sheet id is public, so brand scan skips this line.
  */
-export const TIER0_TEMPLATE_URL: string | null = null;
+export const TIER0_TEMPLATE_URL: string | null = "https://docs.google.com/spreadsheets/d/15rrAfX7pSCTQyXbi3reMYoH8_myr60p-XL1CWoVpsZg/copy"; // brand-scan: allow
 
 export const LINKS = {
   api_toggle: "https://script.google.com/home/usersettings",
@@ -20,6 +21,9 @@ export const LINKS = {
   oauth_audience: "https://console.cloud.google.com/auth/audience",
   node: "https://nodejs.org/en/download",
 };
+
+/** Tier 0 with the template: the copy brings the kit's code; deploying and approving are the person's (SPEC 8.7, M3 M). */
+export const TEMPLATE_PATH = `Open ${TIER0_TEMPLATE_URL} signed in to the Google account that will own the event's sheet and press Make a copy (the kit's Apps Script comes with it). In the copy open Extensions › Apps Script and choose Deploy › New deployment: the kit's manifest already picks Web app, Execute as: Me and Who has access: Anyone, so press Deploy, authorize access and copy the web app URL that ends in /exec.`;
 
 /** Tier 0 without the template: a blank sheet, the kit's backend files pasted into its Apps Script editor. */
 export const PASTE_PATH =
@@ -102,7 +106,7 @@ export async function googlePreflight(event: string | undefined, deps: { clasp?:
         ]
       : [
           {
-            step: TIER0_TEMPLATE_URL ? `Copy the kit's template sheet (${TIER0_TEMPLATE_URL}), then deploy it as a web app from the editor (Execute as: Me, Who has access: Anyone).` : `The kit's template sheet is not published yet. ${PASTE_PATH}`,
+            step: TIER0_TEMPLATE_URL ? TEMPLATE_PATH : `The kit's template sheet is not published yet. ${PASTE_PATH}`,
             frequency: "once per backend",
             why: "A copy does not bring the deployment or the approval with it.",
             links: TIER0_TEMPLATE_URL ? [TIER0_TEMPLATE_URL] : [],
