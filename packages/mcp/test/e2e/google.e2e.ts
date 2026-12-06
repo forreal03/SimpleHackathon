@@ -34,7 +34,8 @@ describe("google_preflight in the bundle", () => {
       expect(a.json).toMatchObject({ recommended_tier: 1, ready: true, checks: { npx: "found", clasp: { version: "3.4.1", downloaded: true, logged_in: true } } });
       expect(a.text).not.toContain("owner@example.com");
       const b = await blocked.call("google_preflight");
-      expect(b.json).toMatchObject({ recommended_tier: 0, checks: { workspace_policy: "blocked" }, template: { published: false } });
+      expect(b.json).toMatchObject({ recommended_tier: 0, checks: { workspace_policy: "blocked" }, template: { published: true } });
+      expect(b.json.human_steps[1].step).toMatch(/spreadsheets\/d\/[\w-]+\/copy[\s\S]*Deploy › New deployment/);
       expect(b.json.admin_request).toMatch(/관리자님께/);
     } finally {
       await Promise.all([ok.close(), blocked.close()]);
