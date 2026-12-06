@@ -131,8 +131,9 @@ function v2Data(text: string, file: string): unknown {
   const binding = path.join(path.dirname(file), "binding.json");
   const bound = path.isAbsolute(file) && existsSync(binding) && !!(JSON.parse(readFileSync(binding, "utf8")) as { web_app_url?: string }).web_app_url;
   if (bound) return { ...(fromV2(loaded.config, file) as object), roster: SHEET_ROSTER };
+  const data = fromV2(loaded.config, file); // first: an event without github_ops needs no roster advice
   if (!loaded.config.roster) throw new UserError(`${file}: the GitHub tools read the roster from the event sheet, and this event has none yet. Make it with event_init_plan (or backend_plan action create), or keep a roster section until 0.5.0.`);
-  return fromV2(loaded.config, file);
+  return data;
 }
 
 export function parseEventYaml(text: string, file = "event.yaml"): EventConfig {
