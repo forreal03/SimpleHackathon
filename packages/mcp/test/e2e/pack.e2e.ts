@@ -35,4 +35,11 @@ describe("npm pack -> npm install -> npx", () => {
       await server.close();
     }
   });
+
+  it("installs the simple-hackathon CLI with it (SPEC 18.1)", () => {
+    const example = path.join(REPO, "examples", "company-internal", "events", "corp-hack-2027", "event.yaml");
+    const npx = (args: string[]) => execFileSync("npx", ["--no-install", ...args], { cwd: app, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], shell: process.platform === "win32" });
+    expect(npx(["simple-hackathon", "check", example])).toContain("검사 결과: 오류 0개");
+    expect(npx(["simple-hackathon-ops-mcp", "check", example])).toContain("검사 결과: 오류 0개");
+  });
 });
