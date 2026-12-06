@@ -107,7 +107,7 @@ describe("the event sheet's roster", () => {
     await expect(plan(statusPlan, { status: "accepted", emails: [hide("kim@example.com")] })).rejects.toThrow(/no event sheet yet[\s\S]*event_init_plan/);
     const file = path.join(home, "events", EVENT, "event.yaml");
     const { readFileSync, writeFileSync } = await import("node:fs");
-    writeFileSync(file, readFileSync(file, "utf8").replace(/^roster: .*\n/m, ""));
+    writeFileSync(file, readFileSync(file, "utf8").replace(/^roster:.*\n(?: .*\n)*/m, ""));
     expect(() => loadEvent(EVENT)).toThrow(/roster from the event sheet[\s\S]*event_init_plan/);
   });
 });

@@ -67,6 +67,13 @@ submit:
 
 # 아래는 운영진만 쓰는 값이라 event.json에 들어가지 않습니다.
 github: { org: example-hackathon-org, team_name: "team{team_no}", team_no_pad: 2 }
-roster: { source: google_sheets, spreadsheet: "https://docs.google.com/spreadsheets/d/<id>/edit" }
+# 0.3.0의 명단 시트 위치입니다. 0.4.0은 경고(ROSTER_DEPRECATED)와 함께 읽고 0.5.0에서 없앱니다(examples/README.md).
+roster:
+  source: google_sheets
+  spreadsheet: EXAMPLE_ROSTER_SHEET_ID_0000 # 가짜 ID. 실제 대회는 시트 링크를 그대로 붙여 넣습니다
+  participants_tab: 웹신청
+  assignment_tab: 팀배정
+  columns: { email: 이메일, name: 성함, github_login: GitHub 아이디 }
+  assignment_columns: { team_no: 팀 번호, email: 이메일, role: 역할, track: 트랙 }
 repo: { visibility: private, readme_required_sections: [서비스 링크, 기술 스택] }
 reviewers: { expires_at: "2027-04-30T23:59:59+09:00" }
