@@ -12,7 +12,7 @@ npm 패키지 [`simple-hackathon-ops-mcp`](https://www.npmjs.com/package/simple-
 
 기존 신청 사이트를 운영 중이면 질문과 모집 기간을 대회 설정의 `intake`와 `schedule.recruit`로 옮겨 새 사이트와 범용 백엔드를 배포합니다. 기존 신청 기록은 기존 시트에서 보관합니다.
 
-0.3.0의 `roster` 칸(명단 시트나 CSV의 위치와 열 이름)은 0.4.0에서도 읽지만 검사가 경고(`ROSTER_DEPRECATED`)를 내고 0.5.0에서 없어집니다. 대회 시트(백엔드)에 묶인 대회는 시트의 `participants`·`teams` 탭에서 명단을 읽고 `roster`를 무시합니다. 옛 명단 시트와 새 시트는 열 이름과 내용이 달라 자동으로 옮기지 않습니다. 참가자는 새 사이트에서 신청해야 `participants` 탭에 들어갑니다. 팀 편성은 `decisions_plan`의 `teams` 결정이나 시트의 `teams` 탭에 다시 적은 뒤 `event.yaml`에서 `roster` 칸을 지웁니다. GitHub App에는 권한 `pages: write`를 더합니다(아래 항목).
+0.3.0의 `roster` 칸(명단 시트나 CSV의 위치와 열 이름)은 0.4.0에서도 읽지만 검사가 경고(`ROSTER_DEPRECATED`)를 내고 0.5.0에서 없어집니다. 0.4.0의 `setup_wizard` action init이 만드는 새 대회에는 이 칸이 없습니다. 대회 시트(백엔드)에 묶인 대회는 시트의 `participants`·`teams` 탭에서 명단을 읽고 `roster`를 무시합니다. 옛 명단 시트와 새 시트는 열 이름과 내용이 달라 자동으로 옮기지 않습니다. 참가자는 새 사이트에서 신청해야 `participants` 탭에 들어갑니다. 팀 편성은 `decisions_plan`의 `teams` 결정이나 시트의 `teams` 탭에 다시 적은 뒤 `event.yaml`에서 `roster` 칸을 지웁니다. GitHub App에는 권한 `pages: write`를 더합니다(아래 항목).
 
 `repo_activity`나 `apps_review_plan`을 쓰는 대회는 그 대회의 `event.yaml`에서 add-on `integrity_check`나 `apps_review`를 켭니다(`addons: { integrity_check: { enabled: true } }`). 0.4.0부터 두 도구는 켠 대회가 있을 때만 보입니다. 0.1.0 형식 `event.yaml`은 변환본에서 `integrity_check`가 켜지고 `app_policy`가 있으면 `apps_review`도 켜집니다.
 
@@ -49,10 +49,14 @@ M3(신청 시트 백엔드, 구글 자동 설치, 사이트)로 아래 항목이
 - `decisions_plan`의 팀·스태프 결정을 대회 시트의 `teams`·`staff` 탭에 씁니다. 결정한 팀으로 옮긴 사람은 원래 팀에서 빠집니다. 팀원은 이메일로 적어야 합니다. 스태프 역할은 심사위원, 멘토, 운영진뿐이고 운영자는 시트 메뉴 "운영자 추가"로만 더합니다. 시트가 없는 대회는 지금처럼 검사만 합니다. 계획에는 이메일 대신 그 해시만 남기므로 계획을 만든 뒤 서버를 다시 띄웠으면 계획을 새로 만듭니다.
 - 클라이언트가 URL 모드 elicitation을 지원하면 `setup_wizard`의 페이지(GitHub, Google)를 클라이언트가 직접 엽니다. 결과의 `opened`가 `accepted`가 아니면 지금처럼 링크를 전합니다.
 - 개발자 모드로 바꿀 때 `setup_wizard` action `mode`의 `export_to`나 CLI `simple-hackathon export --dev <폴더>`로 작업 폴더를 git 저장소용 폴더에 내보냅니다(MODE-2). `.gitignore`가 설정 원본만 추적하게 하고 `secrets.env`는 복사하지 않습니다.
+- CLI `simple-hackathon`이 npm 패키지에 들어갑니다(SPEC 18.1). 따로 설치할 패키지는 없고 MCP 서버와 같은 실행 파일에 명령을 붙여 부릅니다(`npx -y simple-hackathon-ops-mcp@0.4.0 check <event.yaml>`, 설치했다면 `simple-hackathon check <event.yaml>`). 인자 없이 띄우면 지금처럼 MCP 서버입니다. 명령은 `check`, `build`, `migrate`, `export --dev`이고 0.1.0 설정을 옮기라는 `event_get`의 안내(`simple-hackathon migrate`)도 이제 npm 패키지만으로 따라 할 수 있습니다. 저장소에서 쓰던 `node packages/core/dist/cli.js`도 그대로 됩니다.
+- CLI `check`에 `--json`이 생겨 진단과 개수를 JSON 하나로 찍습니다. `build`는 사이트 폴더를 `--site <dir>`로 받고 `--revision <n>`(기본 0)을 `event.json` 맨 앞에 적습니다. MCP가 사이트에 올리는 파일과 같은 모양입니다. 저장소에서만 쓰던 `build --out`은 `--site`로 바뀌었다는 인자 오류입니다. 진단 줄의 규칙 ID 칸은 10칸입니다(계약서 11.5).
+- `setup_wizard` action init이 `roster` 칸 없이 대회를 만듭니다. 새 대회는 `ROSTER_DEPRECATED` 경고 없이 시작하고 결과의 `next`는 `event_init_plan`으로 사이트와 대회 시트를 만들어 명단을 받으라고 안내합니다. `roster` 칸이 없는 대회는 시트가 생기기 전에도 시트의 명단을 쓰는 대회로 봅니다. 그래서 명단을 읽는 호출(`doctor` section roster, `teams_plan`, `participants_plan`)만 `event_init_plan`을 가리키고 일정, org 점검, 현황은 그대로 됩니다.
 - `status`가 `html: true`로 만드는 현황판(`status.html`)의 안내 문구를 해요체에서 합니다체로 바꿨습니다. 참가자 사이트와 같은 말투이고 뜻과 항목은 그대로입니다.
 
 0.3.0부터 있던 버그를 고쳤습니다.
 
+- `addons.github_ops`를 켜지 않은 대회(예제 `company-internal`처럼 GitHub 없이 운영하는 대회)에서 `event_get` section `schedule`이 "the GitHub tools need addons.github_ops" 오류를 냈습니다. 이제 그런 대회는 설정의 일정을 시간순(`timeline`)으로 보여 주고 저장소 마감이 없다고 알립니다.
 - `status`를 section 없이 부르면(`html: true` 포함) 늘 `limit does not apply to status without section.` 오류가 났고 section `teams`와 `github`도 같은 오류로 실패했습니다. section `audit`만 동작했습니다. 그래서 "지금 상황 어때?" 같은 현황 질문과 현황판이 동작하지 않았습니다. 원인은 section `audit`의 `limit` 기본값(100)이 도구의 공통 입력 스키마에 남아 SDK가 모든 호출에 채우고 `limit`을 받지 않는 section이 그 값을 거절한 것입니다. `apps_review_plan`도 action `decide`의 `approvers` 기본값(`[]`) 때문에 기본 action(`list`)과 `review`, `drift`, `ingest`가 같은 방식으로 실패했습니다. 이제 여러 일을 하는 도구의 공통 입력 스키마에는 기본값이 없고 고른 일이 자기 기본값을 채웁니다(SPEC 12.4). 두 도구의 입력 스키마에서는 `limit`과 `approvers`의 `default`가 빠졌고 `limit`의 기본값은 `hackathon://guide/tools`에 적었습니다.
 - 예제 `reference-2track`의 `roster` 칸에 시트 링크만 있고 탭과 열 이름이 없어서 MCP의 GitHub 도구(`status` 등)가 이 예제를 `event.yaml is invalid`로 거절했습니다. 이제 0.3.0 명단 시트의 탭과 열 이름, 가짜 시트 ID를 적어 두어 GitHub 도구가 이 예제를 읽습니다. `roster` 칸이 남아 있으므로 `check`는 지금처럼 경고(`ROSTER_DEPRECATED`)를 하나 냅니다.
 

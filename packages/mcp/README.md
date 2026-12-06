@@ -167,8 +167,8 @@ claude mcp add simple-hackathon-ops --scope user \
 
 ## 대회 설정
 
-"새 대회 만들어줘: event_id `my-hack-2027`, org `MyHack2027`, 명단은 로컬로"라고 하면 `setup_wizard`가
-[config/event.example.yaml](../../config/event.example.yaml)로 `<HACKATHON_OPS_HOME>/events/my-hack-2027/event.yaml`을 만듭니다. 0.3.0부터 이 양식은 v2 설정(`schema: 2`)이고 0.2.0까지는 0.1.0 형식이었습니다.
+"새 대회 만들어줘: event_id `my-hack-2027`, org `MyHack2027`"라고 하면 `setup_wizard`가
+[config/event.example.yaml](../../config/event.example.yaml)로 `<HACKATHON_OPS_HOME>/events/my-hack-2027/event.yaml`을 만듭니다. 0.3.0부터 이 양식은 v2 설정(`schema: 2`)이고 0.2.0까지는 0.1.0 형식이었습니다. 0.4.0(아직 출판 전)의 양식에는 명단 칸(`roster`)이 없고 명단은 `event_init_plan`이 만드는 대회 시트에서 받습니다(위 3번). 아래 표의 `roster` 항목은 0.3.0에서 만든 대회의 칸입니다.
 
 0.3.0부터는 `setup_status`가 무엇이 비어 있는지 값 없이 알려 줍니다. GitHub App은 `setup_wizard`(action github, 인자 `org`)가 여는 내 PC의 페이지(`127.0.0.1`, 일회용 링크, 15분)에서 만들거나 연결합니다. App ID는 작업 폴더의 `config.json`에, 개인 키는 OS 키체인(macOS, Linux)이나 권한 0600 `secrets.env`에 저장되고 대화에는 나오지 않습니다. 환경 변수(`GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY_PATH`)가 있으면 그것이 먼저입니다. 모드는 `config.json`의 `mode`나 `HACKATHON_OPS_MODE`로 정하고 `setup_wizard`(action mode)로 바꿉니다. 비개발자 모드(guided, 기본)의 계획은 쉬운 말 요약을, 개발자 모드(developer)는 JSON Patch와 편집 값, 파일 위치까지 보여 줍니다.
 
@@ -207,7 +207,7 @@ claude mcp add simple-hackathon-ops --scope user \
 
 ## 판정 엔진
 
-0.3.0부터 들어 있는 기능입니다(npm의 0.2.0에는 없습니다). 이 도구들은 `events/<대회>/event.yaml`을 v2 설정(`schema: 2`, [`examples/reference-2track`](../../examples/reference-2track) 참고)으로 읽습니다. 프로필은 `<HACKATHON_OPS_HOME>/profiles/`에서, preset은 패키지 안에서 찾습니다. GitHub 도구도 v2 설정을 읽습니다. 이때는 `addons.github_ops`를 켜고 0.4.0까지는 MCP 전용 `roster` 섹션에 명단 위치를 적습니다. 0.1.0 형식의 `event.yaml`도 GitHub 도구는 그대로 읽고 `event_get`이 v2로 옮긴 결과를 보여 줍니다. 파일로 옮기려면 `simple-hackathon migrate <event.yaml> --from 0.1.0 --out <폴더>`를 씁니다.
+0.3.0부터 들어 있는 기능입니다(npm의 0.2.0에는 없습니다). 이 도구들은 `events/<대회>/event.yaml`을 v2 설정(`schema: 2`, [`examples/reference-2track`](../../examples/reference-2track) 참고)으로 읽습니다. 프로필은 `<HACKATHON_OPS_HOME>/profiles/`에서, preset은 패키지 안에서 찾습니다. GitHub 도구도 v2 설정을 읽습니다. 이때는 `addons.github_ops`를 켭니다. 명단은 대회 시트에서 읽고 0.3.0의 MCP 전용 `roster` 섹션은 0.4.0(아직 출판 전)에서 경고와 함께 읽습니다. 0.1.0 형식의 `event.yaml`도 GitHub 도구는 그대로 읽고 `event_get`이 v2로 옮긴 결과를 보여 줍니다. 파일로 옮기려면 `simple-hackathon migrate <event.yaml> --from 0.1.0 --out <폴더>`를 씁니다. 이 CLI는 0.4.0(아직 출판 전)부터 이 패키지의 실행 파일에 들어 있어 서버를 띄우는 명령 뒤에 `migrate …`를 붙여 부릅니다(`simple-hackathon-ops-mcp migrate …`, 설치했다면 `simple-hackathon migrate …`). 명령 목록은 [사용 안내의 CLI](../../docs/usage/README.md#33-cli)에 있습니다.
 
 | 툴 | 하는 일 |
 | --- | --- |

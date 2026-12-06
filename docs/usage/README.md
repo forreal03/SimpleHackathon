@@ -62,7 +62,13 @@ claude mcp add simple-hackathon-ops --scope user \
 
 "새 대회 만들어줘: event_id maker-hack-2027, org example-hack-org"라고 하면 `setup_wizard`(action init)가 [`config/event.example.yaml`](../../config/event.example.yaml)로 `events/maker-hack-2027/event.yaml`을 만듭니다. 대회 이름, 일정, 트랙, 신청서 질문, 개인정보 고지는 대화로 고쳐 달라고 하거나(`event_plan`이 계획을 만듭니다) 개발자 모드에서 파일을 직접 고칩니다. `event_get`이 설정을 검사하고 심사 기준의 실효 비중과 일정을 보여 줍니다.
 
-새로 만든 설정에는 0.3.0 방식의 명단 칸(`roster`)이 들어 있어 검사할 때 `ROSTER_DEPRECATED` 경고가 하나 나옵니다. 대회 시트(1.4)에 묶인 대회는 이 칸을 무시하므로 그대로 두어도 됩니다.
+새 설정에는 명단 칸이 없어서 검사할 때 경고 없이 시작합니다. 명단은 1.4에서 만드는 대회 시트로 받습니다(1.6). 실제 결과의 `next`는 이렇습니다.
+
+```json
+"next": "Fill in event.name, the schedule, team numbers and the privacy notice in event.yaml (event_get checks it). Then doctor, and event_init_plan: it makes the site, the event sheet and its backend. Applicants sign up on the site and land in the sheet's participants tab; teams and staff go in its teams and staff tabs (decisions_plan)."
+```
+
+시트를 만들기 전에는 명단을 읽는 호출(`doctor` section roster, `teams_plan`)만 `event_init_plan`을 먼저 하라고 알려 주고 일정 보기와 org 점검은 그대로 됩니다. 0.3.0에서 만든 대회의 명단 칸(`roster`)은 0.4.0에서 `ROSTER_DEPRECATED` 경고와 함께 읽고 0.5.0에서 없어집니다. 대회 시트에 묶인 대회는 이 칸을 무시합니다.
 
 ### 1.4 Google 백엔드와 참가자 로그인
 
@@ -90,7 +96,7 @@ Tier 1 PC에서 `google_preflight`를 돌린 결과의 일부입니다. clasp �
 - 공개 저장소 example-hack-org/maker-hack-2027를 만들어 대회 사이트로 씁니다.
 - GitHub Pages를 켜고 사이트 주소를 바인딩에 적습니다.
 - 대회 시트와 묶인 Apps Script 프로젝트 만들기(clasp, 처음에는 약 263 MB 내려받기)
--  백엔드 코드 넣기(키트 0.3.0, 파일 4개, sha256 대조)
+- 백엔드 코드 넣기(키트 0.3.0, 파일 4개, sha256 대조)
 - Apps Script 버전 만들기
 - 웹 앱으로 배포(실행: 나, 액세스: 모든 사용자)
 - 로그인 없이 health 확인(승인 전이면 승인 안내)
@@ -268,7 +274,7 @@ GitHub 쪽은 org에 팀과 repo를 만듭니다. 취소했거나 대기·불합
 "next": "Set HACKATHON_OPS_HOME to ~/hackathon-ops-dev in the MCP client config and restart the server; that folder is the source from then on. …"
 ```
 
-내보낸 폴더의 `.gitignore`는 설정 원본(`profiles/`, `policies/`, `events/<id>/event.yaml`과 `assets/`)만 git이 추적하게 하고 `binding.json`, 반영본, `state.db`, 참가자 파일은 뺍니다. `secrets.env`는 복사하지 않습니다. 서버가 새 폴더를 원본으로 쓰게 하려면 결과의 `next`대로 MCP 클라이언트 설정의 `HACKATHON_OPS_HOME`을 바꾸고 서버를 다시 띄웁니다. 옛 폴더는 그대로 남습니다.
+내보낸 폴더의 `.gitignore`는 설정 원본(`profiles/`, `policies/`, `events/<id>/event.yaml`과 `assets/`)만 git이 추적하게 하고 `binding.json`, 반영본, `state.db`, 참가자 파일은 뺍니다. `secrets.env`는 복사하지 않습니다. 서버가 새 폴더를 원본으로 쓰게 하려면 결과의 `next`대로 MCP 클라이언트 설정의 `HACKATHON_OPS_HOME`을 바꾸고 서버를 다시 띄웁니다. 작업 폴더는 클라이언트가 서버를 띄울 때 넘기는 값이라 서버가 대신 바꾸지 않습니다. 옛 폴더는 그대로 남습니다.
 
 ### 3.2 설정 파일 직접 고치기
 
@@ -276,31 +282,37 @@ GitHub 쪽은 org에 팀과 repo를 만듭니다. 취소했거나 대기·불합
 
 ### 3.3 CLI
 
-`simple-hackathon` CLI는 npm 패키지에 들어 있지 않고 저장소의 `packages/core`에 있습니다. 저장소를 받아 빌드한 뒤 `node packages/core/dist/cli.js`로 부릅니다.
+`simple-hackathon` CLI는 0.4.0(아직 출판 전)부터 npm 패키지 `simple-hackathon-ops-mcp`에 들어 있습니다. 따로 설치하는 패키지는 없고 MCP 서버와 같은 실행 파일입니다. 인자 없이 띄우면 MCP 서버이고 명령을 붙이면 CLI입니다. 출판된 뒤에는 `npx -y simple-hackathon-ops-mcp@0.4.0 check <event.yaml>`처럼 부르고 패키지를 설치했다면 `simple-hackathon check <event.yaml>`로도 부릅니다. 지금은 저장소를 받아 빌드한 뒤 `node packages/mcp/dist/index.js`에 명령을 붙여 부릅니다.
 
 ```text
 사용법:
-  simple-hackathon check <event.yaml> [--home <dir>]               설정을 검사합니다. 오류가 있으면 exit 1
-  simple-hackathon build <event.yaml> --out <dir> [--home <dir>]   검사한 뒤 <dir>/event.json을 씁니다
-  simple-hackathon migrate <event.yaml> --from 0.1.0 --out <dir>   MCP 0.1.0 설정을 <dir>/events/<id>/event.yaml(v2)로 옮깁니다
-  simple-hackathon export --dev <dir> [--home <dir>]               작업 폴더를 git 저장소로 쓸 <dir>에 내보냅니다(개발자 모드)
+  simple-hackathon check <event.yaml> [--home <dir>] [--json]
+      설정을 검사합니다. 오류가 있으면 exit 1입니다. --json이면 진단을 JSON 하나로 찍습니다
+  simple-hackathon build <event.yaml> --site <dir> [--revision <n>] [--home <dir>]
+      검사한 뒤 사이트 폴더 <dir>에 event.json을 씁니다(revision 기본 0)
+  simple-hackathon migrate <event.yaml> --from 0.1.0 --out <dir>
+      MCP 0.1.0 설정을 <dir>/events/<id>/event.yaml(v2)로 옮깁니다
+  simple-hackathon export --dev <dir> [--home <dir>]
+      작업 폴더를 git 저장소로 쓸 <dir>에 내보냅니다(개발자 모드)
 ```
 
-사내 해커톤 예제를 검사한 실제 출력입니다. 오류가 있으면 exit 1로 끝나므로 CI에서 그대로 쓸 수 있습니다.
+사내 해커톤 예제를 검사한 실제 출력입니다. 오류가 있으면 exit 1로 끝나므로 CI에서 그대로 쓸 수 있고 `--json`을 붙이면 진단과 개수를 JSON 하나로 받습니다.
 
 ```console
-$ node packages/core/dist/cli.js check examples/company-internal/events/corp-hack-2027/event.yaml
-INFO  V3     scoring.criteria: 심사 총점의 만점(max_total)은 100점입니다.
+$ node packages/mcp/dist/index.js check examples/company-internal/events/corp-hack-2027/event.yaml
+INFO  V3         scoring.criteria: 심사 총점의 만점(max_total)은 100점입니다.
 검사 결과: 오류 0개, 경고 0개, 정보 1개
 ```
+
+`build`는 사이트 폴더에 공개 설정 `event.json`만 씁니다. 비공개 설정(`_config`)은 쓰지 않으므로 그 폴더를 그대로 Pages에 올려도 됩니다. 계획 파일을 만드는 `plan`과 `_config.json`을 쓰는 `build --config`는 아직 없고 설정 반영은 대화의 `event_plan`으로 합니다(3.2).
 
 대화 없이 작업 폴더를 내보낼 때는 `export --dev`를 씁니다.
 
 ```console
-$ node packages/core/dist/cli.js export --dev hackathon-ops-dev --home hackathon-ops
+$ node packages/mcp/dist/index.js export --dev hackathon-ops-dev --home hackathon-ops
 내보냈습니다: hackathon-ops-dev. git이 추적하는 설정 파일 2개, .gitignore로 뺀 파일 10개입니다.
 복사하지 않은 것: secrets.env (비밀과 링크는 옮기지 않습니다)
-MCP 설정의 HACKATHON_OPS_HOME을 이 폴더로 바꾸면 이 폴더가 원본이 됩니다.
+MCP 설정의 HACKATHON_OPS_HOME을 이 폴더로 바꾸고 서버를 다시 띄우면 이 폴더가 원본이 됩니다.
 ```
 
 ## 이 안내의 화면과 출력
