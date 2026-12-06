@@ -24,7 +24,7 @@
 ## 릴리스
 
 - 출판 전에 `npm run release:check`가 통과해야 합니다(SPEC 18.4, REL-5). npm audit 때문에 네트워크가 필요합니다. "아직 없음"과 "사람이 확인" 항목은 출력에 따로 나옵니다.
-- 출판 커밋에서 함께 바꿀 것은 `packages/mcp/package.json`의 version(`npm version X.Y.Z -w packages/mcp --no-git-tag-version`으로 바꾸면 `package-lock.json`도 함께 바뀝니다), 두 README의 `simple-hackathon-ops-mcp@버전`과 "아직 출판 전"·"예정" 문장(`packages/mcp/README.md`의 provenance 문장 포함), `CHANGELOG.md`의 그 버전 머리(날짜)와 "설정 영향"입니다. README의 고정 버전은 `check-package.mjs`가 package.json과 맞는지 봅니다.
+- 출판 커밋에서 함께 바꿀 것은 `packages/mcp/package.json`의 version(`npm version X.Y.Z -w packages/mcp --no-git-tag-version`으로 바꾸면 `package-lock.json`도 함께 바뀝니다), 두 README의 `simple-hackathon-ops-mcp@버전`, 두 README와 사용 안내(`docs/usage/README.md`)의 "아직 출판 전"·"예정" 문장(`packages/mcp/README.md`의 provenance 문장 포함), `CHANGELOG.md`의 그 버전 머리(날짜)와 "설정 영향"입니다. README의 고정 버전은 `check-package.mjs`가 package.json과 맞는지 봅니다.
 - 출판은 단계 출판(staged publishing)으로 합니다(SPEC 19.4 Q5). `vX.Y.Z` 태그를 push하면 `.github/workflows/release.yml`이 GitHub environment `npm`의 승인을 기다린 뒤 `npm stage publish`로 그 버전을 npm에 올려 둡니다. 이 버전은 소유자가 npmjs.com의 Staged Packages 탭에서 2FA로 Approve하거나 `npm stage approve <stage-id>`를 해야 공개되고 이 승인이 출판의 마지막 단계입니다. npm의 Trusted Publisher는 `npm stage publish`만 허용하므로(2026-12-01 등록) workflow에서 `npm publish`를 쓰면 거절됩니다. 태그 push와 출판은 소유자 승인이 필요합니다. environment `npm`은 2026-12-01에 만들어져 있고 Required reviewers는 소유자, 배포 허용은 `v*` 태그뿐입니다. 이 environment를 지우거나 이름을 바꾸면 다음 태그 push 때 GitHub가 보호 규칙 없는 `npm` environment를 새로 만들고 승인 없이 출판하므로 그대로 둡니다(SPEC Q5).
 - workflow는 태그가 가리키는 커밋이 main에 들어 있을 때만 출판합니다. 출판 커밋을 main에 push하고 CI가 통과한 뒤 그 커밋에 태그를 답니다.
 - Tier 0 템플릿(키트 시험 계정의 공개 `/copy` 링크, SPEC 18.4)은 출판 커밋에서 버전을 올린 뒤 그 빌드로 `npm run rehearsal:google -- --template`을 돌려 그 버전의 백엔드 코드를 넣고 되읽기 통과를 확인합니다. 사본은 원본의 지금 코드를 가져가므로 태그 push 전에 합니다. 키트 시험 계정이 있는 PC에서만 되고 `release:check`에는 "사람이 확인"으로 나옵니다. 템플릿의 공유 설정은 바꾸지 않습니다.
@@ -61,5 +61,5 @@
 - 다듬으면서 원문에 없던 대구("A가 아니라 B", "단순한 X를 넘어 Y")나 관용구를 새로 만들지 않습니다. "또한"과 앞말을 다시 설명하는 "즉"은 덜어 낼 대상이 아닙니다.
 - 새로 쓰는 소제목은 단언하는 문장보다 명사구로 씁니다. 이미 있는 제목은 링크가 가리키므로 지금처럼 바꾸지 않습니다.
 - 문장을 다듬는 일은 따로 하든 내용을 고치면서 하든 사실, 고유명사, 코드, 링크, ID, 숫자, 제목, 표 모양을 바꾸지 않습니다. 의무·허용·추측 표현("해야 합니다", "할 수 있습니다", "…로 보입니다"와 구현 계약서가 MUST·MAY로 정한 "반드시", "해도 됩니다")은 그 강도 그대로 둡니다. 의무를 단정으로, 허용을 추측으로, 추측을 단정으로 바꾸지 않습니다.
-- 따옴표로 옮긴 말(소유자 지시, 예시 발화)은 손대지 않습니다. 코드와 테스트가 글자 그대로 쓰는 문구도 그대로 둡니다. `docs/design/core-engines.md`의 메시지 표(2.8, 2.10, 6.8, 8.7, 10.1부터 10.3까지), 7.7의 참가자용 문장, CLI 출력이 그런 예입니다. `scripts/release-check.mjs`가 찾는 문구(CHANGELOG의 `설정 영향: 없음` 꼴 줄, README의 `X.Y.Z(아직 출판 전)`과 `X.Y.Z부터 예정`)는 새로 쓸 때도 그 꼴을 지킵니다.
+- 따옴표로 옮긴 말(소유자 지시, 예시 발화)은 손대지 않습니다. 코드와 테스트가 글자 그대로 쓰는 문구도 그대로 둡니다. `docs/design/core-engines.md`의 메시지 표(2.8, 2.10, 6.8, 8.7, 10.1부터 10.3까지), 7.7의 참가자용 문장, CLI 출력이 그런 예입니다. `scripts/release-check.mjs`가 찾는 문구(CHANGELOG의 `설정 영향: 없음` 꼴 줄, README와 사용 안내의 `X.Y.Z(아직 출판 전)`과 `X.Y.Z부터 예정`)는 새로 쓸 때도 그 꼴을 지킵니다.
 - 해라체로 쓴 규칙 문장(SPEC 6.4의 V 규칙, 15.1의 규칙 열)과 시험 목록(SPEC 16장), 명사형으로 끝나는 표 칸과 목록 항목, 작성일 칸의 갱신 이력(예: 기록함)은 고칠 때도 새로 쓸 때도 그 자리의 문체를 따릅니다.

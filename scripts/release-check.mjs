@@ -200,7 +200,7 @@ record(6, 'npm pack --dry-run 내용', 'ok', '1번의 smoke 안에서 check-pack
 record(6, '백엔드 번들 sha256 목록', 'ok', '1번의 smoke 안에서 check-package가 dist/SHA256SUMS와 dist/backend/의 파일을 대조');
 
 // 7. CHANGELOG has a dated section for this version that says how existing settings are affected (REL-3),
-//    and the READMEs no longer call this version unpublished (the release commit, CLAUDE.md 릴리스).
+//    and the READMEs and the usage guide no longer call this version unpublished (the release commit, CLAUDE.md 릴리스).
 const changelog = existsSync(path.join(root, 'CHANGELOG.md')) ? readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8') : '';
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const section = changelog.split(/^(?=## )/m).find((s) => new RegExp(`^## ${esc(version)}(?:\\s|$)`).test(s));
@@ -211,10 +211,10 @@ record(7, 'CHANGELOG의 설정 영향과 날짜', impact && dated ? 'ok' : 'fail
     : !impact ? `${version} 절에 "설정 영향: 없음|자동 변환|수동 조치" 줄이 없음`
     : !dated ? `"## ${version}" 머리에 출판 날짜(YYYY-MM-DD)가 없음`
     : `${version}: ${impact}`);
-const unpublished = ['README.md', 'packages/mcp/README.md'].flatMap((f) =>
+const unpublished = ['README.md', 'packages/mcp/README.md', 'docs/usage/README.md'].flatMap((f) =>
   readFileSync(path.join(root, f), 'utf8').split('\n').flatMap((line, i) =>
     line.includes(`${version}(아직 출판 전)`) || line.includes(`${version}부터 예정`) ? [`${f}:${i + 1}`] : []));
-record(7, 'README의 출판 전 문구', unpublished.length ? 'fail' : 'ok',
+record(7, 'README와 사용 안내의 출판 전 문구', unpublished.length ? 'fail' : 'ok',
   unpublished.length ? `${version}을 출판 전·예정으로 적은 줄: ${unpublished.join(', ')}` : `${version}을 출판 전으로 적은 줄 없음`);
 
 // The tag that starts the release workflow must name this version.
