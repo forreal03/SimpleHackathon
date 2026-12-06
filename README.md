@@ -26,7 +26,17 @@
 
 GitHub, 시트, 사이트를 바꾸는 일은 언제나 계획 → 승인 → 적용 순서로 일어납니다. Claude가 바뀔 내용을 계획으로 보여 주고 서버가 띄운 승인 창에서 사람이 승인해야 반영됩니다. AI 모델은 이 창에 대신 답할 수 없습니다.
 
-참가자 화면은 [공개 데모](https://forreal03.github.io/SimpleHackathon/)에서 바로 눌러 볼 수 있습니다. 데모 계정으로 신청해 보고 내 신청에서 고치거나 취소할 수 있으며 입력한 내용은 그 브라우저에만 남습니다.
+## 빠른 시작
+
+1. **참가자 화면 보기**. [공개 데모](https://forreal03.github.io/SimpleHackathon/)에서 바로 눌러 볼 수 있습니다. 데모 계정으로 신청해 보고 내 신청에서 고치거나 취소할 수 있으며 입력한 내용은 그 브라우저에만 남습니다. 대회 설정과 로컬 실행 방법은 [참가자 사이트 안내](packages/site)에 있습니다.
+2. **MCP 연결**: Node.js 22.13 이상이 있는 PC에서 Claude Code에 서버를 등록합니다. `HACKATHON_OPS_HOME`은 대회 설정과 기록을 둘 폴더입니다.
+   ```bash
+   claude mcp add simple-hackathon-ops --scope user \
+     -e HACKATHON_OPS_HOME=$HOME/hackathon-ops \
+     -- npx -y simple-hackathon-ops-mcp@0.4.0
+   ```
+   예시처럼 정확한 버전을 적어 고정하기를 권합니다([버전 고정](packages/mcp#1-nodejs-2213-이상)). GitHub App은 등록한 뒤 설정 마법사로 만들거나 연결합니다. 이미 만든 App을 환경 변수로 넘기는 방법과 Claude Desktop 설정은 [MCP 클라이언트에 등록](packages/mcp#5-mcp-클라이언트에-등록)에 있습니다.
+3. **대회 운영**: 등록한 뒤의 순서는 아래 [운영진](#운영진) 절에, 단계별 화면과 실제 출력은 [사용 안내](docs/usage/README.md)에 있습니다. 설정 파일을 git으로 관리하는 개발자 모드와 CLI도 사용 안내에 있습니다.
 
 ## 어떻게 쓰나요
 
@@ -53,22 +63,14 @@ GitHub, 시트, 사이트를 바꾸는 일은 언제나 계획 → 승인 → �
 
 운영진은 Claude Code나 Claude Desktop에 키트의 MCP 서버를 붙이고 Claude에게 말로 시킵니다. 서버는 운영진 PC에서 돌고 대회 GitHub org에는 GitHub App만 설치합니다. 운영진이 직접 만지는 화면은 내 PC에서 열리는 설정 마법사, 대회 Google 시트의 메뉴, 현황판 정도입니다.
 
-**1. 설치와 설정 마법사.** PC에 Node.js 22.13 이상이 있으면 한 줄로 등록합니다. `HACKATHON_OPS_HOME`은 대회 설정과 기록을 둘 폴더입니다.
-
-```bash
-claude mcp add simple-hackathon-ops --scope user \
-  -e HACKATHON_OPS_HOME=$HOME/hackathon-ops \
-  -- npx -y simple-hackathon-ops-mcp@0.4.0
-```
-
-"뭐가 아직 안 됐어?"라고 물으면 `setup_status`가 비어 있는 것과 다음 할 일을 알려 줍니다. "GitHub App 만들어줘(org는 example-hack-org)"라고 하면 내 PC에서만 열리는 설정 마법사 링크를 줍니다. 링크는 한 번 쓰거나 15분이 지나면 닫힙니다. GitHub App의 개인 키와 Google 연결 코드는 이 페이지에만 넣으므로 대화에 나오지 않습니다.
+**1. 설치와 설정 마법사.** 서버는 위 [빠른 시작](#빠른-시작)의 명령 한 줄로 등록합니다. 등록한 뒤 "뭐가 아직 안 됐어?"라고 물으면 `setup_status`가 비어 있는 것과 다음 할 일을 알려 줍니다. "GitHub App 만들어줘(org는 example-hack-org)"라고 하면 내 PC에서만 열리는 설정 마법사 링크를 줍니다. 링크는 한 번 쓰거나 15분이 지나면 닫힙니다. GitHub App의 개인 키와 Google 연결 코드는 이 페이지에만 넣으므로 대화에 나오지 않습니다.
 
 <p>
   <img src="docs/usage/img/wizard-github.png" alt="GitHub App 설정 마법사: 새 App 만들기와 이미 있는 App 연결" width="400">
   <img src="docs/usage/img/wizard-google.png" alt="Google 연결 페이지: 참가자 로그인 클라이언트 ID, clasp 로그인, 연결 코드" width="400">
 </p>
 
-**2. 대회 만들기.** "새 대회 만들어줘: event_id maker-hack-2027, org example-hack-org"라고 하면 대회 설정 파일 `event.yaml`이 생깁니다. 대회 이름, 일정, 트랙, 신청서 질문, 개인정보 고지는 대화로 고쳐 달라고 하면 됩니다. "구글 쪽 뭐 해야 해?"라고 물으면 `google_preflight`가 사람이 할 단계를 알려 줍니다. 참가자 로그인용 클라이언트 ID 만들기, Apps Script API 켜기, clasp 로그인처럼 Google이 사람에게만 허락하는 일이고 대부분 처음 한 번만 합니다. 그다음 "대회 열어줘"라고 하면 `event_init_plan`이 참가자 사이트 저장소, 대회 시트와 신청을 받는 백엔드, 첫 설정 반영을 한 계획으로 묶습니다.
+**2. 대회 만들기.** "새 대회 만들어줘: event_id maker-hack-2027, org example-hack-org"라고 하면 대회 설정 파일 `event.yaml`이 생깁니다. 대회 이름, 일정, 트랙, 신청서 질문, 개인정보 고지는 대화로 고쳐 달라고 하면 됩니다. "구글 쪽 뭐 해야 해?"라고 물으면 `google_preflight`가 사람이 할 단계를 알려 줍니다. 참가자 로그인용 클라이언트 ID 만들기, Apps Script API 켜기, clasp 로그인처럼 Google이 사람에게만 허락하는 일이고 대부분 처음 한 번만 합니다. 단계별 바로가기는 [Google 백엔드와 참가자 로그인](packages/mcp#3-google-백엔드와-참가자-로그인)에 있습니다. 그다음 "대회 열어줘"라고 하면 `event_init_plan`이 참가자 사이트 저장소, 대회 시트와 신청을 받는 백엔드, 첫 설정 반영을 한 계획으로 묶습니다.
 
 **3. 계획을 보고 승인.** 바꾸는 일은 모두 계획으로 먼저 나오고 적용하려 하면 서버가 승인 창을 띄웁니다. "대회 열어줘"의 승인 창 문구입니다.
 
@@ -107,7 +109,7 @@ claude mcp add simple-hackathon-ops --scope user \
 
 ![현황판: 요약 칸, 지금 할 일, 트랙별 마감](docs/usage/img/status-board.png)
 
-대회가 끝나면 "보관하고 멘토 권한 회수", "개인정보 정리"라고 해서 마무리합니다. 단계별 설명과 출력은 사용 안내의 [운영진: Claude Code에서 대화로 운영](docs/usage/README.md#1-운영진-claude-code에서-대화로-운영)에 있습니다.
+대회가 끝나면 "보관하고 멘토 권한 회수", "개인정보 정리"라고 해서 마무리합니다. 단계별 설명과 출력은 사용 안내의 [운영진: Claude Code에서 대화로 운영](docs/usage/README.md#1-운영진-claude-code에서-대화로-운영)에 있고 시점별 말하기 예시와 도구는 [대회 흐름](packages/mcp#대회-흐름) 표에 있습니다.
 
 ### 심사위원
 
@@ -172,22 +174,6 @@ claude mcp add simple-hackathon-ops --scope user \
 | [`examples`](examples) | 가짜 데이터 예제 두 개: 두 트랙 reference case(`reference-2track`)와 사내 해커톤(`company-internal`) | YAML |
 | [`config`](config) | 대회 설정 양식, 앱 정책, 팀 README 양식, 환경 변수 목록 | YAML |
 | [`docs`](docs) | 그림과 문서 | |
-
-## 빠른 시작
-
-1. **참가자 화면 보기**. [공개 데모](https://forreal03.github.io/SimpleHackathon/)에서 대회 안내와 신청 흐름을 살펴볼 수 있습니다. 대회 설정과 로컬 실행 방법은 [참가자 사이트 안내](packages/site)에 있습니다.
-2. **MCP 연결**: GitHub App을 만들어 대회 org에 설치하고 Claude Code나 Claude Desktop에 서버를 등록합니다.
-   ```bash
-   claude mcp add simple-hackathon-ops --scope user \
-     -e HACKATHON_OPS_HOME=$HOME/hackathon-ops \
-     -e GITHUB_APP_ID=123456 -e GITHUB_APP_PRIVATE_KEY_PATH=/path/to/key.pem \
-     -- npx -y simple-hackathon-ops-mcp@0.4.0
-   ```
-   0.2.0부터 서버는 런타임 의존성이 없는 파일 하나라서 `npx`가 tarball 하나만 받습니다. 그 전 판인 0.1.0은 런타임 의존성 8개를 함께 설치합니다. 예시처럼 정확한 버전을 적어 고정하기를 권합니다([버전 고정](packages/mcp#1-nodejs-2213-이상)).
-3. **Google 백엔드**(0.4.0부터): "구글 쪽 뭐 해야 해?"라고 물으면 `google_preflight`가 사람이 할 단계(참가자 로그인 클라이언트 ID, Apps Script API 켜기, clasp 로그인, 시트 메뉴 "연결")를 알려 줍니다. 이어서 "대회 열어줘"라고 하면 사이트 저장소, 대회 시트와 백엔드, 첫 설정을 한 계획으로 만듭니다. 자세한 단계는 [Google 백엔드와 참가자 로그인](packages/mcp#3-google-백엔드와-참가자-로그인)에 있습니다.
-4. **운영**: "새 대회 만들어줘, 명단은 이 시트로" → "명단 확인해줘" → "팀 만들고 초대해줘" → "마감 잠가줘"처럼 말합니다. 바뀔 목록을 먼저 보여 주고 확인한 뒤에만 적용합니다. 자세한 흐름은 [`packages/mcp`](packages/mcp#대회-흐름)에 있습니다.
-
-운영진, 참가자, 개발자가 키트를 쓰는 방법은 화면 캡처와 실제 출력을 곁들인 [사용 안내](docs/usage/README.md)에 차례로 정리했습니다.
 
 ## 지키는 것
 
