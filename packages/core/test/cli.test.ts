@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -29,13 +29,25 @@ describe("simple-hackathon CLI on the examples", () => {
       expect(lines).toEqual([expect.stringMatching(/^INFO {2}V3 +scoring\.criteria: /), ...roster, `검사 결과: 오류 0개, 경고 ${roster.length}개, 정보 1개`]);
     });
 
-    it(`build writes event.json for ${name}`, async () => {
+    it(`build writes event.json for ${name} into the site folder, revision first`, async () => {
       const dir = path.join(out, "site");
-      expect(await runCli(["build", EXAMPLES[name], "--out", dir])).toBe(0);
+      expect(await runCli(["build", EXAMPLES[name], "--site", dir])).toBe(0);
       const written = readFileSync(path.join(dir, "event.json"), "utf8");
-      expect(JSON.parse(written)).toEqual(buildExample(name).eventJson);
+      expect(JSON.parse(written)).toEqual({ revision: 0, ...buildExample(name).eventJson });
+      expect(Object.keys(JSON.parse(written))[0]).toBe("revision");
       expect(written.endsWith("}\n")).toBe(true);
+      expect(readdirSync(dir)).toEqual(["event.json"]);
       expect(lines.at(-1)).toMatch(/^event\.json을 썼습니다: .*event\.json$/);
+      expect(await runCli(["build", EXAMPLES[name], "--site", dir, "--revision", "3"])).toBe(0);
+      expect(JSON.parse(readFileSync(path.join(dir, "event.json"), "utf8")).revision).toBe(3);
+    });
+
+    it(`check --json prints one JSON document for ${name}`, async () => {
+      expect(await runCli(["check", EXAMPLES[name], "--json"])).toBe(0);
+      expect(lines).toHaveLength(1);
+      const doc = JSON.parse(lines[0]!);
+      expect(doc.summary).toEqual({ errors: 0, warnings: name === "reference" ? 1 : 0, infos: 1 });
+      expect(doc.diagnostics[0]).toMatchObject({ id: "V3", severity: "info", path: "scoring.criteria" });
     });
   }
 });
@@ -47,9 +59,12 @@ describe("simple-hackathon CLI errors", () => {
     const file = path.join(home, "events", "bad", "event.yaml");
     writeFileSync(file, "schema: 2\nkind: event\nevent: { id: bad-1, name: Bad }\nprivacy: { purpose: 확인, items: [email], refusal: 불가, contact: 운영진 }\n");
     expect(await runCli(["check", file])).toBe(1);
-    expect(lines).toContain("ERROR V7     privacy.retention.days_after_event: 개인정보 고지에 보유기간이(가) 없습니다. privacy.retention.days_after_event를 적어 주세요. 개인정보 보호법이 목적·항목·보유기간·거부 시 불이익·문의처의 고지를 요구합니다.");
-    expect(await runCli(["build", file, "--out", path.join(out, "site")])).toBe(1);
+    expect(lines).toContain("ERROR V7         privacy.retention.days_after_event: 개인정보 고지에 보유기간이(가) 없습니다. privacy.retention.days_after_event를 적어 주세요. 개인정보 보호법이 목적·항목·보유기간·거부 시 불이익·문의처의 고지를 요구합니다.");
+    expect(await runCli(["build", file, "--site", path.join(out, "site")])).toBe(1);
     expect(lines.at(-1)).toBe("오류가 있어 event.json을 만들지 않았습니다.");
+    lines = [];
+    expect(await runCli(["check", file, "--json"])).toBe(1);
+    expect(JSON.parse(lines.join("\n")).summary.errors).toBeGreaterThan(0);
     expect(existsSync(path.join(out, "site"))).toBe(false);
   });
 
@@ -58,7 +73,7 @@ describe("simple-hackathon CLI errors", () => {
     const body = "intake: { fields: [ { key: 성함, type: text, roster: name } ] }\ntracks: { a: { name: A } }\nscoring: { criteria: [ { key: x, name: X, max: 10 } ], formula: 'judge +', overrides: [ { when: { track: a }, formula: judge } ] }\n";
     writeFileSync(file, `schema: 2\nkind: event\nevent: { id: shadow-1, name: Shadow }\n${body}`);
     expect(await runCli(["check", file])).toBe(1);
-    expect(lines).toContain("ERROR V4     scoring.formula: 8번째 글자 근처: 식이 끝나기 전에 값(숫자, 변수, 함수, 괄호)이 하나 더 와야 합니다.");
+    expect(lines).toContain("ERROR V4         scoring.formula: 8번째 글자 근처: 식이 끝나기 전에 값(숫자, 변수, 함수, 괄호)이 하나 더 와야 합니다.");
   });
 
   it("exits 1 with a message, and writes nothing, when build fails after check passed", async () => {
@@ -66,7 +81,7 @@ describe("simple-hackathon CLI errors", () => {
     writeFileSync(file, "schema: 2\nkind: profile\nintake: { fields: [ { key: 성함, type: text, roster: name } ] }\n");
     expect(await runCli(["check", file])).toBe(0);
     const site = path.join(out, "site");
-    expect(await runCli(["build", file, "--out", site])).toBe(1);
+    expect(await runCli(["build", file, "--site", site])).toBe(1);
     expect(lines.at(-1)).toBe("event.json을 만들지 못했습니다: event.json은 kind: event이고 event.id가 있는 설정에서만 만듭니다.");
     expect(existsSync(site)).toBe(false);
   });
@@ -85,11 +100,19 @@ describe("simple-hackathon CLI errors", () => {
   });
 
   it("exits 2 with the usage for bad arguments", async () => {
-    for (const argv of [[], ["lint", "x.yaml"], ["check"], ["check", "a.yaml", "b.yaml"], ["build", "a.yaml"], ["check", "a.yaml", "--home"], ["check", "a.yaml", "--fast"]]) {
+    const bad = [[], ["lint", "x.yaml"], ["check"], ["check", "a.yaml", "b.yaml"], ["build", "a.yaml"], ["check", "a.yaml", "--home"], ["check", "a.yaml", "--fast"],
+      ["check", "a.yaml", "--site", "x"], ["build", "a.yaml", "--site", "x", "--revision", "-1"], ["build", "a.yaml", "--site", "x", "--json"], ["toString", "a.yaml"]];
+    for (const argv of bad) {
       lines = [];
       expect(await runCli(argv), argv.join(" ")).toBe(2);
       expect(lines.join("\n")).toContain("사용법:");
     }
+  });
+
+  it("refuses build --out, which became --site before the CLI first shipped (design doc 11.5)", async () => {
+    expect(await runCli(["build", EXAMPLES.company, "--out", path.join(out, "site")])).toBe(2);
+    expect(lines[0]!.split("\n")[0]).toBe("--out은 --site로 바뀌었습니다. event.json을 쓸 사이트 폴더를 --site <dir>로 적어 주세요.");
+    expect(existsSync(path.join(out, "site"))).toBe(false);
   });
 });
 

@@ -20,4 +20,5 @@ export * from "./config/json-schema.js";
 export * from "./config/decisions.js";
 export * from "./config/layer.js";
 export * from "./config/export.js";
+export { runCli } from "./cli-run.js";
 export * from "./formula/reference.js";

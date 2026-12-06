@@ -21,7 +21,7 @@ try {
   for (const file of examples) {
     const name = path.basename(path.dirname(file));
     execFileSync(process.execPath, [cli, "check", file], { stdio: "pipe" });
-    execFileSync(process.execPath, [cli, "build", file, "--out", path.join(out, name)], { stdio: "pipe" });
+    execFileSync(process.execPath, [cli, "build", file, "--site", path.join(out, name)], { stdio: "pipe" });
     const json = JSON.parse(readFileSync(path.join(out, name, "event.json"), "utf8"));
     console.log(`${name}: check ok, build ok (event.json ${json.event.id}, config_hash ${json.config_hash})`);
   }
