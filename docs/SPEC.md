@@ -2022,7 +2022,7 @@ CI가 막는 것: 크기 초과(코드줄 수, 사이트의 gzip 크기, npm 번
 
 | 단위 | 형태 | 비고 |
 | --- | --- | --- |
-| MCP 서버 + CLI | npm `simple-hackathon-ops-mcp` 하나 | tarball 하나, 실행 파일 하나. core 엔진은 실행 파일 `dist/index.js` 안에 있고 CLI `simple-hackathon`도 같은 파일입니다(0.4.0부터). 인자 없이 띄우면 MCP 서버, 명령을 붙이면(`npx -y simple-hackathon-ops-mcp@<버전> check <event.yaml>`) CLI이고 `bin`의 `simple-hackathon`으로도 부릅니다. 이름이 `simple-hackathon`인 npm 패키지는 따로 내지 않습니다. 사이트 자산(`dist/site/`)과 백엔드 번들(`dist/backend/`, `SHA256SUMS`)은 같은 tarball 안의 별도 파일입니다(2026-12-02 소유자 결정). 이름은 유지합니다. |
+| MCP 서버 + CLI | npm `simple-hackathon-ops-mcp` 하나 | tarball 하나, 실행 파일 하나. core 엔진은 실행 파일 `dist/index.js` 안에 있고 CLI `simple-hackathon`도 같은 파일입니다(0.4.0부터). 인자 없이 띄우면 MCP 서버, 명령을 붙이면(`npx -y simple-hackathon-ops-mcp@<버전> check <event.yaml>`) CLI이고 `bin`의 `simple-hackathon`으로도 부릅니다. 이 bin은 `dist/index.js`를 불러오기만 하는 `dist/cli.js`를 가리킵니다(0.4.1부터). 두 bin이 같은 파일을 가리키면 npx가 레지스트리에 정렬되어 저장된 첫 키 `simple-hackathon`을 골라 `npx -y simple-hackathon-ops-mcp@0.4.0`이 서버 대신 CLI를 띄웠기 때문입니다. bin이 다른 파일이면 npx는 패키지 이름과 같은 bin을 고릅니다. 이름이 `simple-hackathon`인 npm 패키지는 따로 내지 않습니다. 사이트 자산(`dist/site/`)과 백엔드 번들(`dist/backend/`, `SHA256SUMS`)은 같은 tarball 안의 별도 파일입니다(2026-12-02 소유자 결정). 이름은 유지합니다. |
 | 백엔드 번들 | npm 패키지 안 + GitHub Release 첨부 | 파일별 sha256 목록을 함께 냅니다(BE-8). |
 | Tier 0 템플릿 시트 | 키트 관리자의 Google 계정에 있는 공개 `/copy` 링크 | 릴리스마다 `npm run rehearsal:google -- --template`으로 갱신합니다. 계정은 키트 시험 계정입니다(Q4). |
 | 문서 | README, `docs/`, 디렉터리별 instruction 파일(`CLAUDE.md`) | PDF나 따로 쓴 보고서는 내지 않습니다(19.2). |
@@ -2049,7 +2049,7 @@ v0.4의 GitHub template 저장소(downstream 저장소의 starter)는 만들지 
 
 `release:check` 한 명령이 아래를 모두 검사하고 하나라도 실패하면 릴리스하지 않습니다.
 
-1. 테스트, 타입 검사, 빌드, 번들 산출물 smoke. 번들을 MCP SDK 클라이언트로 띄우는 end-to-end 시험(`npm run smoke:e2e`)이 도구 표면, `setup_status`, `setup_wizard` 페이지, 승인 세 경로, `import_decisions`, 두 모드, `npm pack` 설치본을 봅니다. MCP Inspector와 Claude Code로 띄워 보는 확인은 사람이 손으로 하지 않고 출판 준비에서 봇이 하며 고칠 것이 나오면 이 시험에 더합니다(소유자 결정 2026-12-01).
+1. 테스트, 타입 검사, 빌드, 번들 산출물 smoke. 번들을 MCP SDK 클라이언트로 띄우는 end-to-end 시험(`npm run smoke:e2e`)이 도구 표면, `setup_status`, `setup_wizard` 페이지, 승인 세 경로, `import_decisions`, 두 모드, `npm pack` 설치본, 그 tarball을 레지스트리의 bin 순서로 `npx -y`에 넘겨 인자 없이 띄운 서버와 CLI를 봅니다. MCP Inspector와 Claude Code로 띄워 보는 확인은 사람이 손으로 하지 않고 출판 준비에서 봇이 하며 고칠 것이 나오면 이 시험에 더합니다(소유자 결정 2026-12-01).
 2. 두 예제의 생성물 snapshot
 3. locked invariants 테스트
 4. secret scan, brand scan, 대회 값 lint, 크기 예산, 런타임 의존성 0
