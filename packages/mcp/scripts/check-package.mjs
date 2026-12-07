@@ -4,7 +4,8 @@
 //   1. package.json has no dependencies field (nor optional, peer or bundled ones)
 //   2. dist/index.js exists, starts with the hashbang and is within the size budget
 //   3. the bundle loads nothing but Node built-ins, and node:sqlite only through import()
-//   4. `npm pack --dry-run` lists exactly the expected files, and package.json's bin points at one of them
+//   4. `npm pack --dry-run` lists exactly the expected files, package.json's bin points at one of them, and
+//      npx with the package and no command picks the server's bin in either order of the bin keys
 //   5. THIRD_PARTY_LICENSES and dist/sbom.cdx.json cover exactly the npm packages in the bundle's metafile,
 //      and every section of THIRD_PARTY_LICENSES carries the text of its license
 //   6. the READMEs pin this package's version wherever an example runs it
@@ -38,6 +39,7 @@ const PACKED_FILES = [
   "dist/backend/Core.gs",
   "dist/backend/Rules.gs",
   "dist/backend/appsscript.json",
+  "dist/cli.js",
   "dist/index.js",
   "dist/presets/company-internal.yaml",
   "dist/presets/single-track.yaml",
@@ -147,6 +149,15 @@ if (!Array.isArray(packed?.files)) {
     const file = path.posix.normalize(String(target).replace(/\\/g, "/"));
     if (!files.includes(file)) fail(`package.json bin ${command} is ${target}, which npm pack does not include`);
     else if (!startsWithHashbang(path.join(pkgDir, file))) fail(`package.json bin ${command} (${target}) does not start with ${HASHBANG.trim()}`);
+  }
+  // `npx -y simple-hackathon-ops-mcp@<version>` runs the bin npm picks from the manifest (libnpmexec
+  // getBinFromManifest): the first key when every bin names one file, else the one named after the package.
+  // The registry stores the bin keys sorted, so check both orders: npx must start the server, not the CLI.
+  const unscoped = pkg.name.replace(/^@[^/]+\//, "");
+  const npxPick = (keys) => (new Set(keys.map((k) => bins[k])).size === 1 ? keys[0] : bins[unscoped] ? unscoped : null);
+  for (const keys of [Object.keys(bins), Object.keys(bins).sort()]) {
+    const picked = npxPick(keys);
+    if (picked !== unscoped) fail(`npx without a command would run the bin ${picked} (bin keys ${keys.join(", ")}), not ${unscoped}; give the other bins files of their own`);
   }
 }
 

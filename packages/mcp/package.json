@@ -6,7 +6,7 @@
   "main": "dist/index.js",
   "bin": {
     "simple-hackathon-ops-mcp": "dist/index.js",
-    "simple-hackathon": "dist/index.js"
+    "simple-hackathon": "dist/cli.js"
   },
   "files": [
     "dist",

@@ -48,7 +48,7 @@ if (failedStep) {
 }
 record(1, '테스트, 타입 검사, 빌드, smoke', 'ok', 'npm run typecheck, test, build, smoke');
 record(1, 'MCP 클라이언트로 번들을 띄워 보는 smoke', 'ok',
-  'npm run smoke:e2e: SDK 클라이언트(stdio)로 도구와 스키마, setup_status, setup_wizard 페이지, 승인 세 경로, import_decisions, 모드, npm pack 설치본. MCP Inspector와 Claude Code는 출판 준비에서 봇이 확인하고 보고서에 남깁니다.');
+  'npm run smoke:e2e: SDK 클라이언트(stdio)로 도구와 스키마, setup_status, setup_wizard 페이지, 승인 세 경로, import_decisions, 모드, npm pack 설치본, 레지스트리의 bin 순서로 npx -y에 넘긴 tarball(인자 없이 서버, 명령을 붙이면 CLI). MCP Inspector와 Claude Code는 출판 준비에서 봇이 확인하고 보고서에 남깁니다.');
 record(1, '서버가 알리는 버전 = package.json', 'ok', `${version} (smoke가 확인)`);
 
 // 2. The core tests (test/build.test.ts) compare the two examples' event.json with these snapshots. Outside CI

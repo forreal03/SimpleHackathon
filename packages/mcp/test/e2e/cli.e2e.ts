@@ -74,4 +74,12 @@ describe("the simple-hackathon CLI in the bundle", () => {
     expect(out.stderr).toMatch(/^명령이 없습니다\.\n\n사용법:/);
     expect(out.stderr).not.toContain("ready on stdio");
   });
+
+  // The simple-hackathon bin is dist/cli.js (SPEC 18.1), which npm's Windows shim runs by its own path.
+  it("prints the usage from dist/cli.js with no command", () => {
+    const out = run([], path.join(path.dirname(DIST), "cli.js"));
+    expect(out.status).toBe(2);
+    expect(out.stderr).toMatch(/^명령이 없습니다\.\n\n사용법:/);
+    expect(out.stderr).not.toContain("ready on stdio");
+  });
 });

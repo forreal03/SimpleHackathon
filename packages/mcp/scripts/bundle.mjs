@@ -22,6 +22,11 @@ import { buildBackend, sha256 } from "../../backend/scripts/build.mjs";
 
 const pkgDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BUNDLE = path.join(pkgDir, "dist", "index.js");
+// The simple-hackathon bin (SPEC 18.1): a file of its own that only loads the bundle. When both bins name one
+// file, npx takes the first key of the registry's sorted bin, simple-hackathon, so `npx -y simple-hackathon-ops-mcp`
+// started the CLI instead of the server (0.4.0). With two files npx takes the bin named after the package.
+const CLI_BIN = path.join(pkgDir, "dist", "cli.js");
+const CLI_SOURCE = "#!/usr/bin/env node\n// simple-hackathon: dist/index.js runs core's commands when started from this file (SPEC 18.1).\nimport \"./index.js\";\n";
 const METAFILE = path.join(pkgDir, "build", "metafile.json");
 const PRESETS_FROM = path.resolve(pkgDir, "..", "core", "src", "config", "presets");
 const PRESETS_TO = path.join(pkgDir, "dist", "presets");
@@ -136,6 +141,7 @@ if (process.argv.includes("--compare")) {
   rmSync(path.dirname(BUNDLE), { recursive: true, force: true });
   mkdirSync(path.dirname(BUNDLE), { recursive: true });
   writeFileSync(BUNDLE, contents);
+  writeFileSync(CLI_BIN, CLI_SOURCE);
   cpSync(PRESETS_FROM, PRESETS_TO, { recursive: true });
   await writeBackend();
   await writeKit(path.join(pkgDir, "dist", "site"));
