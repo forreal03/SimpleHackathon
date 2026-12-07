@@ -232,7 +232,13 @@ describe("backend_plan upgrade and rollback", () => {
   });
 
   it("counts toward the 200-version limit", async () => {
-    await created();
+    // The create's health step asks the web app: the fake one, never script.google.com over the network.
+    const google = await claspWebApp(clasp);
+    try {
+      await created();
+    } finally {
+      await google.close();
+    }
     const versions = Array.from({ length: 185 }, (_, i) => ({ number: i + 1, kit: "0.2.0", code_sha256: `old${i}`, at: "2026-11-01T00:00:00Z" }));
     writeBinding(EVENT, { versions, deployed_version: 185 });
     code = codeSet("0.3.1", files(`${built["Core.gs"]}\n// next`, "0.3.1"), BASE_SCOPES);
