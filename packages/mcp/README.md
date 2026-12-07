@@ -44,15 +44,15 @@
 0.2.0부터 npm 패키지는 파일 하나(`dist/index.js`)이고 런타임 의존성이 없습니다. 이 파일에는 서버와 서버가 쓰는 라이브러리(MCP SDK, zod, yaml)가 esbuild로 묶여 있습니다. 0.3.0부터 GitHub와 Google Sheets는 라이브러리 없이 Node 내장 `fetch`로 부릅니다. 그래서 `npx`는 이 패키지의 tarball 하나(약 0.4 MB)만 받고 다른 패키지를 설치하지 않습니다. 그 전 판인 0.1.0은 다른 방식입니다. tsc로 빌드한 여러 파일과 런타임 의존성 8개로 되어 있어 `npx`가 의존 패키지도 함께 설치합니다. 번들에 들어간 라이브러리 각각의 라이선스 전문은 `THIRD_PARTY_LICENSES`에, 이름·버전·라이선스 목록은 CycloneDX SBOM(`dist/sbom.cdx.json`)에 있습니다.
 
 ```bash
-# npm 패키지로 (MCP 클라이언트 설정에 command: npx, args: [-y, simple-hackathon-ops-mcp@0.4.0])
-npx -y simple-hackathon-ops-mcp@0.4.0
+# npm 패키지로 (MCP 클라이언트 설정에 command: npx, args: [-y, simple-hackathon-ops-mcp@0.4.1])
+npx -y simple-hackathon-ops-mcp@0.4.1
 
 # 소스에서
 git clone https://github.com/forreal03/SimpleHackathon.git && cd SimpleHackathon
 npm install && npm run build      # packages/mcp/dist/index.js (번들 파일 하나)
 ```
 
-**버전 고정**: MCP 클라이언트 설정에는 `simple-hackathon-ops-mcp@0.4.0`처럼 정확한 버전을 적기를 권합니다. 버전을 적지 않으면 npx가 실행할 때 최신 버전을 받아 오므로, 확인하지 않은 새 버전이 대회 중에 그대로 돌 수 있습니다. 새 버전으로 올릴 때는 릴리스 노트를 확인하고 숫자를 바꿉니다.
+**버전 고정**: MCP 클라이언트 설정에는 `simple-hackathon-ops-mcp@0.4.1`처럼 정확한 버전을 적기를 권합니다. 버전을 적지 않으면 npx가 실행할 때 최신 버전을 받아 오므로, 확인하지 않은 새 버전이 대회 중에 그대로 돌 수 있습니다. 새 버전으로 올릴 때는 릴리스 노트를 확인하고 숫자를 바꿉니다.
 번들 안 라이브러리는 설치한 쪽의 `npm audit`에 보이지 않습니다. 그래서 이 저장소의 CI가 push마다, 그리고 매주 한 번 번들에 든 라이브러리의 보안 권고를 확인합니다(`scripts/audit-bundle.mjs`. GitHub는 60일 동안 활동이 없는 공개 저장소의 예약 실행을 멈춥니다). Dependabot은 `package.json`에 적은 직접 의존성의 새 버전을 올리고 번들 안의 간접 의존성에 대한 보안 수정 PR은 저장소 설정의 Dependabot security updates가 켜져 있을 때 올립니다. 권고가 나오면 다시 빌드해 새 버전을 냅니다. 0.2.0부터는 GitHub Actions의 trusted publishing으로 출판하므로 빌드 출처 증명(provenance)이 붙고 설치한 폴더에서 `npm audit signatures`로 확인할 수 있습니다(SPEC Q5).
 
 **작업 폴더**: 대회 설정과 기록을 둘 폴더를 하나 정해 `HACKATHON_OPS_HOME`으로 지정합니다(예: `~/hackathon-ops`).
@@ -138,7 +138,7 @@ Claude Desktop (`claude_desktop_config.json`, Windows 예시):
   "mcpServers": {
     "simple-hackathon-ops": {
       "command": "npx",
-      "args": ["-y", "simple-hackathon-ops-mcp@0.4.0"],
+      "args": ["-y", "simple-hackathon-ops-mcp@0.4.1"],
       "env": {
         "HACKATHON_OPS_HOME": "C:\\Users\\me\\hackathon-ops",
         "GITHUB_APP_ID": "123456",
@@ -159,7 +159,7 @@ claude mcp add simple-hackathon-ops --scope user \
   -e GITHUB_APP_ID=123456 \
   -e GITHUB_APP_PRIVATE_KEY_PATH=/path/to/key.pem \
   -e GOOGLE_APPLICATION_CREDENTIALS=/path/to/service-account.json \
-  -- npx -y simple-hackathon-ops-mcp@0.4.0
+  -- npx -y simple-hackathon-ops-mcp@0.4.1
 ```
 
 `--scope user`면 어느 폴더에서 연 세션에서도 쓰입니다(`local`은 그 폴더에서만). 환경 변수 전체는 [config/.env.example](../../config/.env.example)에 있습니다.

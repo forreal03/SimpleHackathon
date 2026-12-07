@@ -33,7 +33,7 @@ GitHub, 시트, 사이트를 바꾸는 일은 언제나 계획 → 승인 → �
    ```bash
    claude mcp add simple-hackathon-ops --scope user \
      -e HACKATHON_OPS_HOME=$HOME/hackathon-ops \
-     -- npx -y simple-hackathon-ops-mcp@0.4.0
+     -- npx -y simple-hackathon-ops-mcp@0.4.1
    ```
    예시처럼 정확한 버전을 적어 고정하기를 권합니다([버전 고정](packages/mcp#1-nodejs-2213-이상)). GitHub App은 등록한 뒤 설정 마법사로 만들거나 연결합니다. 이미 만든 App을 환경 변수로 넘기는 방법과 Claude Desktop 설정은 [MCP 클라이언트에 등록](packages/mcp#5-mcp-클라이언트에-등록)에 있습니다.
 3. **대회 운영**: 등록한 뒤의 순서는 아래 [운영진](#운영진) 절에, 단계별 화면과 실제 출력은 [사용 안내](docs/usage/README.md)에 있습니다. 설정 파일을 git으로 관리하는 개발자 모드와 CLI도 사용 안내에 있습니다.

@@ -6,6 +6,16 @@ npm 패키지 [`simple-hackathon-ops-mcp`](https://www.npmjs.com/package/simple-
 - **자동 변환**: 키트가 기존 설정을 새 형식으로 바꿔 줍니다.
 - **수동 조치**: 운영진이 설정을 직접 고쳐야 합니다. 무엇을 고칠지 그 절에 적습니다.
 
+## 0.4.1 (2026-12-07)
+
+설정 영향: 없음
+
+0.4.0에서 올릴 때는 MCP 등록의 고정 버전만 `simple-hackathon-ops-mcp@0.4.1`로 바꿉니다(`claude mcp add`의 `npx -y simple-hackathon-ops-mcp@0.4.1`, Claude Desktop 설정의 `args`). 0.3.0에서 올리면 아래 0.4.0 절의 수동 조치를 함께 합니다.
+
+- 0.4.0을 MCP 클라이언트 설정대로 `npx -y simple-hackathon-ops-mcp@0.4.0`으로 인자 없이 띄우면 MCP 서버 대신 CLI가 "명령이 없습니다."와 사용법을 찍고 끝났습니다. 두 bin(`simple-hackathon-ops-mcp`, `simple-hackathon`)이 같은 `dist/index.js`를 가리키면 npx는 레지스트리에 정렬되어 저장된 첫 키 `simple-hackathon`을 고르고 서버는 그 이름으로 띄우면 CLI로 동작하기 때문입니다. 이제 `simple-hackathon` bin은 `dist/index.js`를 불러오기만 하는 `dist/cli.js`를 가리키고 npx는 패키지 이름과 같은 bin으로 서버를 띄웁니다(SPEC 18.1). 0.4.0에서도 `npx -y -p simple-hackathon-ops-mcp@0.4.0 simple-hackathon-ops-mcp`처럼 bin 이름을 적으면 서버가 뜨고 CLI 명령(`check`, `build`, `migrate`, `export --dev`)은 그대로 됩니다.
+- 출판 전 확인이 이 길을 봅니다. `check-package`가 bin 키의 두 순서 모두에서 npx가 서버 bin을 고르는지 보고 `npm run smoke:e2e`가 tarball을 레지스트리의 bin 순서로 `npx -y`에 넘겨 인자 없이 띄운 서버(도구 16개)와 CLI를 확인합니다. 둘 다 `release:check`에 들어 있습니다.
+- tarball에 `dist/cli.js`가 더해져 파일이 35개입니다. 백엔드 파일 가운데 `Build.gs`는 키트 버전을 담고 있어 0.4.1로 바뀌고 `Core.gs`, `Rules.gs`, `appsscript.json`은 0.4.0과 같습니다.
+
 ## 0.4.0 (2026-12-07)
 
 설정 영향: 수동 조치
