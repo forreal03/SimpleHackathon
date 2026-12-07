@@ -60,7 +60,9 @@ describe("setup_wizard action google", () => {
     expect(JSON.parse(readFileSync(path.join(home, "config.json"), "utf8"))).toEqual({ google: { client_id: CLIENT_ID } });
     // Also into the event's config (comments kept), where event_plan publishes it to _config and event.json (SPEC 9.4).
     const yaml = readFileSync(path.join(home, "events", EVENT, "event.yaml"), "utf8");
-    expect(yaml).toMatch(new RegExp(`site:[\\s\\S]*google_client_id: ${CLIENT_ID.replace(/\./g, "\\.")}`));
+    // Plain string search, not a RegExp built from the id, so no character of the id needs escaping.
+    expect(yaml).toContain("site:");
+    expect(yaml.slice(yaml.indexOf("site:"))).toContain(`google_client_id: ${CLIENT_ID}`);
     expect(yaml).toContain("# 대회 설정 예시");
     expect(loadV2Event(EVENT).config?.site).toMatchObject({ google_client_id: CLIENT_ID });
     expect((await get(page.url)).status).toBe(200); // still open for the code
