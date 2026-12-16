@@ -50,8 +50,8 @@
     "node": ">=22.13"
   },
   "devDependencies": {
-    "@modelcontextprotocol/client": "^2.4.0",
-    "@modelcontextprotocol/server": "^2.4.0",
+    "@modelcontextprotocol/client": "^2.5.0",
+    "@modelcontextprotocol/server": "^2.5.0",
     "@types/node": "^22.13.0",
     "content-type": "^1.0.5",
     "esbuild": "^0.28.2",
