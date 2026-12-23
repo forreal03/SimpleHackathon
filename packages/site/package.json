@@ -9,7 +9,7 @@
     "test": "node --test \"test/*.test.mjs\"",
     "build": "node scripts/build.mjs"
   },
-  "devDependencies": { "jsdom": "^31.0.1" },
+  "devDependencies": { "jsdom": "^31.3.0" },
   "engines": {
     "node": ">=22.13"
   }
